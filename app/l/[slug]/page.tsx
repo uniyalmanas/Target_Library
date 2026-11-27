@@ -150,10 +150,6 @@ export default function TenantDeskPage({
     end_date: string;
     days_overdue: number;
   } | null>(null);
-  // Multi-Floor / Hall Zone Filter States
-  const [selectedSection, setSelectedSection] = useState<string>("all");
-  const [seatSearchQuery, setSeatSearchQuery] = useState<string>("");
-
   const [filterStatus, setFilterStatus] = useState<"all" | "double_shift" | "full_day" | "half_day" | "free" | "due">("all");
 
   // Seat Matrix Layout & Resizing States
@@ -523,30 +519,14 @@ export default function TenantDeskPage({
   const fullDayCount = seats.filter(isSeatFullDay).length;
   const doubleShiftCount = seats.filter(isSeatDoubleShift).length;
 
-  // Active Floor & Hall Zones
+  // Active Floor & Hall Zones (configured in Settings)
   const sections: SectionConfig[] =
     settings.sections_config && settings.sections_config.length > 0
       ? settings.sections_config
-      : getDefaultSections(settings.total_seats || 297);
+      : [];
 
   const matchesFilter = (s: SeatData) => {
-    // 1. Zone / Floor range filtering
-    if (selectedSection !== "all" && sections.length > 0) {
-      const sec = sections.find((x) => x.id === selectedSection);
-      if (sec && (s.seat_number < sec.from_seat || s.seat_number > sec.to_seat)) {
-        return false;
-      }
-    }
-
-    // 2. Quick Seat Number Jump Search
-    if (seatSearchQuery.trim()) {
-      const queryNum = parseInt(seatSearchQuery.trim(), 10);
-      if (!isNaN(queryNum) && s.seat_number !== queryNum) {
-        return false;
-      }
-    }
-
-    // 3. Status filtering
+    // Status filtering
     if (filterStatus === "all") return true;
     if (filterStatus === "double_shift") return isSeatDoubleShift(s);
     if (filterStatus === "full_day") return isSeatFullDay(s);
@@ -632,7 +612,7 @@ export default function TenantDeskPage({
       setComputedCols(fallbackCols);
       setTileSize(38);
     }
-  }, [seats, filterStatus, selectedSection, seatSearchQuery, isFullscreen, matchesFilter]);
+  }, [seats, filterStatus, isFullscreen, matchesFilter]);
 
   // Restore saved layout & size preferences from localStorage
   useEffect(() => {
@@ -1132,120 +1112,6 @@ export default function TenantDeskPage({
             </div>
 
             {/* Quick Status Legend & Fullscreen Button */}
-
-          {/* ---------------------------------------------------- */}
-          {/* Multi-Floor & Hall Zone Selector Bar (Mobile & Desktop) */}
-          {/* ---------------------------------------------------- */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-2 pb-1 border-t border-panel-border/60">
-            {/* Zone Pill Buttons */}
-            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-1 text-xs">
-              <button
-                type="button"
-                onClick={() => setSelectedSection("all")}
-                className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition cursor-pointer flex items-center gap-1.5 ${
-                  selectedSection === "all"
-                    ? "bg-rose-600 text-white shadow-xs font-black ring-2 ring-rose-500/20"
-                    : "bg-background border border-panel-border text-text-muted hover:text-text-main hover:bg-neutral-500/5"
-                }`}
-              >
-                <span>🗺️</span>
-                <span>All Desks</span>
-                <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
-                  selectedSection === "all" ? "bg-white/20 text-white" : "bg-neutral-500/15 text-text-muted"
-                }`}>
-                  {seats.length}
-                </span>
-              </button>
-
-              {sections.map((sec) => {
-                const secSeats = seats.filter((s) => s.seat_number >= sec.from_seat && s.seat_number <= sec.to_seat);
-                const occCount = secSeats.filter((s) => s.occupied).length;
-                const isSel = selectedSection === sec.id;
-                const icon =
-                  sec.color === "blue" ? "📚" :
-                  sec.color === "purple" ? "🤫" :
-                  sec.color === "amber" ? "🌟" :
-                  sec.color === "rose" ? "☕" :
-                  sec.color === "indigo" ? "🎯" :
-                  "🏛️";
-
-                return (
-                  <button
-                    key={sec.id}
-                    type="button"
-                    onClick={() => setSelectedSection(sec.id)}
-                    className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition cursor-pointer flex items-center gap-1.5 ${
-                      isSel
-                        ? "bg-rose-600 text-white shadow-xs font-black ring-2 ring-rose-500/20"
-                        : "bg-background border border-panel-border text-text-muted hover:text-text-main hover:bg-neutral-500/5"
-                    }`}
-                  >
-                    <span>{icon}</span>
-                    <span>{sec.name}</span>
-                    <span className="text-[11px] opacity-80 font-mono">({sec.from_seat}–{sec.to_seat})</span>
-                    <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
-                      isSel ? "bg-white/20 text-white" : "bg-neutral-500/15 text-text-muted"
-                    }`}>
-                      {occCount}/{secSeats.length}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Quick Seat Jump & Density Switcher */}
-            <div className="flex items-center gap-2 shrink-0 self-end md:self-auto">
-              {/* Quick Jump Input */}
-              <div className="relative flex items-center">
-                <span className="absolute left-2.5 text-xs text-text-muted">🔍</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={seats.length}
-                  value={seatSearchQuery}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setSeatSearchQuery(val);
-                    const num = parseInt(val, 10);
-                    if (!isNaN(num)) {
-                      const matchingSec = sections.find((x) => num >= x.from_seat && num <= x.to_seat);
-                      if (matchingSec && selectedSection !== "all" && selectedSection !== matchingSec.id) {
-                        setSelectedSection(matchingSec.id);
-                      }
-                    }
-                  }}
-                  placeholder="Jump to Seat #..."
-                  className="w-36 pl-7 pr-6 py-1.5 text-xs font-mono font-bold rounded-xl border border-panel-border bg-input-bg focus:border-rose-500 focus:outline-none"
-                />
-                {seatSearchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSeatSearchQuery("")}
-                    className="absolute right-2 text-xs text-text-muted hover:text-text-main font-bold cursor-pointer"
-                  >
-                    ✕
-                  </button>
-                )}
-              </div>
-
-              {/* Mobile / Screen Density Toggle */}
-              <button
-                type="button"
-                onClick={() => {
-                  const nextPreset = sizePreset === "compact" ? "fit" : "compact";
-                  setSizePreset(nextPreset);
-                  setTileSize(nextPreset === "compact" ? 34 : 44);
-                  try {
-                    localStorage.setItem("library_seat_matrix_preset", nextPreset);
-                  } catch {}
-                }}
-                className="px-2.5 py-1.5 rounded-xl border border-panel-border bg-background hover:bg-neutral-500/10 text-text-muted hover:text-text-main text-xs font-bold transition flex items-center gap-1 cursor-pointer"
-                title="Toggle Seat Tile Density on Mobile/Desktop"
-              >
-                <span>{sizePreset === "compact" ? "📱 Compact" : "🔍 Standard"}</span>
-              </button>
-            </div>
-          </div>
             <div className="flex items-center flex-wrap gap-1.5 sm:gap-2 text-[11px] font-bold">
               <span className="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-950 border border-emerald-400 dark:bg-emerald-500/15 dark:text-emerald-400 dark:border-emerald-500/20">
                 🟢 Free
@@ -1263,7 +1129,6 @@ export default function TenantDeskPage({
                 🔵 Overdue
               </span>
 
-              
               <button
                 onClick={toggleFullscreen}
                 className="ml-auto px-2.5 py-1 rounded-lg border border-panel-border bg-background hover:bg-neutral-500/10 text-text-muted hover:text-text-main text-[11px] font-bold transition cursor-pointer flex items-center gap-1"
@@ -1305,7 +1170,139 @@ export default function TenantDeskPage({
                 </div>
               ))}
             </div>
+          ) : sections.length > 0 ? (
+            /* Render with clean, slight split between sections in the single desk box */
+            <div className="space-y-6 w-full">
+              {sections.map((sec) => {
+                const secSeats = seats
+                  .filter((s) => s.seat_number >= sec.from_seat && s.seat_number <= sec.to_seat)
+                  .filter(matchesFilter);
+                if (secSeats.length === 0) return null;
+                const occCount = secSeats.filter((s) => s.occupied).length;
+
+                return (
+                  <div key={sec.id} className="space-y-2.5">
+                    {/* Subtle section label with seat range & occupancy */}
+                    <div className="flex items-center gap-2 pt-1">
+                      <span className="text-xs font-black uppercase tracking-wider text-text-muted flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-rose-500/80 inline-block" />
+                        {sec.name}
+                      </span>
+                      <span className="text-[11px] font-mono text-text-muted/70">
+                        (Seats {sec.from_seat}–{sec.to_seat})
+                      </span>
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-neutral-500/10 text-text-muted">
+                        {occCount} of {secSeats.length} occupied
+                      </span>
+                      <div className="h-px bg-panel-border flex-1 ml-2" />
+                    </div>
+
+                    {/* Section Seats Grid */}
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns:
+                          sizePreset === "fit"
+                            ? `repeat(${computedCols}, minmax(0, 1fr))`
+                            : sizePreset === "custom"
+                            ? `repeat(auto-fill, minmax(${tileSize}px, 1fr))`
+                            : sizePreset === "compact"
+                            ? `repeat(auto-fill, minmax(36px, 1fr))`
+                            : sizePreset === "standard"
+                            ? `repeat(auto-fill, minmax(54px, 1fr))`
+                            : `repeat(auto-fill, minmax(72px, 1fr))`,
+                        gap: tileSize < 36 ? "4px" : "6px",
+                      }}
+                      className="w-full"
+                    >
+                      {secSeats.map((seat, idx) => {
+                        const isTiny = tileSize < 34;
+                        const isSmall = tileSize >= 34 && tileSize < 46;
+                        const isMedium = tileSize >= 46 && tileSize < 62;
+                        const animDelay = isAppStarting ? `${Math.min(180, idx * 3)}ms` : undefined;
+
+                        return (
+                          <button
+                            key={seat.seat_id}
+                            onClick={() => setSelected(seat)}
+                            style={{
+                              height: sizePreset === "fit" ? `${Math.max(26, tileSize)}px` : undefined,
+                              minHeight: sizePreset !== "fit" ? `${tileSize}px` : undefined,
+                              animationDelay: animDelay,
+                            }}
+                            title={`Seat #${seat.seat_number} • ${
+                              !seat.occupied
+                                ? "Free (Available)"
+                                : seat.is_overdue
+                                ? `Due • ${seat.receipts?.[0]?.member?.name || "Student"}`
+                                : isSeatDoubleShift(seat)
+                                ? `2x Shift • ${seat.receipts?.map((r) => r.member?.name).filter(Boolean).join(" & ") || "2 Students"}`
+                                : `${seat.status?.replace("_", " ") || "Occupied"} • ${seat.receipts?.[0]?.member?.name || "Student"}`
+                            }`}
+                            className={`${isAppStarting ? "animate-seat-start" : ""} ${
+                              seatUiStyle === "cubicles"
+                                ? "rounded-t-xs rounded-b-xl border-t-[3.5px] border-t-current/60 shadow-xs"
+                                : seatUiStyle === "minimal"
+                                ? "rounded-sm border-[1.5px] shadow-none"
+                                : seatUiStyle === "capsules"
+                                ? "rounded-full shadow-inner ring-1 ring-white/10"
+                                : "rounded-lg sm:rounded-xl shadow-xs"
+                            } flex flex-col items-center justify-center p-0.5 font-bold cursor-pointer transition-all duration-150 relative group ${seatColor(
+                              seat
+                            )}`}
+                          >
+                            {seatUiStyle === "cubicles" && !isTiny && (
+                              <span className="w-3.5 sm:w-5 h-0.5 rounded-full bg-current opacity-30 mt-0.5 mb-auto" />
+                            )}
+                            {seatUiStyle === "minimal" && !isTiny && (isSeatDoubleShift(seat) || seat.is_overdue) && (
+                              <span className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-current opacity-90" />
+                            )}
+                            <span
+                              className={`leading-none ${
+                                seatUiStyle === "minimal" ? "font-sans font-black tracking-tight" : "font-mono font-black"
+                              } ${
+                                isTiny
+                                  ? "text-[9px]"
+                                  : isSmall
+                                  ? "text-[11px]"
+                                  : isMedium
+                                  ? "text-xs"
+                                  : "text-sm"
+                              }`}
+                            >
+                              {seat.seat_number}
+                            </span>
+                            {!isTiny && isSeatDoubleShift(seat) && seatUiStyle !== "minimal" && (
+                              <span
+                                className={`font-black uppercase tracking-tighter leading-none mt-0.5 ${
+                                  isSmall ? "text-[6px]" : "text-[8px]"
+                                }`}
+                              >
+                                2x
+                              </span>
+                            )}
+                            {!isTiny && seat.is_overdue && seatUiStyle !== "minimal" && (
+                              <span
+                                className={`font-black uppercase tracking-tighter leading-none mt-0.5 text-rose-600 dark:text-rose-400 ${
+                                  isSmall ? "text-[6px]" : "text-[8px]"
+                                }`}
+                              >
+                                Due
+                              </span>
+                            )}
+                            {isTiny && (isSeatDoubleShift(seat) || seat.is_overdue) && (
+                              <span className="w-1 h-1 rounded-full bg-current mt-0.5" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           ) : (
+            /* Single unified grid when no sections are selected/configured */
             <div
               style={{
                 display: "grid",

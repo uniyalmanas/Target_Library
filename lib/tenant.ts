@@ -95,7 +95,7 @@ export const DEMO_SETTINGS: LibrarySettings = {
   library_id: DEMO_LIBRARY_ID,
   total_seats: 200,
   shifts_config: DEFAULT_SHIFTS,
-  sections_config: getDefaultSections(200),
+  sections_config: [],
   has_sheet_enabled: true,
   sheet_price_monthly: 300,
   price_protection_enabled: true,
@@ -129,7 +129,7 @@ export const FALLBACK_SETTINGS: LibrarySettings = {
   library_id: DEFAULT_LIBRARY_ID,
   total_seats: 297,
   shifts_config: DEFAULT_SHIFTS,
-  sections_config: getDefaultSections(297),
+  sections_config: [],
   has_sheet_enabled: true,
   sheet_price_monthly: 300,
   price_protection_enabled: true,
@@ -275,8 +275,8 @@ export async function getLibrarySettings(libraryId: string = DEFAULT_LIBRARY_ID)
     }
 
     const settings = data as LibrarySettings;
-    if (!settings.sections_config || settings.sections_config.length === 0) {
-      settings.sections_config = getDefaultSections(settings.total_seats || 297);
+    if (!settings.sections_config) {
+      settings.sections_config = [];
     }
     settingsCache.set(libraryId, { data: settings, expires: now + TENANT_CACHE_TTL_MS });
     return settings;
