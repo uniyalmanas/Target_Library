@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { getLibraryBySlug, getLibrarySettings, DEFAULT_LIBRARY_ID, DEFAULT_SHIFTS, isDemoSlug } from "@/lib/tenant";
 import { getDemoAdmissionRequests } from "@/lib/demoData";
 import { doShiftsClash, getShiftDisplayLabel } from "@/lib/shifts";
+import { requireStaff } from "@/lib/serverAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,13 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const slug = searchParams.get("slug");
     const status = searchParams.get("status") || "pending";
+
+    if (!isDemoSlug(slug)) {
+      const auth = requireStaff(req, slug || undefined);
+      if (!auth.authorized) {
+        return NextResponse.json({ error: auth.error || "Staff authorization required." }, { status: auth.status || 401 });
+      }
+    }
 
     if (isDemoSlug(slug)) {
       return NextResponse.json({
@@ -116,6 +124,11 @@ export async function POST(req: Request) {
  */
 export async function PUT(req: Request) {
   try {
+    const auth = requireStaff(req);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error || "Staff authorization required." }, { status: auth.status || 401 });
+    }
+
     const body = await req.json();
     const { id, status, seat_id, start_date, end_date } = body;
 
@@ -207,13 +220,16 @@ export async function PUT(req: Request) {
 
       const { data: activeOnSeat } = await supabase
         .from("receipts")
-        .select("receipt_no, subscription_type, shift_type, start_date, end_date, members(name)")
+        .select("receipt_no, subscription_type, shift_type, start_date, end_date, is_vacated, members(name)")
         .eq("seat_id", Number(seat_id))
         .eq("library_id", request.library_id)
+        .neq("is_vacated", true)
         .gte("end_date", todayStr);
 
       let conflictingReceipt: any = null;
-      const conflict = (activeOnSeat ?? []).some((r) => {
+      const conflict = (activeOnSeat ?? [])
+        .filter((r: any) => !r.is_vacated && !r.is_cancelled)
+        .some((r) => {
         const isDateOverlap = r.start_date <= eDate && r.end_date >= sDate;
         if (!isDateOverlap) return false;
 

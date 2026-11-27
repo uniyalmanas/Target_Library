@@ -9,6 +9,7 @@ import {
   updatePersistentExpense,
   deletePersistentExpense,
 } from "@/lib/localExpenses";
+import { requireStaff, requireOwner } from "@/lib/serverAuth";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -136,7 +137,7 @@ export async function GET(req: Request) {
   }
 }
 
-// POST /api/expenses
+// POST /api/expenses (Requires Staff or Owner auth)
 export async function POST(req: Request) {
   try {
     const body = await req.json();
@@ -149,6 +150,11 @@ export async function POST(req: Request) {
       notes,
       slug = "target-library",
     } = body;
+
+    const auth = requireStaff(req, slug);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error || "Staff authorization required" }, { status: auth.status || 401 });
+    }
 
     if (!title || !title.trim()) {
       return NextResponse.json(
@@ -214,7 +220,7 @@ export async function POST(req: Request) {
   }
 }
 
-// PUT /api/expenses (Edit an existing expense)
+// PUT /api/expenses (Owner-only: Edit an existing expense)
 export async function PUT(req: Request) {
   try {
     const body = await req.json();
@@ -228,6 +234,11 @@ export async function PUT(req: Request) {
       notes,
       slug = "target-library",
     } = body;
+
+    const auth = requireOwner(req, slug);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error || "Owner authorization required to edit expenses" }, { status: auth.status || 401 });
+    }
 
     if (!id) {
       return NextResponse.json({ error: "Missing expense ID" }, { status: 400 });
@@ -287,12 +298,17 @@ export async function PUT(req: Request) {
   }
 }
 
-// DELETE /api/expenses?id=...&slug=...
+// DELETE /api/expenses?id=...&slug=... (Owner-only: Delete an expense)
 export async function DELETE(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
     const slug = searchParams.get("slug") || "target-library";
+
+    const auth = requireOwner(req, slug);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error || "Owner authorization required to delete expenses" }, { status: auth.status || 401 });
+    }
 
     if (!id) {
       return NextResponse.json({ error: "Missing expense id" }, { status: 400 });

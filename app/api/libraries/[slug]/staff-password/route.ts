@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { supabase } from "@/lib/supabase";
 import { getLibraryBySlug } from "@/lib/tenant";
+import { requireOwner } from "@/lib/serverAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,11 @@ export async function PUT(
 ) {
   try {
     const { slug } = await params;
+    const auth = requireOwner(req, slug);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status || 401 });
+    }
+
     const library = await getLibraryBySlug(slug);
     const body = await req.json();
     const { target_role = "staff", new_password } = body;

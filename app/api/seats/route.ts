@@ -17,35 +17,46 @@ export async function GET(req: Request) {
       return NextResponse.json(getDemoSeats());
     }
 
-    let libraryId = "00000000-0000-0000-0000-000000000001";
-    let totalSeatsLimit: number | null = null;
-    let librarySettings: any = null;
-    if (slug) {
-      const library = await getLibraryBySlug(slug);
-      libraryId = library.id;
-      librarySettings = await getLibrarySettings(library.id);
-      if (librarySettings?.total_seats) {
-        totalSeatsLimit = librarySettings.total_seats;
-      }
-    } else {
-      librarySettings = await getLibrarySettings(libraryId);
-      if (librarySettings?.total_seats) {
-        totalSeatsLimit = librarySettings.total_seats;
-      }
-    }
+    const library = slug ? await getLibraryBySlug(slug) : null;
+    const libraryId = library?.id || "00000000-0000-0000-0000-000000000001";
+
+    // Indian Standard Time (IST) today
+    const now = new Date();
+    const today = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(now);
+
+    // Overdue grace window: consider non-vacated receipts up to 45 days past due
+    const cutoffDate = computeEndDate(today, -45);
+
+    // High-performance parallel execution: fetch settings, seats, and receipts concurrently
+    const [librarySettings, seatsRes, receiptsRes] = await Promise.all([
+      getLibrarySettings(libraryId),
+      supabase
+        .from("seats")
+        .select("seat_id, seat_number, library_id")
+        .eq("library_id", libraryId)
+        .order("seat_number", { ascending: true }),
+      supabase
+        .from("receipts")
+        .select(
+          "receipt_no, student_id, seat_id, subscription_type, shift_type, has_sheet, amount_paid, start_date, end_date, is_vacated, members(student_id, name, phone, aadhar_no)"
+        )
+        .eq("library_id", libraryId)
+        .gte("end_date", cutoffDate),
+    ]);
+
+    const totalSeatsLimit = librarySettings?.total_seats || null;
     const shiftsConfig = sortShiftsChronologically(librarySettings?.shifts_config || DEFAULT_SHIFTS);
 
-    const { data: seatsData, error: seatsError } = await supabase
-      .from("seats")
-      .select("seat_id, seat_number, library_id")
-      .eq("library_id", libraryId)
-      .order("seat_number", { ascending: true });
-
-    if (seatsError) {
-      console.warn("Error querying seats with library_id, falling back:", seatsError.message);
+    if (seatsRes.error) {
+      console.warn("Error querying seats with library_id, falling back:", seatsRes.error.message);
     }
 
-    let seats: any[] = seatsData || [];
+    let seats: any[] = seatsRes.data || [];
     const targetCapacity = totalSeatsLimit || (libraryId === "00000000-0000-0000-0000-000000000001" ? 225 : 50);
 
     if (seats.length === 0) {
@@ -62,56 +73,21 @@ export async function GET(req: Request) {
       }
     }
 
-    // Indian Standard Time (IST) today
-    const now = new Date();
-    const today = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Asia/Kolkata",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(now);
+    // Handle receipt data and fallback gracefully if needed
+    let relevantReceipts: any[] | null = receiptsRes.data;
+    let receiptsError: any = receiptsRes.error;
 
-    // Overdue grace window: consider non-vacated receipts up to 45 days past due
-    const cutoffDate = computeEndDate(today, -45);
-
-    // Query active and overdue receipts strictly for this library
-    let relevantReceipts: any[] | null = null;
-    let receiptsError: any = null;
-
-    // Try full query with is_vacated and aadhar_no
-    const res1 = await supabase
-      .from("receipts")
-      .select(
-        "receipt_no, student_id, seat_id, subscription_type, shift_type, has_sheet, amount_paid, start_date, end_date, is_vacated, members(student_id, name, phone, aadhar_no)"
-      )
-      .eq("library_id", libraryId)
-      .gte("end_date", cutoffDate);
-
-    if (!res1.error) {
-      relevantReceipts = res1.data;
-    } else {
-      // Fallback without is_vacated or without aadhar_no
-      const res2 = await supabase
+    if (receiptsError) {
+      // Fallback query without aadhar_no or is_vacated
+      const resFallback = await supabase
         .from("receipts")
         .select(
-          "receipt_no, student_id, seat_id, subscription_type, shift_type, has_sheet, amount_paid, start_date, end_date, members(student_id, name, phone, aadhar_no)"
+          "receipt_no, student_id, seat_id, subscription_type, shift_type, has_sheet, amount_paid, start_date, end_date, members(student_id, name, phone)"
         )
         .eq("library_id", libraryId)
         .gte("end_date", cutoffDate);
-
-      if (!res2.error) {
-        relevantReceipts = res2.data;
-      } else {
-        const res3 = await supabase
-          .from("receipts")
-          .select(
-            "receipt_no, student_id, seat_id, subscription_type, shift_type, has_sheet, amount_paid, start_date, end_date, members(student_id, name, phone)"
-          )
-          .eq("library_id", libraryId)
-          .gte("end_date", cutoffDate);
-        relevantReceipts = res3.data;
-        receiptsError = res3.error;
-      }
+      relevantReceipts = resFallback.data;
+      receiptsError = resFallback.error;
     }
 
     if (receiptsError) {

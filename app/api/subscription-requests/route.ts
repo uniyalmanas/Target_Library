@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { getLibraryBySlug, isDemoSlug } from "@/lib/tenant";
+import { requireSuperAdmin } from "@/lib/serverAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +41,11 @@ export async function GET(req: Request) {
     }
 
     if (isAll) {
+      const auth = requireSuperAdmin(req);
+      if (!auth.authorized) {
+        return NextResponse.json({ error: auth.error || "SuperAdmin authorization required." }, { status: auth.status || 401 });
+      }
+
       let query = supabase
         .from("subscription_requests")
         .select("*")
@@ -186,6 +192,11 @@ export async function POST(req: Request) {
  */
 export async function PUT(req: Request) {
   try {
+    const auth = requireSuperAdmin(req);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error || "SuperAdmin authorization required to approve/reject subscriptions." }, { status: auth.status || 401 });
+    }
+
     const body = await req.json();
     const { id, action, rejection_reason, reviewed_by = "Super Admin" } = body;
 

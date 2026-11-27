@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
+import { requireSuperAdmin } from "@/lib/serverAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -59,6 +60,11 @@ export async function GET() {
  */
 export async function PUT(req: Request) {
   try {
+    const auth = requireSuperAdmin(req);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error || "SuperAdmin authorization required." }, { status: auth.status || 401 });
+    }
+
     const body = await req.json();
     const { upi_id, upi_name, phone, logo_url } = body;
 

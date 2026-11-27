@@ -4,11 +4,18 @@ import { supabase } from "@/lib/supabase";
 import { getLibraryBySlug, getLibrarySettings, DEFAULT_SHIFTS } from "@/lib/tenant";
 import { ShiftConfig } from "@/lib/types";
 import { getShiftNameWithTiming, sortShiftsChronologically } from "@/lib/shifts";
+import { requireOwner } from "@/lib/serverAuth";
 
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const slug = searchParams.get("slug");
+
+    // Server-side Owner authorization check
+    const auth = requireOwner(req, slug || undefined);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error || "Unauthorized access to financial data" }, { status: auth.status || 401 });
+    }
 
     let libraryId = "00000000-0000-0000-0000-000000000001";
     let configuredTotalSeats: number | null = null;
@@ -30,12 +37,6 @@ export async function GET(req: Request) {
       if (librarySettings?.total_seats) {
         configuredTotalSeats = librarySettings.total_seats;
       }
-    }
-
-    const ownerAuthHeader = req.headers.get("x-owner-auth");
-    const correctOwnerPassword = process.env.NEXT_PUBLIC_OWNER_PASSWORD || "TargetOwner2026";
-    if (ownerAuthHeader !== "true" && ownerAuthHeader !== correctOwnerPassword && ownerAuthHeader !== "staff") {
-      return NextResponse.json({ error: "Unauthorized access to financial data" }, { status: 401 });
     }
 
     // Timezone-safe date calculations
@@ -73,7 +74,7 @@ export async function GET(req: Request) {
 
     if (receiptsError) return NextResponse.json({ error: receiptsError.message }, { status: 500 });
 
-    const safeReceipts = receipts ?? [];
+    const safeReceipts = (receipts ?? []).filter((r: any) => r.is_cancelled !== true);
 
     // Cutoff for overdue candidate tracking (45 days)
     const cutoffDateStr = computeEndDate(todayStr, -45);

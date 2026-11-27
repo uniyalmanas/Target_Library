@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { supabase } from "@/lib/supabase";
 import { FALLBACK_TARGET_LIBRARY, DEFAULT_LIBRARY_SLUG, DEFAULT_SHIFTS } from "@/lib/tenant";
+import { requireOwner } from "@/lib/serverAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -176,6 +177,11 @@ export async function POST(req: Request) {
  */
 export async function PUT(req: Request) {
   try {
+    const auth = requireOwner(req);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status || 401 });
+    }
+
     const body = await req.json();
     const { id, monthly_fee, subscription_status, subscription_ends_at, trial_ends_at, is_lifetime_fixed, discount_code, logo_url } = body;
 

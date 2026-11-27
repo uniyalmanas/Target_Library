@@ -190,13 +190,20 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
     return () => clearTimeout(delayDebounceFn);
   }, [existingStudentId, slug]);
 
-  async function lookupSeatId(seat_number: string) {
-    const res = await fetch(`/api/seats?slug=${encodeURIComponent(slug)}`);
-    const seats = await res.json();
-    const found = seats.find(
-      (s: any) => s.seat_number.toString() === seat_number.toString()
-    );
-    return found ? found.seat_id : null;
+  function getCachedSeatId(seat_number: string): number | null {
+    if (typeof window !== "undefined") {
+      try {
+        const cached = localStorage.getItem(`libraryos_cached_seats_${slug}`);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          const found = (parsed?.seats || []).find(
+            (s: any) => s.seat_number?.toString() === seat_number.toString()
+          );
+          if (found) return found.seat_id;
+        }
+      } catch {}
+    }
+    return null;
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -207,16 +214,7 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
     setWhatsappLink(null);
 
     const isFloating = allocationMode === "floating";
-
-    let seat_id = null;
-    if (!isFloating) {
-      seat_id = await lookupSeatId(seatNumber);
-      if (!seat_id) {
-        setResult({ ok: false, message: `Seat #${seatNumber} does not exist in this library.` });
-        setSubmitting(false);
-        return;
-      }
-    }
+    const seat_id = isFloating ? null : getCachedSeatId(seatNumber);
 
     const trimmedName = (name || memberPreview?.name || "").trim();
     if (!trimmedName) {
@@ -240,8 +238,8 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
       aadhar_no: (aadharNo || memberPreview?.aadhar_no || "").trim() || null,
     };
 
-    if (!isFloating && seat_id) {
-      payload.seat_id = seat_id;
+    if (!isFloating) {
+      if (seat_id) payload.seat_id = seat_id;
       payload.seat_number = Number(seatNumber);
     }
 
@@ -263,16 +261,25 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
       return;
     }
 
-    // Fetch library info for dynamic branding
+    // Resolve library branding (check localStorage first for instant 0ms access)
     let library: any = null;
-    try {
-      const libRes = await fetch(`/api/libraries/${encodeURIComponent(slug)}/settings`);
-      if (libRes.ok) {
-        const libData = await libRes.json();
-        library = libData.library;
-      }
-    } catch {
-      // ignore
+    if (typeof window !== "undefined") {
+      try {
+        const cached = localStorage.getItem(`libraryos_cached_info_${slug}`);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          library = parsed?.library;
+        }
+      } catch {}
+    }
+    if (!library) {
+      try {
+        const libRes = await fetch(`/api/libraries/${encodeURIComponent(slug)}/settings`);
+        if (libRes.ok) {
+          const libData = await libRes.json();
+          library = libData.library;
+        }
+      } catch {}
     }
 
     const actualEndDate = endDate || computeCalendarMonthEnd(startDate, 1);

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { getLibraryBySlug, DEFAULT_LIBRARY_ID, isDemoSlug } from "@/lib/tenant";
 import { getDemoCollections } from "@/lib/demoData";
+import { requireStaff } from "@/lib/serverAuth";
 
 export async function GET(req: Request) {
   try {
@@ -11,6 +12,11 @@ export async function GET(req: Request) {
 
     if (isDemoSlug(slug)) {
       return NextResponse.json(getDemoCollections(dateParam));
+    }
+
+    const auth = requireStaff(req, slug || undefined);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error || "Staff authorization required." }, { status: auth.status || 401 });
     }
 
     // Compute target date in Indian Standard Time (IST) if not provided

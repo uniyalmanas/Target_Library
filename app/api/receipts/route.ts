@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { getLibraryBySlug, getLibrarySettings, DEFAULT_LIBRARY_ID, DEFAULT_SHIFTS } from "@/lib/tenant";
 import { doShiftsClash, getShiftDisplayLabel } from "@/lib/shifts";
+import { requireStaff, requireOwner } from "@/lib/serverAuth";
 
 // GET /api/receipts?student_id=1287  -> full history for a member
 // GET /api/receipts?seat_id=12        -> history for a seat
@@ -15,6 +16,14 @@ export async function GET(req: Request) {
   const shiftType = searchParams.get("shift_type");
   const activeOnly = searchParams.get("active_only");
 
+  // If this is an administrative query (not a specific student lookup), require staff auth
+  if (!studentId) {
+    const auth = requireStaff(req, slug || undefined);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error || "Staff authorization required." }, { status: auth.status || 401 });
+    }
+  }
+
   let query = supabase
     .from("receipts")
     .select("*, members(name, phone, aadhar_no), seats(seat_number)")
@@ -25,7 +34,7 @@ export async function GET(req: Request) {
   if (shiftType) query = query.eq("shift_type", shiftType);
   if (activeOnly === "true") {
     const today = getTodayIST();
-    query = query.gte("end_date", today);
+    query = query.gte("end_date", today).neq("is_vacated", true);
   }
   if (slug) {
     try {
@@ -38,7 +47,8 @@ export async function GET(req: Request) {
 
   const { data, error } = await query;
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json(data);
+  const safeData = (data || []).filter((r: any) => r.is_cancelled !== true);
+  return NextResponse.json(safeData);
 }
 
 // POST body:
@@ -55,6 +65,10 @@ export async function GET(req: Request) {
 // }
 export async function POST(req: Request) {
   const body = await req.json();
+  const auth = requireStaff(req, body?.slug);
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error || "Staff authorization required to issue receipts." }, { status: auth.status || 401 });
+  }
   const {
     slug,
     student_id,
@@ -184,13 +198,14 @@ export async function POST(req: Request) {
     );
   }
 
-  // Guard: is this seat already occupied by an active receipt for an overlapping slot in this library?
+  // Guard: is this seat already occupied by an active, non-vacated receipt for an overlapping slot in this library?
   const today = getTodayIST();
   const { data: activeOnSeat, error: activeError } = await supabase
     .from("receipts")
-    .select("receipt_no, subscription_type, shift_type, start_date, end_date, members(name)")
+    .select("receipt_no, subscription_type, shift_type, start_date, end_date, is_vacated, members(name)")
     .eq("seat_id", resolvedSeatId)
     .eq("library_id", libraryId)
+    .neq("is_vacated", true)
     .gte("end_date", today);
 
   if (activeError) {
@@ -212,7 +227,7 @@ export async function POST(req: Request) {
   const conflict =
     !isFloating &&
     (activeOnSeat ?? [])
-      .filter((r) => r.shift_type !== "floating")
+      .filter((r) => r.shift_type !== "floating" && !r.is_vacated && !(r as any).is_cancelled)
       .some((r) => {
         // Check if the date ranges actually overlap
         const isDateOverlap = r.start_date <= resolvedEndDate && r.end_date >= start_date;
@@ -480,10 +495,9 @@ export async function PATCH(req: Request) {
 // PUT /api/receipts -> Owner-only Edit of existing receipt (plan, seat, amount, dates, candidate info)
 export async function PUT(req: Request) {
   try {
-    const ownerAuthHeader = req.headers.get("x-owner-auth");
-    const correctOwnerPassword = process.env.NEXT_PUBLIC_OWNER_PASSWORD || "TargetOwner2026";
-    if (ownerAuthHeader !== "true" && ownerAuthHeader !== correctOwnerPassword) {
-      return NextResponse.json({ error: "Unauthorized. Owner passcode required to edit receipts." }, { status: 401 });
+    const auth = requireOwner(req);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error || "Unauthorized. Owner passcode required to edit receipts." }, { status: auth.status || 401 });
     }
 
     const body = await req.json();
@@ -554,12 +568,13 @@ export async function PUT(req: Request) {
       return NextResponse.json({ error: "End date cannot be earlier than start date." }, { status: 400 });
     }
 
-    // Check conflict on target seat (excluding this receipt) strictly within this library
+    // Check conflict on target seat (excluding this receipt and vacated receipts) strictly within this library
     const today = getTodayIST();
     let conflictQuery = supabase
       .from("receipts")
-      .select("receipt_no, subscription_type, shift_type, start_date, end_date, members(name)")
+      .select("receipt_no, subscription_type, shift_type, start_date, end_date, is_vacated, members(name)")
       .eq("seat_id", targetSeatId)
+      .neq("is_vacated", true)
       .gte("end_date", today)
       .neq("receipt_no", receipt_no);
 
@@ -586,7 +601,9 @@ export async function PUT(req: Request) {
     }
 
     let conflictingReceipt: any = null;
-    const conflict = (activeOnSeat ?? []).some((r) => {
+    const conflict = (activeOnSeat ?? [])
+      .filter((r) => !r.is_vacated && !(r as any).is_cancelled)
+      .some((r) => {
       const isDateOverlap = r.start_date <= targetEndDate && r.end_date >= targetStartDate;
       if (!isDateOverlap) return false;
 
@@ -743,10 +760,9 @@ export async function PUT(req: Request) {
 // DELETE /api/receipts -> Owner-only Cancel & Delete a receipt
 export async function DELETE(req: Request) {
   try {
-    const ownerAuthHeader = req.headers.get("x-owner-auth");
-    const correctOwnerPassword = process.env.NEXT_PUBLIC_OWNER_PASSWORD || "TargetOwner2026";
-    if (ownerAuthHeader !== "true" && ownerAuthHeader !== correctOwnerPassword) {
-      return NextResponse.json({ error: "Unauthorized. Owner passcode required to cancel/delete receipts." }, { status: 401 });
+    const auth = requireOwner(req);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error || "Unauthorized. Owner passcode required to cancel/delete receipts." }, { status: auth.status || 401 });
     }
 
     const { searchParams } = new URL(req.url);
@@ -762,16 +778,49 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: "Missing receipt_no" }, { status: 400 });
     }
 
-    const { error: deleteError } = await supabase
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yesterdayStr = yesterday.toISOString().split("T")[0];
+
+    // Under Supabase Row Level Security (AIRTIGHT_DATABASE_SECURITY.sql),
+    // public DELETE operations are strictly rejected to prevent ransomware wipes.
+    // We execute a resilient Soft-Delete: vacate seat, backdate end_date, and mark is_cancelled=true.
+    // This immediately frees the seat and adjusts financial reporting safely through UPDATE.
+    let { data: updated, error: deleteError } = await supabase
       .from("receipts")
-      .delete()
-      .eq("receipt_no", receipt_no);
+      .update({
+        is_vacated: true,
+        is_cancelled: true,
+        end_date: yesterdayStr,
+        deleted_at: new Date().toISOString(),
+      })
+      .eq("receipt_no", receipt_no)
+      .select()
+      .maybeSingle();
+
+    if (deleteError && (deleteError.code === "42703" || deleteError.message?.includes("is_cancelled") || deleteError.message?.includes("deleted_at"))) {
+      const fallback = await supabase
+        .from("receipts")
+        .update({
+          is_vacated: true,
+          end_date: yesterdayStr,
+        })
+        .eq("receipt_no", receipt_no)
+        .select()
+        .maybeSingle();
+      updated = fallback.data;
+      deleteError = fallback.error;
+    }
 
     if (deleteError) {
       return NextResponse.json({ error: deleteError.message }, { status: 500 });
     }
 
-    return NextResponse.json({ ok: true, message: `Receipt #${receipt_no} has been deleted. Seat is now available.` });
+    return NextResponse.json({
+      ok: true,
+      message: `Receipt #${receipt_no} has been cancelled and vacated. Seat is now available.`,
+      receipt: updated || { receipt_no, is_vacated: true, is_cancelled: true, end_date: yesterdayStr },
+    });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "Internal server error";
     return NextResponse.json({ error: msg }, { status: 500 });

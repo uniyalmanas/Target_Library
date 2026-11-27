@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import { Library, LibrarySettings, ShiftConfig } from "./types";
+import { Library, LibrarySettings, ShiftConfig, SectionConfig } from "./types";
 
 export const DEFAULT_LIBRARY_SLUG = "target-library";
 export const DEFAULT_LIBRARY_ID = "00000000-0000-0000-0000-000000000001";
@@ -68,10 +68,34 @@ export const DEMO_LIBRARY: Library = {
   updated_at: new Date().toISOString(),
 };
 
+export function getDefaultSections(totalSeats: number = 297): SectionConfig[] {
+  if (totalSeats <= 50) {
+    return [
+      { id: "sec_main", name: "Main Hall", from_seat: 1, to_seat: totalSeats, color: "emerald" },
+    ];
+  }
+  if (totalSeats <= 120) {
+    const half = Math.ceil(totalSeats / 2);
+    return [
+      { id: "sec_ground", name: "Ground Floor", from_seat: 1, to_seat: half, color: "emerald" },
+      { id: "sec_first", name: "First Floor", from_seat: half + 1, to_seat: totalSeats, color: "blue" },
+    ];
+  }
+  // Standard 3-tier split for larger libraries (like 297 seats)
+  const part1 = Math.min(100, Math.floor(totalSeats / 3));
+  const part2 = Math.min(200, part1 * 2);
+  return [
+    { id: "hall_a", name: "Ground Floor (Hall A)", from_seat: 1, to_seat: part1, color: "emerald" },
+    { id: "hall_b", name: "1st Floor (Hall B)", from_seat: part1 + 1, to_seat: part2, color: "blue" },
+    { id: "hall_c", name: "Silent Hall (Hall C)", from_seat: part2 + 1, to_seat: totalSeats, color: "purple" },
+  ];
+}
+
 export const DEMO_SETTINGS: LibrarySettings = {
   library_id: DEMO_LIBRARY_ID,
   total_seats: 200,
   shifts_config: DEFAULT_SHIFTS,
+  sections_config: getDefaultSections(200),
   has_sheet_enabled: true,
   sheet_price_monthly: 300,
   price_protection_enabled: true,
@@ -105,6 +129,7 @@ export const FALLBACK_SETTINGS: LibrarySettings = {
   library_id: DEFAULT_LIBRARY_ID,
   total_seats: 297,
   shifts_config: DEFAULT_SHIFTS,
+  sections_config: getDefaultSections(297),
   has_sheet_enabled: true,
   sheet_price_monthly: 300,
   price_protection_enabled: true,
@@ -112,6 +137,21 @@ export const FALLBACK_SETTINGS: LibrarySettings = {
   allow_student_self_registration: true,
   updated_at: new Date().toISOString(),
 };
+
+// In-memory high-speed cache for tenant configuration (60-second TTL)
+// Avoids 2-4 redundant Supabase database round-trips on every single CRUD operation.
+const TENANT_CACHE_TTL_MS = 60 * 1000;
+const libraryCache = new Map<string, { data: Library; expires: number }>();
+const settingsCache = new Map<string, { data: LibrarySettings; expires: number }>();
+
+export function invalidateTenantCache(slug?: string, libraryId?: string) {
+  if (slug) libraryCache.delete(slug);
+  if (libraryId) settingsCache.delete(libraryId);
+  if (!slug && !libraryId) {
+    libraryCache.clear();
+    settingsCache.clear();
+  }
+}
 
 /**
  * Fetch a library by slug with safe fallback
@@ -124,6 +164,12 @@ export async function getLibraryBySlug(slug: string = DEFAULT_LIBRARY_SLUG): Pro
     return DEMO_LIBRARY;
   }
 
+  const now = Date.now();
+  const cached = libraryCache.get(slug);
+  if (cached && now < cached.expires) {
+    return cached.data;
+  }
+
   try {
     const { data, error } = await supabase
       .from("libraries")
@@ -132,10 +178,7 @@ export async function getLibraryBySlug(slug: string = DEFAULT_LIBRARY_SLUG): Pro
       .single();
 
     if (error || !data) {
-      if (slug === DEFAULT_LIBRARY_SLUG) {
-        return FALLBACK_TARGET_LIBRARY;
-      }
-      return {
+      const fallback = slug === DEFAULT_LIBRARY_SLUG ? FALLBACK_TARGET_LIBRARY : {
         id: `tenant-${slug}`,
         slug,
         name: slug.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" "),
@@ -148,20 +191,21 @@ export async function getLibraryBySlug(slug: string = DEFAULT_LIBRARY_SLUG): Pro
         monthly_fee: 600,
         discount_code: null,
         is_lifetime_fixed: false,
-        subscription_status: "trial",
+        subscription_status: "trial" as const,
         trial_ends_at: null,
         subscription_ends_at: null,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       };
+      libraryCache.set(slug, { data: fallback, expires: now + TENANT_CACHE_TTL_MS });
+      return fallback;
     }
 
-    return data as Library;
+    const lib = data as Library;
+    libraryCache.set(slug, { data: lib, expires: now + TENANT_CACHE_TTL_MS });
+    return lib;
   } catch {
-    if (slug === DEFAULT_LIBRARY_SLUG) {
-      return FALLBACK_TARGET_LIBRARY;
-    }
-    return {
+    const fallback = slug === DEFAULT_LIBRARY_SLUG ? FALLBACK_TARGET_LIBRARY : {
       id: `tenant-${slug}`,
       slug,
       name: slug.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" "),
@@ -174,12 +218,14 @@ export async function getLibraryBySlug(slug: string = DEFAULT_LIBRARY_SLUG): Pro
       monthly_fee: 600,
       discount_code: null,
       is_lifetime_fixed: false,
-      subscription_status: "trial",
+      subscription_status: "trial" as const,
       trial_ends_at: null,
       subscription_ends_at: null,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
+    libraryCache.set(slug, { data: fallback, expires: now + TENANT_CACHE_TTL_MS });
+    return fallback;
   }
 }
 
@@ -210,6 +256,12 @@ export async function getLibrarySettings(libraryId: string = DEFAULT_LIBRARY_ID)
     return DEMO_SETTINGS;
   }
 
+  const now = Date.now();
+  const cached = settingsCache.get(libraryId);
+  if (cached && now < cached.expires) {
+    return cached.data;
+  }
+
   try {
     const { data, error } = await supabase
       .from("library_settings")
@@ -218,11 +270,18 @@ export async function getLibrarySettings(libraryId: string = DEFAULT_LIBRARY_ID)
       .single();
 
     if (error || !data) {
+      settingsCache.set(libraryId, { data: FALLBACK_SETTINGS, expires: now + TENANT_CACHE_TTL_MS });
       return FALLBACK_SETTINGS;
     }
 
-    return data as LibrarySettings;
+    const settings = data as LibrarySettings;
+    if (!settings.sections_config || settings.sections_config.length === 0) {
+      settings.sections_config = getDefaultSections(settings.total_seats || 297);
+    }
+    settingsCache.set(libraryId, { data: settings, expires: now + TENANT_CACHE_TTL_MS });
+    return settings;
   } catch {
+    settingsCache.set(libraryId, { data: FALLBACK_SETTINGS, expires: now + TENANT_CACHE_TTL_MS });
     return FALLBACK_SETTINGS;
   }
 }

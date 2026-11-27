@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
-import { getLibraryBySlug, getLibrarySettings, FALLBACK_SETTINGS, getLibraryAccessStatus } from "@/lib/tenant";
+import { getLibraryBySlug, getLibrarySettings, FALLBACK_SETTINGS, getLibraryAccessStatus, invalidateTenantCache } from "@/lib/tenant";
 import { sortShiftsChronologically } from "@/lib/shifts";
+import { requireOwner } from "@/lib/serverAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,11 @@ export async function PUT(
 ) {
   try {
     const { slug } = await params;
+    const auth = requireOwner(req, slug);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status || 401 });
+    }
+
     const library = await getLibraryBySlug(slug);
     const body = await req.json();
 
@@ -50,6 +56,7 @@ export async function PUT(
       upi_name,
       total_seats,
       shifts_config,
+      sections_config,
       has_sheet_enabled,
       sheet_price_monthly,
       price_protection_enabled,
@@ -88,6 +95,9 @@ export async function PUT(
     if (shifts_config !== undefined && Array.isArray(shifts_config)) {
       settingsUpdates.shifts_config = sortShiftsChronologically(shifts_config);
     }
+    if (sections_config !== undefined && Array.isArray(sections_config)) {
+      settingsUpdates.sections_config = sections_config;
+    }
     if (has_sheet_enabled !== undefined) settingsUpdates.has_sheet_enabled = Boolean(has_sheet_enabled);
     if (sheet_price_monthly !== undefined) settingsUpdates.sheet_price_monthly = Number(sheet_price_monthly);
 
@@ -97,6 +107,19 @@ export async function PUT(
       .eq("library_id", library.id)
       .select()
       .single();
+
+    if (setErr && (setErr.code === "42703" || setErr.message?.includes("sections_config"))) {
+      // Graceful fallback if sections_config column not yet created on DB
+      delete settingsUpdates.sections_config;
+      const retry = await supabase
+        .from("library_settings")
+        .update(settingsUpdates)
+        .eq("library_id", library.id)
+        .select()
+        .single();
+      updatedSettings = retry.data;
+      setErr = retry.error;
+    }
 
     if (setErr) {
       console.warn("Update library_settings failed, attempting fallback/insert:", setErr.message);
@@ -128,6 +151,12 @@ export async function PUT(
     if (price_protection_enabled !== undefined) {
       finalSettings.price_protection_enabled = Boolean(price_protection_enabled);
     }
+    if (sections_config !== undefined && Array.isArray(sections_config)) {
+      finalSettings.sections_config = sections_config;
+    }
+
+    // Invalidate cached config so changes reflect immediately across all routes
+    invalidateTenantCache(slug, library.id);
 
     return NextResponse.json({
       success: true,

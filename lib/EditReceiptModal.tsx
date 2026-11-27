@@ -278,7 +278,7 @@ export default function EditReceiptModal({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to delete receipt");
-      onSuccess();
+      onSuccess(data.receipt);
       onClose();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Error deleting receipt");

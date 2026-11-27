@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { getLibraryBySlug, DEFAULT_LIBRARY_ID, isDemoSlug } from "@/lib/tenant";
 import { getDemoDueFees } from "@/lib/demoData";
+import { requireStaff } from "@/lib/serverAuth";
 
 export async function GET(req: Request) {
   try {
@@ -11,6 +12,11 @@ export async function GET(req: Request) {
 
     if (isDemoSlug(slug)) {
       return NextResponse.json(getDemoDueFees());
+    }
+
+    const auth = requireStaff(req, slug || undefined);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error || "Staff authorization required." }, { status: auth.status || 401 });
     }
 
     let libraryId = DEFAULT_LIBRARY_ID;
@@ -34,6 +40,7 @@ export async function GET(req: Request) {
       .from("receipts")
       .select("receipt_no, student_id, seat_id, subscription_type, shift_type, is_vacated, end_date")
       .gte("end_date", today)
+      .neq("is_vacated", true)
       .eq("library_id", libraryId);
 
     let { data: activeReceipts, error: activeError } = await activeQuery;
@@ -64,6 +71,7 @@ export async function GET(req: Request) {
       )
       .lt("end_date", today)
       .gte("end_date", cutoffDate)
+      .neq("is_vacated", true)
       .eq("library_id", libraryId)
       .order("end_date", { ascending: false });
 

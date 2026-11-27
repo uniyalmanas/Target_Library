@@ -2,8 +2,8 @@
 
 import { useEffect, useState, use, useCallback } from "react";
 import Link from "next/link";
-import { Library, LibrarySettings, ShiftConfig, SeatUiStyle } from "@/lib/types";
-import { FALLBACK_TARGET_LIBRARY, FALLBACK_SETTINGS, DEMO_LIBRARY, DEMO_SETTINGS, isDemoSlug, getEffectiveLogo, getLibraryAccessStatus } from "@/lib/tenant";
+import { Library, LibrarySettings, ShiftConfig, SeatUiStyle, SectionConfig } from "@/lib/types";
+import { FALLBACK_TARGET_LIBRARY, FALLBACK_SETTINGS, DEMO_LIBRARY, DEMO_SETTINGS, isDemoSlug, getEffectiveLogo, getLibraryAccessStatus, getDefaultSections } from "@/lib/tenant";
 import LibraryLogo from "@/lib/LibraryLogo";
 import TenantAccessBarrier from "@/lib/TenantAccessBarrier";
 import { getStoredSession, setStoredSession, isSuperAdminAuthenticated, isOwnerAuthorizedForSlug } from "@/lib/auth";
@@ -74,6 +74,12 @@ export default function LibraryOwnerSettingsPage({
   const [hasSheetEnabled, setHasSheetEnabled] = useState(true);
   const [sheetPriceMonthly, setSheetPriceMonthly] = useState(300);
   const [priceProtectionEnabled, setPriceProtectionEnabled] = useState(true);
+
+  // Multi-Floor / Hall Zone Splitting States
+  const [sections, setSections] = useState<SectionConfig[]>([]);
+  const [savingSections, setSavingSections] = useState(false);
+  const [sectionsSaveSuccess, setSectionsSaveSuccess] = useState(false);
+  const [sectionsError, setSectionsError] = useState<string | null>(null);
   const [shiftEnrollmentCounts, setShiftEnrollmentCounts] = useState<Record<string, number>>({});
   const [shiftStudents, setShiftStudents] = useState<Record<string, any[]>>({});
   const [loadingShiftEnrollments, setLoadingShiftEnrollments] = useState(false);
@@ -170,6 +176,10 @@ export default function LibraryOwnerSettingsPage({
         setHasSheetEnabled(sett.has_sheet_enabled ?? true);
         setSheetPriceMonthly(sett.sheet_price_monthly ?? 300);
         setPriceProtectionEnabled(sett.price_protection_enabled ?? true);
+        const effectiveSections = sett.sections_config && sett.sections_config.length > 0
+          ? sett.sections_config
+          : getDefaultSections(sett.total_seats || 297);
+        setSections(effectiveSections);
       }
 
       // Fetch domain and subdomain configuration
@@ -249,6 +259,91 @@ export default function LibraryOwnerSettingsPage({
       // ignore
     }
   }, []);
+
+  // Multi-Floor / Hall Zone Splitting Handlers
+  const handleAutoSplit = (mode: "floors" | "halves" | "single") => {
+    const seats = totalSeats || 297;
+    if (mode === "single") {
+      setSections([
+        { id: "sec_main", name: "Main Hall", from_seat: 1, to_seat: seats, color: "emerald" },
+      ]);
+    } else if (mode === "halves") {
+      const half = Math.ceil(seats / 2);
+      setSections([
+        { id: "sec_1", name: "Ground Floor", from_seat: 1, to_seat: half, color: "emerald" },
+        { id: "sec_2", name: "First Floor", from_seat: half + 1, to_seat: seats, color: "blue" },
+      ]);
+    } else {
+      const part1 = Math.min(100, Math.floor(seats / 3));
+      const part2 = Math.min(200, part1 * 2);
+      setSections([
+        { id: "hall_a", name: "Ground Floor (Hall A)", from_seat: 1, to_seat: part1, color: "emerald" },
+        { id: "hall_b", name: "1st Floor (Hall B)", from_seat: part1 + 1, to_seat: part2, color: "blue" },
+        { id: "hall_c", name: "Silent Hall (Hall C)", from_seat: part2 + 1, to_seat: seats, color: "purple" },
+      ]);
+    }
+  };
+
+  const handleAddSection = () => {
+    const nextIdx = sections.length + 1;
+    const colors = ["emerald", "blue", "purple", "amber", "rose", "indigo"];
+    const lastSec = sections[sections.length - 1];
+    const from = lastSec ? Math.min(totalSeats, lastSec.to_seat + 1) : 1;
+    const to = Math.min(totalSeats, from + 49);
+    setSections([
+      ...sections,
+      {
+        id: `sec_${Date.now()}`,
+        name: `Section ${nextIdx}`,
+        from_seat: from,
+        to_seat: to,
+        color: colors[(nextIdx - 1) % colors.length],
+      },
+    ]);
+  };
+
+  const handleUpdateSection = (id: string, field: keyof SectionConfig, val: any) => {
+    setSections(prev => prev.map(s => s.id === id ? { ...s, [field]: val } : s));
+  };
+
+  const handleRemoveSection = (id: string) => {
+    setSections(prev => prev.filter(s => s.id !== id));
+  };
+
+  const handleSaveSections = async () => {
+    for (const sec of sections) {
+      if (!sec.name.trim()) {
+        setSectionsError("Please enter a name for every zone.");
+        return;
+      }
+      if (sec.from_seat < 1 || sec.to_seat > totalSeats || sec.from_seat > sec.to_seat) {
+        setSectionsError(`Invalid seat range for "${sec.name}": must be between 1 and ${totalSeats}.`);
+        return;
+      }
+    }
+    setSectionsError(null);
+    setSavingSections(true);
+    setSectionsSaveSuccess(false);
+
+    try {
+      const res = await fetch(`/api/libraries/${slug}/settings`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sections_config: sections }),
+      });
+      if (res.ok) {
+        setSectionsSaveSuccess(true);
+        setTimeout(() => setSectionsSaveSuccess(false), 3500);
+      } else {
+        const err = await res.json();
+        setSectionsError(err.error || "Failed to save floor zones");
+      }
+    } catch (e: any) {
+      setSectionsError(e?.message || "Failed to save floor zones");
+    } finally {
+      setSavingSections(false);
+    }
+  };
 
   const handleSaveMatrixDisplay = (
     preset = matrixPreset,
@@ -370,6 +465,7 @@ export default function LibraryOwnerSettingsPage({
           shifts_config: sortedShifts,
           has_sheet_enabled: hasSheetEnabled,
           sheet_price_monthly: Number(sheetPriceMonthly),
+          sections_config: sections,
         }),
       });
 
@@ -1004,7 +1100,7 @@ export default function LibraryOwnerSettingsPage({
                 : "text-text-muted hover:text-text-main hover:bg-neutral-500/5"
             }`}
           >
-            <span>🖥️</span> Seat Matrix Layout
+            <span>🏢</span> Floors, Zones & Matrix Layout
           </button>
           <button
             onClick={() => setActiveTab("upi_soundbox")}
@@ -2343,6 +2439,186 @@ export default function LibraryOwnerSettingsPage({
               </div>
             </div>
 
+            {/* ---------------------------------------------------- */}
+            {/* Multi-Floor & Hall Zone Splitting Card */}
+            {/* ---------------------------------------------------- */}
+            <div className="bg-card-bg border border-panel-border rounded-3xl p-6 shadow-sm space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-panel-border pb-4">
+                <div>
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 mb-1">
+                    Multi-Floor & Hall Splitting
+                  </div>
+                  <h3 className="font-extrabold text-base flex items-center gap-2">
+                    <span>🏢</span> Floor & Hall Zone Organization
+                  </h3>
+                  <p className="text-xs text-text-muted mt-0.5">
+                    Divide your {totalSeats} seats into floors, rooms, or halls (e.g. Ground Floor: 1–100, 1st Floor: 101–200, Silent Zone: 201–{totalSeats}).
+                    Creates instant quick-filter zone tabs on laptop and mobile screens so librarians never have to scroll through 297 desks at once.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleSaveSections}
+                    disabled={savingSections}
+                    className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs transition shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    {savingSections ? "Saving..." : sectionsSaveSuccess ? "✓ Saved!" : "💾 Save Floor Zones"}
+                  </button>
+                </div>
+              </div>
+
+              {/* Quick Split Presets */}
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-text-muted block">Quick Split Presets</label>
+                <div className="flex items-center flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleAutoSplit("floors")}
+                    className="px-3 py-1.5 rounded-xl border border-panel-border bg-background hover:bg-neutral-500/10 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <span>⚡</span> 3 Floors (1–100, 101–200, 201–{totalSeats})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAutoSplit("halves")}
+                    className="px-3 py-1.5 rounded-xl border border-panel-border bg-background hover:bg-neutral-500/10 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <span>⚡</span> 2 Halves (1–{Math.ceil(totalSeats / 2)}, {Math.ceil(totalSeats / 2) + 1}–{totalSeats})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAutoSplit("single")}
+                    className="px-3 py-1.5 rounded-xl border border-panel-border bg-background hover:bg-neutral-500/10 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <span>⚡</span> Single Hall (1–{totalSeats})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleAddSection}
+                    className="px-3 py-1.5 rounded-xl border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ml-auto"
+                  >
+                    <span>+</span> Add Custom Zone
+                  </button>
+                </div>
+              </div>
+
+              {/* Live Visual Coverage Bar */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] font-bold text-text-muted">
+                  <span>Seat 1</span>
+                  <span>Total Capacity: {totalSeats} Desks</span>
+                  <span>Seat {totalSeats}</span>
+                </div>
+                <div className="w-full h-7 rounded-xl bg-neutral-500/15 overflow-hidden flex border border-panel-border p-0.5 gap-0.5">
+                  {sections.map((sec, idx) => {
+                    const count = Math.max(1, sec.to_seat - sec.from_seat + 1);
+                    const pct = Math.max(5, (count / totalSeats) * 100);
+                    return (
+                      <div
+                        key={sec.id || idx}
+                        style={{ width: `${pct}%` }}
+                        className={`h-full rounded-lg flex items-center justify-center text-[10px] font-black text-white px-1 truncate shadow-2xs ${
+                          sec.color === "blue" ? "bg-blue-600" :
+                          sec.color === "purple" ? "bg-purple-600" :
+                          sec.color === "rose" ? "bg-rose-600" :
+                          sec.color === "amber" ? "bg-amber-600" :
+                          sec.color === "indigo" ? "bg-indigo-600" :
+                          "bg-emerald-600"
+                        }`}
+                        title={`${sec.name}: Seats ${sec.from_seat} to ${sec.to_seat} (${count} seats)`}
+                      >
+                        {sec.name} ({sec.from_seat}–{sec.to_seat})
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Zones Table / List */}
+              <div className="space-y-3">
+                {sections.map((sec, idx) => (
+                  <div key={sec.id || idx} className="p-4 rounded-2xl bg-background border border-panel-border flex flex-col sm:flex-row sm:items-center gap-3">
+                    {/* Name input */}
+                    <div className="flex-1">
+                      <label className="text-[10px] font-extrabold uppercase text-text-muted block mb-1">Zone / Floor Name</label>
+                      <input
+                        type="text"
+                        value={sec.name}
+                        onChange={(e) => handleUpdateSection(sec.id, "name", e.target.value)}
+                        className="w-full px-3 py-1.5 text-xs font-bold rounded-xl border border-panel-border bg-input-bg focus:border-rose-500 focus:outline-none"
+                        placeholder="e.g. Ground Floor, Hall A, Silent Room"
+                      />
+                    </div>
+
+                    {/* Range inputs */}
+                    <div className="flex items-center gap-2">
+                      <div>
+                        <label className="text-[10px] font-extrabold uppercase text-text-muted block mb-1">From Seat</label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={totalSeats}
+                          value={sec.from_seat}
+                          onChange={(e) => handleUpdateSection(sec.id, "from_seat", Number(e.target.value))}
+                          className="w-20 px-2.5 py-1.5 text-xs font-mono font-bold rounded-xl border border-panel-border bg-input-bg focus:border-rose-500 focus:outline-none"
+                        />
+                      </div>
+                      <span className="text-text-muted font-black mt-4">to</span>
+                      <div>
+                        <label className="text-[10px] font-extrabold uppercase text-text-muted block mb-1">To Seat</label>
+                        <input
+                          type="number"
+                          min={sec.from_seat}
+                          max={totalSeats}
+                          value={sec.to_seat}
+                          onChange={(e) => handleUpdateSection(sec.id, "to_seat", Number(e.target.value))}
+                          className="w-20 px-2.5 py-1.5 text-xs font-mono font-bold rounded-xl border border-panel-border bg-input-bg focus:border-rose-500 focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Color picker */}
+                    <div>
+                      <label className="text-[10px] font-extrabold uppercase text-text-muted block mb-1">Theme Color</label>
+                      <select
+                        value={sec.color || "emerald"}
+                        onChange={(e) => handleUpdateSection(sec.id, "color", e.target.value)}
+                        className="px-2.5 py-1.5 text-xs font-bold rounded-xl border border-panel-border bg-input-bg focus:border-rose-500 focus:outline-none cursor-pointer"
+                      >
+                        <option value="emerald">🟢 Emerald</option>
+                        <option value="blue">🔵 Sapphire</option>
+                        <option value="purple">🟣 Amethyst</option>
+                        <option value="amber">🟠 Amber</option>
+                        <option value="rose">🔴 Ruby</option>
+                        <option value="indigo">🔷 Indigo</option>
+                      </select>
+                    </div>
+
+                    {/* Delete button */}
+                    <div className="sm:mt-4">
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveSection(sec.id)}
+                        disabled={sections.length <= 1}
+                        className="w-8 h-8 rounded-xl border border-neutral-500/20 hover:bg-rose-500/10 hover:border-rose-500/40 text-text-muted hover:text-rose-600 flex items-center justify-center transition cursor-pointer disabled:opacity-30"
+                        title="Delete this zone"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {sectionsError && (
+                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 text-xs font-bold">
+                  {sectionsError}
+                </div>
+              )}
+            </div>
+
             {/* Live Interactive Simulator Card */}
             <div className="bg-card-bg border border-panel-border rounded-3xl p-6 shadow-sm space-y-4">
               <div className="flex items-center justify-between border-b border-panel-border pb-3">
@@ -3093,6 +3369,36 @@ export default function LibraryOwnerSettingsPage({
             </div>
 
             <div className="p-6 space-y-6">
+              {/* Air-Tight Full Database JSON Snapshot Card */}
+              <div className="p-6 rounded-2xl bg-gradient-to-br from-indigo-500/10 via-purple-500/5 to-transparent border border-indigo-500/30 flex flex-col md:flex-row md:items-center md:justify-between gap-5">
+                <div className="space-y-1.5 max-w-xl">
+                  <div className="flex items-center gap-2">
+                    <span className="text-2xl">🛡️</span>
+                    <h3 className="text-sm font-extrabold text-foreground flex items-center gap-2">
+                      Full System Database Snapshot (.json)
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">
+                        Air-Tight Defense
+                      </span>
+                    </h3>
+                  </div>
+                  <p className="text-xs text-text-muted leading-relaxed">
+                    Downloads an instant, complete cryptographic database snapshot containing all 
+                    <strong className="text-foreground"> Members</strong>, 
+                    <strong className="text-foreground"> Active & Historical Receipts</strong>, 
+                    <strong className="text-foreground"> Seat Layouts</strong>, and 
+                    <strong className="text-foreground"> Library Settings</strong>. 
+                    Guarantees 100% disaster recovery with zero manual re-entry.
+                  </p>
+                </div>
+                <a
+                  href={`/api/backup?slug=${slug}&download=true`}
+                  download
+                  className="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs shadow-lg shadow-indigo-600/20 transition active:scale-95 flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer text-center"
+                >
+                  <span>📥</span> Download Full DB Snapshot (.json)
+                </a>
+              </div>
+
               {/* Main Excel Backup Card */}
               <div className="p-6 rounded-2xl bg-gradient-to-br from-emerald-500/10 via-emerald-500/5 to-transparent border border-emerald-500/30 flex flex-col md:flex-row md:items-center md:justify-between gap-5">
                 <div className="space-y-1.5 max-w-xl">

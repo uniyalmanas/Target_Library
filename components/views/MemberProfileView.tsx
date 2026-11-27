@@ -45,7 +45,7 @@ export function MemberProfileContent({
     : DEFAULT_SHIFTS;
 
   const today = getTodayIST();
-  const activeReceipt = receipts.find((r) => r.end_date >= today);
+  const activeReceipt = receipts.find((r) => r.end_date >= today && !r.is_vacated && !r.is_cancelled);
 
   const shiftLabel = (shift: string | null, subType?: string | null) =>
     getShiftDisplayLabel(shift, subType, shiftsConfig);

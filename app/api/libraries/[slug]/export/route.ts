@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import * as XLSX from "xlsx";
 import { supabase } from "@/lib/supabase";
 import { getLibraryBySlug } from "@/lib/tenant";
+import { requireOwner } from "@/lib/serverAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,10 @@ export async function GET(
 ) {
   try {
     const { slug } = await params;
+    const auth = requireOwner(req, slug);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status || 401 });
+    }
     const { searchParams } = new URL(req.url);
     const format = searchParams.get("format") || "xlsx";
     const sheetType = searchParams.get("sheet") || "all";

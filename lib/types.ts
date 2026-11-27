@@ -27,6 +27,8 @@ export interface Receipt {
   start_date: string;
   end_date: string;
   is_vacated?: boolean;
+  is_cancelled?: boolean;
+  deleted_at?: string | null;
   created_at: string;
 }
 
@@ -95,11 +97,20 @@ export interface Library {
 
 export type SeatUiStyle = "classic" | "cubicles" | "minimal" | "capsules";
 
+export interface SectionConfig {
+  id: string;
+  name: string;
+  from_seat: number;
+  to_seat: number;
+  color?: string; // "emerald" | "blue" | "purple" | "rose" | "amber" | "indigo"
+}
+
 export interface LibrarySettings {
   seat_ui_style?: SeatUiStyle;
   library_id: string;
   total_seats: number;
   shifts_config: ShiftConfig[];
+  sections_config?: SectionConfig[];
   has_sheet_enabled: boolean;
   sheet_price_monthly: number;
   price_protection_enabled?: boolean;
