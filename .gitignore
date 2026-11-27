@@ -38,3 +38,7 @@ security_credentials.md
 # scratch
 scratch/
 
+
+# Local database backup files
+backups/
+
