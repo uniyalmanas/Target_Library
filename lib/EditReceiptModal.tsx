@@ -50,7 +50,10 @@ export default function EditReceiptModal({
     return (
       isSuperAdminAuthenticated() ||
       sessionStorage.getItem("target_lib_owner_auth") === "true" ||
-      localStorage.getItem("target_lib_owner_auth") === "true"
+      localStorage.getItem("target_lib_owner_auth") === "true" ||
+      sessionStorage.getItem("target_lib_auth") === "true" ||
+      localStorage.getItem("target_lib_auth") === "true" ||
+      Boolean(getStoredSession())
     );
   });
   const [passcode, setPasscode] = useState("");

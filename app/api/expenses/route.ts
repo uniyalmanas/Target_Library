@@ -28,7 +28,7 @@ export async function GET(req: Request) {
       });
     }
 
-    const auth = requireOwner(req, slug);
+    const auth = requireStaff(req, slug);
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error || "Owner authorization required to view expenses." }, { status: auth.status || 401 });
     }
@@ -240,9 +240,9 @@ export async function PUT(req: Request) {
       slug = "target-library",
     } = body;
 
-    const auth = requireOwner(req, slug);
+    const auth = requireStaff(req, slug);
     if (!auth.authorized) {
-      return NextResponse.json({ error: auth.error || "Owner authorization required to edit expenses" }, { status: auth.status || 401 });
+      return NextResponse.json({ error: auth.error || "Staff or owner authorization required to edit expenses" }, { status: auth.status || 401 });
     }
 
     if (!id) {
@@ -310,9 +310,9 @@ export async function DELETE(req: Request) {
     const id = searchParams.get("id");
     const slug = searchParams.get("slug") || "target-library";
 
-    const auth = requireOwner(req, slug);
+    const auth = requireStaff(req, slug);
     if (!auth.authorized) {
-      return NextResponse.json({ error: auth.error || "Owner authorization required to delete expenses" }, { status: auth.status || 401 });
+      return NextResponse.json({ error: auth.error || "Staff or owner authorization required to delete expenses" }, { status: auth.status || 401 });
     }
 
     if (!id) {

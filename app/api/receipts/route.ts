@@ -553,9 +553,9 @@ export async function PUT(req: Request) {
       if (libData) targetSlug = libData.slug;
     }
 
-    const auth = requireOwner(req, targetSlug);
+    const auth = requireStaff(req, targetSlug);
     if (!auth.authorized) {
-      return NextResponse.json({ error: auth.error || "Unauthorized. Owner passcode required to edit receipts." }, { status: auth.status || 401 });
+      return NextResponse.json({ error: auth.error || "Staff or owner authorization required to edit receipts." }, { status: auth.status || 401 });
     }
 
     const receiptLibId = existingReceipt.library_id || DEFAULT_LIBRARY_ID;
@@ -815,9 +815,9 @@ export async function DELETE(req: Request) {
       }
     }
 
-    const auth = requireOwner(req, targetSlug);
+    const auth = requireStaff(req, targetSlug);
     if (!auth.authorized) {
-      return NextResponse.json({ error: auth.error || "Unauthorized. Owner passcode required to cancel/delete receipts." }, { status: auth.status || 401 });
+      return NextResponse.json({ error: auth.error || "Staff or owner authorization required to cancel/delete receipts." }, { status: auth.status || 401 });
     }
 
     const yesterday = new Date();
