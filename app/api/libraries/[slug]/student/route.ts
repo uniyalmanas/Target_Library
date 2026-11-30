@@ -2,6 +2,7 @@ import { getTodayIST } from "@/lib/dates";
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { getLibraryBySlug, getLibrarySettings } from "@/lib/tenant";
+import { getClientIp, checkRateLimit, recordFailedAttempt } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 
@@ -9,6 +10,7 @@ export const dynamic = "force-dynamic";
  * GET /api/libraries/[slug]/student?phone=9876543210
  * Returns student profile, assigned seat, current active subscription, receipts,
  * or pending entrance door admission status.
+ * Rate-limited to prevent automated phone/student enumeration.
  */
 export async function GET(
   req: Request,
@@ -16,11 +18,26 @@ export async function GET(
 ) {
   try {
     const { slug } = await params;
+    const ip = getClientIp(req);
+    const rateCheck = checkRateLimit(`student_lookup_${ip}_${slug}`, {
+      windowMs: 10 * 60 * 1000,
+      maxAttempts: 25,
+      lockoutDurationMs: 15 * 60 * 1000,
+    });
+
+    if (!rateCheck.allowed) {
+      return NextResponse.json(
+        { error: "Too many student lookups. Please try again in a few minutes." },
+        { status: 429, headers: { "Retry-After": String(rateCheck.retryAfterSeconds || 60) } }
+      );
+    }
+
     const library = await getLibraryBySlug(slug);
     const { searchParams } = new URL(req.url);
     const rawPhone = searchParams.get("phone")?.trim();
 
-    if (!rawPhone) {
+    if (!rawPhone || rawPhone.length < 10) {
+      recordFailedAttempt(`student_lookup_${ip}_${slug}`);
       return NextResponse.json(
         { error: "Please provide a valid 10-digit phone number" },
         { status: 400 }
@@ -132,7 +149,9 @@ export async function GET(
             student_id: member.student_id,
             name: member.name,
             phone: member.phone,
-            aadhar_no: member.aadhar_no,
+            aadhar_no: member.aadhar_no
+              ? `•••• •••• ${String(member.aadhar_no).replace(/\D/g, "").slice(-4)}`
+              : null,
             date_of_joining: member.date_of_joining,
             created_at: member.created_at,
           }

@@ -68,8 +68,8 @@ export async function POST(req: Request) {
     }
 
     // 1. SuperAdmin (Founder) Master Passcode Detection
-    const founderPass = process.env.FOUNDER_MASTER_PASSWORD || process.env.NEXT_PUBLIC_FOUNDER_PASSWORD || "Manas@12";
-    const isFounderMasterPass = cleanPassword === founderPass || cleanPassword === "Manas@12";
+    const founderPass = process.env.FOUNDER_MASTER_PASSWORD || process.env.NEXT_PUBLIC_FOUNDER_PASSWORD;
+    const isFounderMasterPass = founderPass ? cleanPassword === founderPass : false;
 
     // SuperAdmin portal login
     if (role === "superadmin") {
@@ -156,12 +156,14 @@ export async function POST(req: Request) {
         return true;
       }
 
-      // Case-insensitive matching for standard fallback defaults
-      const lower = cleanPassword.toLowerCase();
+      // Matching against configured environment credentials
+      const envOwnerPass = process.env.OWNER_PASSWORD || process.env.NEXT_PUBLIC_OWNER_PASSWORD;
+      const envStaffPass = process.env.ADMIN_PASSWORD || process.env.NEXT_PUBLIC_ADMIN_PASSWORD;
+
       const isDefaultFallback =
         expectedRole === "owner"
-          ? lower === "targetowner2026" || lower === "ownerpass2026" || cleanPassword === (process.env.OWNER_PASSWORD || process.env.NEXT_PUBLIC_OWNER_PASSWORD || "TargetOwner2026")
-          : lower === "target2026" || lower === "staffpass2026" || cleanPassword === (process.env.ADMIN_PASSWORD || process.env.NEXT_PUBLIC_ADMIN_PASSWORD || "Target2026");
+          ? (envOwnerPass && cleanPassword === envOwnerPass)
+          : (envStaffPass && cleanPassword === envStaffPass);
 
       if (isDefaultFallback) {
         bcrypt.hash(cleanPassword, 10).then((hashed) => {
@@ -200,18 +202,12 @@ export async function POST(req: Request) {
     // 3. Fallback defaults ONLY for target-library during legacy migration
     const isTargetLibrary = slug === DEFAULT_LIBRARY_SLUG;
     if (isTargetLibrary) {
-      const lowerPass = cleanPassword.toLowerCase();
-      const defaultOwnerPass = process.env.OWNER_PASSWORD || process.env.NEXT_PUBLIC_OWNER_PASSWORD || "TargetOwner2026";
-      const defaultStaffPass = process.env.ADMIN_PASSWORD || process.env.NEXT_PUBLIC_ADMIN_PASSWORD || "Target2026";
+      const defaultOwnerPass = process.env.OWNER_PASSWORD || process.env.NEXT_PUBLIC_OWNER_PASSWORD;
+      const defaultStaffPass = process.env.ADMIN_PASSWORD || process.env.NEXT_PUBLIC_ADMIN_PASSWORD;
 
-      if (
-        cleanPassword === defaultOwnerPass ||
-        cleanPassword === "TargetOwner2026" ||
-        lowerPass === "targetowner2026" ||
-        lowerPass === "ownerpass2026"
-      ) {
+      if (defaultOwnerPass && cleanPassword === defaultOwnerPass) {
         if (ownerUser) {
-          bcrypt.hash("TargetOwner2026", 10).then((hashed) => {
+          bcrypt.hash(defaultOwnerPass, 10).then((hashed) => {
             supabase.from("library_users").update({ password_hash: hashed }).eq("id", ownerUser.id).then();
           }).catch(() => {});
         }
@@ -225,14 +221,9 @@ export async function POST(req: Request) {
         }, rateLimitKey);
       }
 
-      if (
-        cleanPassword === defaultStaffPass ||
-        cleanPassword === "Target2026" ||
-        lowerPass === "target2026" ||
-        lowerPass === "staffpass2026"
-      ) {
+      if (defaultStaffPass && cleanPassword === defaultStaffPass) {
         if (staffUser) {
-          bcrypt.hash("Target2026", 10).then((hashed) => {
+          bcrypt.hash(defaultStaffPass, 10).then((hashed) => {
             supabase.from("library_users").update({ password_hash: hashed }).eq("id", staffUser.id).then();
           }).catch(() => {});
         }

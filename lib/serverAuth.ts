@@ -13,14 +13,31 @@ export interface SessionPayload {
 // 7 days expiration
 const SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
 
+// Module-scoped ephemeral fallback secret to avoid predictable seeds if SESSION_SECRET is unset
+let runtimeEphemeralSecret: string | null = null;
+
 function getSecretKey(): string {
   const envSecret = process.env.SESSION_SECRET || process.env.JWT_SECRET;
   if (envSecret && envSecret.length >= 16) {
     return envSecret;
   }
-  // Deterministic fallback derived from server environment and project URL
-  const seed = process.env.NEXT_PUBLIC_SUPABASE_URL || "libraryos-airtight-security-seed-2026";
-  return crypto.createHash("sha256").update(`libraryos_secure_salt_${seed}`).digest("hex");
+
+  // Use cryptographically secure runtime random bytes instead of deterministic public seeds
+  if (!runtimeEphemeralSecret) {
+    runtimeEphemeralSecret = crypto.randomBytes(32).toString("hex");
+    if (process.env.NODE_ENV === "production") {
+      console.warn("⚠️ SECURITY WARNING: SESSION_SECRET is not configured in environment. Using ephemeral random key.");
+    }
+  }
+  return runtimeEphemeralSecret;
+}
+
+function safeCompare(a?: string | null, b?: string | null): boolean {
+  if (!a || !b) return false;
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
 }
 
 /**
@@ -119,16 +136,16 @@ export function requireStaff(
 ): { authorized: boolean; error?: string; status?: number; session?: SessionPayload } {
   const session = getSession(req);
 
-  // Fallback for owner password in header during transition (backward compatibility)
+  // Fallback for owner/staff password in header during transition (backward compatibility)
   const legacyOwnerHeader = req.headers.get("x-owner-auth");
-  const ownerPass = process.env.OWNER_PASSWORD || process.env.NEXT_PUBLIC_OWNER_PASSWORD || "TargetOwner2026";
-  const staffPass = process.env.ADMIN_PASSWORD || process.env.NEXT_PUBLIC_ADMIN_PASSWORD || "Target2026";
+  const ownerPass = process.env.OWNER_PASSWORD || process.env.NEXT_PUBLIC_OWNER_PASSWORD;
+  const staffPass = process.env.ADMIN_PASSWORD || process.env.NEXT_PUBLIC_ADMIN_PASSWORD;
 
-  if (legacyOwnerHeader && (legacyOwnerHeader === ownerPass || legacyOwnerHeader === staffPass)) {
+  if (legacyOwnerHeader && ((ownerPass && safeCompare(legacyOwnerHeader, ownerPass)) || (staffPass && safeCompare(legacyOwnerHeader, staffPass)))) {
     return {
       authorized: true,
       session: {
-        role: legacyOwnerHeader === ownerPass ? "owner" : "staff",
+        role: ownerPass && safeCompare(legacyOwnerHeader, ownerPass) ? "owner" : "staff",
         slug: targetSlug,
         exp: Date.now() + 3600000,
       },
@@ -168,9 +185,9 @@ export function requireOwner(
 
   // Fallback for legacy owner password in header during transition
   const legacyOwnerHeader = req.headers.get("x-owner-auth");
-  const ownerPass = process.env.OWNER_PASSWORD || process.env.NEXT_PUBLIC_OWNER_PASSWORD || "TargetOwner2026";
+  const ownerPass = process.env.OWNER_PASSWORD || process.env.NEXT_PUBLIC_OWNER_PASSWORD;
 
-  if (legacyOwnerHeader && legacyOwnerHeader === ownerPass) {
+  if (legacyOwnerHeader && ownerPass && safeCompare(legacyOwnerHeader, ownerPass)) {
     return {
       authorized: true,
       session: {
@@ -211,9 +228,9 @@ export function requireSuperAdmin(
 
   // Check legacy header if founder master password matches
   const legacyOwnerHeader = req.headers.get("x-owner-auth");
-  const founderPass = process.env.FOUNDER_MASTER_PASSWORD || process.env.NEXT_PUBLIC_FOUNDER_PASSWORD || "Manas@12";
+  const founderPass = process.env.FOUNDER_MASTER_PASSWORD || process.env.NEXT_PUBLIC_FOUNDER_PASSWORD;
 
-  if (legacyOwnerHeader && (legacyOwnerHeader === founderPass || legacyOwnerHeader === "Manas@12")) {
+  if (legacyOwnerHeader && founderPass && safeCompare(legacyOwnerHeader, founderPass)) {
     return {
       authorized: true,
       session: {

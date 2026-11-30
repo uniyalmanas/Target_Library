@@ -7,6 +7,7 @@ import {
   CNAME_TARGET,
 } from "@/lib/domainRouting";
 import { isDemoSlug } from "@/lib/tenant";
+import { requireOwner } from "@/lib/serverAuth";
 
 // GET /api/domains/manage?slug=target-library
 export async function GET(req: Request) {
@@ -61,6 +62,11 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     const { slug = "target-library", subdomain, custom_domain } = body;
+
+    const auth = requireOwner(req, slug);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error || "Owner authorization required to configure domains" }, { status: auth.status || 401 });
+    }
 
     // Validate Subdomain format
     let cleanSubdomain: string | null = null;

@@ -3,12 +3,18 @@ import dns from "dns";
 import { updateTenantDomainConfig, CNAME_TARGET } from "@/lib/domainRouting";
 import { supabase } from "@/lib/supabase";
 import { isDemoSlug } from "@/lib/tenant";
+import { requireOwner } from "@/lib/serverAuth";
 
 // POST /api/domains/verify
 export async function POST(req: Request) {
   try {
     const body = await req.json();
     const { slug = "target-library", domain } = body;
+
+    const auth = requireOwner(req, slug);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error || "Owner authorization required to verify domains" }, { status: auth.status || 401 });
+    }
 
     if (!domain || !domain.trim()) {
       return NextResponse.json(

@@ -15,6 +15,11 @@ export async function GET(
 ) {
   try {
     const { slug } = await params;
+    const auth = requireStaff(req, slug);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error || "Staff authentication required" }, { status: auth.status || 401 });
+    }
+
     const library = await getLibraryBySlug(slug);
 
     // Current date in IST (YYYY-MM-DD)

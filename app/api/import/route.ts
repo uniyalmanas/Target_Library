@@ -2,6 +2,9 @@ import { computeEndDate, computeCalendarMonthEnd } from "@/lib/dates";
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { getLibraryBySlug, DEFAULT_LIBRARY_ID } from "@/lib/tenant";
+import { requireStaff } from "@/lib/serverAuth";
+
+export const dynamic = "force-dynamic";
 
 interface ImportRow {
   student_id?: number;
@@ -17,7 +20,13 @@ interface ImportRow {
 
 // POST { rows: ImportRow[], slug?: string } -> validates + commits.
 export async function POST(req: Request) {
-  const { rows, slug }: { rows: ImportRow[]; slug?: string } = await req.json();
+  const body = await req.json();
+  const { rows, slug }: { rows: ImportRow[]; slug?: string } = body;
+
+  const auth = requireStaff(req, slug);
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error || "Staff authorization required for bulk import" }, { status: auth.status || 401 });
+  }
 
   if (!Array.isArray(rows) || rows.length === 0) {
     return NextResponse.json({ error: "No rows provided" }, { status: 400 });

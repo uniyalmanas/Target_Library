@@ -4,12 +4,18 @@ import { supabase } from "@/lib/supabase";
 import { generateDueFeeWhatsAppMessage } from "@/lib/upi";
 import { getLibraryBySlug, getLibrarySettings, DEFAULT_LIBRARY_ID, DEFAULT_SHIFTS } from "@/lib/tenant";
 import { getShiftDisplayLabel } from "@/lib/shifts";
+import { requireStaff } from "@/lib/serverAuth";
 
 // POST /api/send-whatsapp
 // Body: { receipt_no: number, type?: "receipt" | "due_reminder", slug?: string }
 export async function POST(req: Request) {
   try {
     const { receipt_no, type = "receipt", slug } = await req.json();
+
+    const auth = requireStaff(req, slug);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error || "Staff authorization required to dispatch notifications" }, { status: auth.status || 401 });
+    }
 
     if (!receipt_no) {
       return NextResponse.json({ error: "Missing receipt_no" }, { status: 400 });
