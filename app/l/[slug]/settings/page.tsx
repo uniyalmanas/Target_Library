@@ -139,6 +139,11 @@ export default function LibraryOwnerSettingsPage({
   const [ownerPassSuccess, setOwnerPassSuccess] = useState(false);
   const [passwordErrorMessage, setPasswordErrorMessage] = useState<string | null>(null);
 
+  // Owner Google Account Linking State
+  const [ownerEmailInput, setOwnerEmailInput] = useState("");
+  const [savingOwnerEmail, setSavingOwnerEmail] = useState(false);
+  const [ownerEmailSuccess, setOwnerEmailSuccess] = useState(false);
+
   // Custom Domain & Subdomain Management States
   const [subdomainInput, setSubdomainInput] = useState<string>("");
   const [customDomainInput, setCustomDomainInput] = useState<string>("");
@@ -169,6 +174,7 @@ export default function LibraryOwnerSettingsPage({
         setUpiId(lib.upi_id || "");
         setUpiName(lib.upi_name || "");
         setLogoUrl(lib.logo_url || "");
+        setOwnerEmailInput(lib.owner_email || (slug === "target-library" ? "uniyalmanas@gmail.com" : ""));
         setCustomInitials((lib.name || slug).replace(/^the\s+/i, "").slice(0, 2).toUpperCase());
 
         setTotalSeats(sett.total_seats || 297);
@@ -883,6 +889,35 @@ export default function LibraryOwnerSettingsPage({
       setPasswordErrorMessage(err instanceof Error ? err.message : "Error updating owner password");
     } finally {
       setSavingOwnerPass(false);
+    }
+  };
+
+
+  // Update Owner Google Email
+  const handleUpdateOwnerEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!ownerEmailInput.trim()) return;
+    setSavingOwnerEmail(true);
+    setPasswordErrorMessage(null);
+    try {
+      const res = await fetch(`/api/libraries/${slug}/settings`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${getStoredSession()?.token || ""}`,
+        },
+        body: JSON.stringify({
+          owner_email: ownerEmailInput.trim().toLowerCase(),
+        }),
+      });
+
+      if (!res.ok) throw new Error("Failed to save owner Google email");
+      setOwnerEmailSuccess(true);
+      setTimeout(() => setOwnerEmailSuccess(false), 4000);
+    } catch (err: unknown) {
+      setPasswordErrorMessage(err instanceof Error ? err.message : "Error saving owner email");
+    } finally {
+      setSavingOwnerEmail(false);
     }
   };
 
@@ -3121,6 +3156,60 @@ export default function LibraryOwnerSettingsPage({
                 <div className="mt-4 pt-3 border-t border-panel-border text-[11px] text-text-muted">
                   Default: <span className="font-mono font-semibold">TargetOwner2026</span>
                 </div>
+              </div>
+
+              {/* Card 3: Connected Google Account / Owner Email */}
+              <div className="md:col-span-2 bg-card-bg border border-panel-border rounded-2xl p-5 shadow-sm">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xl p-2 rounded-xl bg-amber-500/10 border border-amber-500/20">
+                      🔐
+                    </span>
+                    <div>
+                      <h3 className="font-extrabold text-sm text-text-main">
+                        Connected Google Account (1-Click Owner Login)
+                      </h3>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                        Google OAuth &amp; Password Recovery
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <p className="text-xs text-text-muted leading-relaxed mb-4">
+                  Link your personal or business Google account email. You can then sign into this library using <span className="font-semibold text-text-main">"Continue with Google"</span> without needing to enter any passcode, and easily recover owner access if forgotten.
+                </p>
+
+                <form onSubmit={handleUpdateOwnerEmail} className="space-y-3.5 max-w-xl">
+                  <div>
+                    <label className="block text-[11px] font-bold text-text-muted uppercase tracking-wider mb-1.5">
+                      Owner Google Email Address
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        type="email"
+                        name="owner_email"
+                        autoComplete="email"
+                        placeholder="e.g. yourname@gmail.com"
+                        value={ownerEmailInput}
+                        onChange={(e) => setOwnerEmailInput(e.target.value)}
+                        className="flex-1 bg-background border border-panel-border rounded-xl px-3.5 py-2 text-xs font-mono text-text-main focus:outline-none focus:ring-2 focus:ring-amber-500"
+                      />
+                      <button
+                        type="submit"
+                        disabled={savingOwnerEmail || !ownerEmailInput.trim()}
+                        className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 shrink-0 cursor-pointer"
+                      >
+                        {savingOwnerEmail ? "Saving..." : "Link Google Email"}
+                      </button>
+                    </div>
+                  </div>
+                  {ownerEmailSuccess && (
+                    <div className="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center gap-1.5 animate-in fade-in">
+                      <span>✅</span> Owner Google account email saved! You can now sign in with Google.
+                    </div>
+                  )}
+                </form>
               </div>
             </div>
 

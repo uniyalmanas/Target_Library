@@ -195,6 +195,25 @@ export default function EditReceiptModal({
     setSaving(true);
     setError(null);
 
+    const cleanPhone = phone.replace(/\D/g, "");
+
+
+    if (cleanPhone && cleanPhone.length !== 10) {
+
+
+      setError("Phone number must be exactly 10 digits.");
+
+
+      setSaving(false);
+
+
+      return;
+
+
+    }
+
+
+
     try {
       const res = await fetch("/api/receipts", {
         method: "PUT",
@@ -213,7 +232,7 @@ export default function EditReceiptModal({
           start_date: startDate,
           end_date: endDate,
           name: name.trim(),
-          phone: phone.trim() || null,
+          phone: cleanPhone || null,
           aadhar_no: aadharNo.trim() || null,
         }),
       });
@@ -400,10 +419,13 @@ export default function EditReceiptModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-[11px] font-semibold text-text-muted mb-1">
-                  Candidate Name
+                  Candidate Name *
                 </label>
                 <input
                   type="text"
+                  name="name"
+                  id="edit_student_name"
+                  autoComplete="name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   className="w-full px-3 py-2 bg-background border border-panel-border rounded-xl text-xs font-semibold text-text-main focus:outline-none focus:ring-2 focus:ring-rose-500"
@@ -411,16 +433,37 @@ export default function EditReceiptModal({
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-text-muted mb-1">
-                  Phone Number
-                </label>
-                <input
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="10-digit mobile"
-                  className="w-full px-3 py-2 bg-background border border-panel-border rounded-xl text-xs font-semibold text-text-main focus:outline-none focus:ring-2 focus:ring-rose-500"
-                />
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-[11px] font-semibold text-text-muted">
+                    WhatsApp Phone Number
+                  </label>
+                  <span className={`text-[10px] font-mono font-bold ${
+                    phone.replace(/\D/g, "").length === 10 ? "text-emerald-500" : "text-text-muted"
+                  }`}>
+                    {phone.replace(/\D/g, "").length}/10
+                  </span>
+                </div>
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono text-text-muted pointer-events-none select-none font-bold">
+                    +91
+                  </span>
+                  <input
+                    type="tel"
+                    name="phone"
+                    id="edit_student_phone"
+                    autoComplete="tel"
+                    inputMode="numeric"
+                    maxLength={10}
+                    pattern="[0-9]{10}"
+                    value={phone}
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/\D/g, "").slice(0, 10);
+                      setPhone(digits);
+                    }}
+                    placeholder="9876543210"
+                    className="w-full pl-11 pr-3 py-2 bg-background border border-panel-border rounded-xl text-xs font-mono font-semibold text-text-main focus:outline-none focus:ring-2 focus:ring-rose-500"
+                  />
+                </div>
               </div>
             </div>
 
@@ -432,6 +475,11 @@ export default function EditReceiptModal({
               </label>
               <input
                 type="text"
+                name="aadhar"
+                id="edit_student_aadhar"
+                autoComplete="off"
+                inputMode="numeric"
+                maxLength={14}
                 value={aadharNo}
                 onChange={(e) => {
                   const raw = e.target.value.replace(/\D/g, "").slice(0, 12);

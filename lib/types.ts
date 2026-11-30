@@ -80,6 +80,7 @@ export interface Library {
   phone: string | null;
   address: string | null;
   logo_url: string | null;
+  owner_email?: string | null;
   upi_id: string | null;
   upi_name: string | null;
   monthly_fee: number;

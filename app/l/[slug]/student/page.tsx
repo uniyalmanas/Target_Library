@@ -166,10 +166,15 @@ function StudentPortalContent({ slug }: { slug: string }) {
             <div>
               <input
                 type="tel"
+                name="phone"
+                id="student_portal_phone"
+                autoComplete="tel"
+                inputMode="numeric"
+                pattern="[0-9]{10}"
                 maxLength={10}
                 placeholder="Enter 10-digit mobile number"
                 value={phoneNumber}
-                onChange={(e) => setPhoneNumber(e.target.value)}
+                onChange={(e) => setPhoneNumber(e.target.value.replace(/\D/g, "").slice(0, 10))}
                 autoFocus
                 required
                 className="w-full bg-background border border-panel-border rounded-xl px-4 py-3 text-center text-base font-mono tracking-widest text-text-main focus:outline-none focus:ring-2 focus:ring-rose-500"

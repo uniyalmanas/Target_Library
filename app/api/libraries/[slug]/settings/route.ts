@@ -64,6 +64,7 @@ export async function PUT(
       logo_url,
       upi_id,
       upi_name,
+      owner_email,
       total_seats,
       shifts_config,
       sections_config,
@@ -84,6 +85,7 @@ export async function PUT(
     if (logo_url !== undefined) libUpdates.logo_url = logo_url;
     if (upi_id !== undefined) libUpdates.upi_id = upi_id;
     if (upi_name !== undefined) libUpdates.upi_name = upi_name;
+    if (owner_email !== undefined) libUpdates.owner_email = owner_email ? owner_email.toLowerCase().trim() : null;
 
     let updatedLib = library;
     if (Object.keys(libUpdates).length > 1) {
@@ -95,6 +97,15 @@ export async function PUT(
         .single();
       if (refreshedLib) {
         updatedLib = refreshedLib as any;
+      }
+      if (owner_email !== undefined) {
+        const cleanEmail = owner_email ? owner_email.toLowerCase().trim() : null;
+        supabase
+          .from("library_users")
+          .update({ email: cleanEmail })
+          .eq("library_id", library.id)
+          .eq("role", "owner")
+          .then();
       }
     }
 

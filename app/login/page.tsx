@@ -6,6 +6,7 @@ import Link from "next/link";
 import { setStoredSession, getStoredSession, clearStoredSession, setSuperAdminMasterSession } from "@/lib/auth";
 import { Library } from "@/lib/types";
 import LibraryLogo from "@/lib/LibraryLogo";
+import { supabase } from "@/lib/supabase";
 
 
 function LoginContent() {
@@ -25,6 +26,31 @@ function LoginContent() {
   const [showPassword, setShowPassword] = useState(false);
   const [loggingIn, setLoggingIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [showForgotModal, setShowForgotModal] = useState(false);
+
+  const handleGoogleSignIn = async () => {
+    setGoogleLoading(true);
+    setAuthError(null);
+    try {
+      const currentSlug = (activeSlug || slugInput || "").trim().toLowerCase();
+      const redirectUrl = `${window.location.origin}/auth/callback${
+        currentSlug ? `?slug=${encodeURIComponent(currentSlug)}&next=${encodeURIComponent('/l/' + currentSlug)}` : ''
+      }`;
+
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: redirectUrl,
+        },
+      });
+
+      if (error) throw error;
+    } catch (err: unknown) {
+      setAuthError(err instanceof Error ? err.message : "Failed to initiate Google sign in");
+      setGoogleLoading(false);
+    }
+  };
 
   // Restore last selected login role if remembered
   useEffect(() => {
@@ -513,13 +539,22 @@ function LoginContent() {
                 <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider block">
                   Passcode / Password
                 </label>
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  className="text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:underline flex items-center gap-1 cursor-pointer select-none"
-                >
-                  <span>{showPassword ? "🙈 Hide" : "👁️ Show"}</span>
-                </button>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowForgotModal(true)}
+                    className="text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+                  >
+                    Forgot Passcode?
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="text-[11px] font-bold text-text-muted hover:text-text-main hover:underline flex items-center gap-1 cursor-pointer select-none"
+                  >
+                    <span>{showPassword ? "🙈 Hide" : "👁️ Show"}</span>
+                  </button>
+                </div>
               </div>
               <div className="relative">
                 <input
@@ -571,6 +606,93 @@ function LoginContent() {
           </div>
         </div>
       </div>
+
+      {/* FORGOT PASSCODE MODAL */}
+      {showForgotModal && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/75 backdrop-blur-xs p-3 sm:p-4 md:p-6 flex items-center justify-center animate-in fade-in duration-150">
+          <div className="bg-card-bg border border-panel-border rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center text-xl shrink-0">
+                  🔐
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-base text-foreground">
+                    Forgot Passcode?
+                  </h3>
+                  <p className="text-[11px] text-text-muted">
+                    Instant access &amp; credential recovery options
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowForgotModal(false)}
+                className="w-7 h-7 rounded-full bg-neutral-500/10 hover:bg-neutral-500/20 text-text-muted hover:text-text-main flex items-center justify-center text-xs transition cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Recovery Option 1: Google OAuth */}
+            <div className="p-4 rounded-2xl bg-rose-500/5 border border-rose-500/20 space-y-2.5">
+              <div className="flex items-center gap-2">
+                <span className="text-base">✨</span>
+                <span className="font-extrabold text-xs text-text-main">
+                  Method 1: 1-Click Sign In with Google
+                </span>
+              </div>
+              <p className="text-[11px] text-text-muted leading-relaxed">
+                If you are the library owner and have your Google email linked (or are the founder), sign in directly with Google. You can view or change passcodes in Settings anytime.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowForgotModal(false);
+                  handleGoogleSignIn();
+                }}
+                className="w-full py-2.5 px-3 rounded-xl bg-foreground hover:opacity-90 text-background font-bold text-xs transition flex items-center justify-center gap-2 cursor-pointer shadow-xs"
+              >
+                <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24">
+                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
+                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+                </svg>
+                <span>Continue with Google</span>
+              </button>
+            </div>
+
+            {/* Recovery Option 2: Contact Founder */}
+            <div className="p-4 rounded-2xl bg-neutral-500/5 border border-panel-border space-y-2.5">
+              <div className="flex items-center gap-2">
+                <span className="text-base">💬</span>
+                <span className="font-extrabold text-xs text-text-main">
+                  Method 2: Contact Platform Founder (Manas Uniyal)
+                </span>
+              </div>
+              <p className="text-[11px] text-text-muted leading-relaxed">
+                Need manual passcode verification or immediate reset? Reach out directly via WhatsApp:
+              </p>
+              <a
+                href={`https://wa.me/919876543210?text=${encodeURIComponent(
+                  `Hi Manas, I am the owner of ${library?.name || activeSlug || "my library"} (/l/${activeSlug || "target-library"}). I forgot my library passcode. Please assist me in resetting it.`
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition flex items-center justify-center gap-1.5 shadow-xs"
+              >
+                <span>💬</span> WhatsApp Founder (+91 9876543210)
+              </a>
+            </div>
+
+            {/* Note for Staff */}
+            <p className="text-[10px] text-text-muted text-center">
+              Front Desk Staff? Ask your library owner to view or update your staff passcode from their Library Settings.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* --------------------------------------------------------------------- */}
       {/* DIRECTORY MODAL: Option where anyone can see all registered libraries */}

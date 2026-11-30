@@ -73,8 +73,13 @@ export default function StudentEntranceQRJoinPage({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!studentName.trim() || !studentPhone.trim()) {
-      setErrorMessage("Please enter your name and phone number.");
+    const cleanPhone = studentPhone.replace(/\D/g, "");
+    if (!studentName.trim()) {
+      setErrorMessage("Please enter your full name.");
+      return;
+    }
+    if (cleanPhone.length !== 10) {
+      setErrorMessage("Please enter a valid 10-digit WhatsApp mobile number.");
       return;
     }
     if (!utrNumber.trim()) {
@@ -92,7 +97,7 @@ export default function StudentEntranceQRJoinPage({
         body: JSON.stringify({
           slug,
           student_name: studentName,
-          student_phone: studentPhone,
+          student_phone: cleanPhone,
           aadhar_no: aadharNo,
           subscription_type: selectedPlanType,
           shift_type: selectedPlanType === "half_day" ? selectedShiftId : null,
@@ -225,6 +230,9 @@ export default function StudentEntranceQRJoinPage({
               </label>
               <input
                 type="text"
+                name="name"
+                id="join_student_name"
+                autoComplete="name"
                 required
                 placeholder="e.g. Rahul Sharma"
                 value={studentName}
@@ -234,18 +242,35 @@ export default function StudentEntranceQRJoinPage({
             </div>
 
             <div>
-              <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider block mb-1">
-                WhatsApp Phone Number *
-              </label>
-              <input
-                type="tel"
-                required
-                maxLength={10}
-                placeholder="10-digit mobile number"
-                value={studentPhone}
-                onChange={(e) => setStudentPhone(e.target.value.replace(/\D/g, ""))}
-                className="w-full bg-background border border-panel-border rounded-xl px-3 py-2 text-sm font-mono text-text-main focus:outline-none focus:ring-2 focus:ring-rose-500"
-              />
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider block">
+                  WhatsApp Phone Number *
+                </label>
+                <span className={`text-[10px] font-mono font-bold ${
+                  studentPhone.length === 10 ? "text-emerald-500" : "text-text-muted"
+                }`}>
+                  {studentPhone.length}/10 digits
+                </span>
+              </div>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono text-text-muted pointer-events-none select-none font-bold">
+                  +91
+                </span>
+                <input
+                  type="tel"
+                  name="phone"
+                  id="join_student_phone"
+                  autoComplete="tel"
+                  inputMode="numeric"
+                  required
+                  maxLength={10}
+                  pattern="[0-9]{10}"
+                  placeholder="9876543210"
+                  value={studentPhone}
+                  onChange={(e) => setStudentPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                  className="w-full bg-background border border-panel-border rounded-xl pl-11 pr-3 py-2 text-sm font-mono text-text-main focus:outline-none focus:ring-2 focus:ring-rose-500"
+                />
+              </div>
               <p className="text-[10px] text-text-muted mt-1">
                 Your digital pass & fee receipt will be sent here.
               </p>
@@ -253,17 +278,26 @@ export default function StudentEntranceQRJoinPage({
 
             <div>
               <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider block mb-1">
-                Aadhar Number (Optional)
+                Aadhaar Number (Optional)
               </label>
               <input
                 type="text"
-                maxLength={12}
-                placeholder="12-digit Aadhar number"
+                name="aadhar"
+                id="join_student_aadhar"
+                autoComplete="off"
+                inputMode="numeric"
+                maxLength={14}
+                placeholder="12-digit Aadhaar (e.g. 5432 1098 7654)"
                 value={aadharNo}
-                onChange={(e) => setAadharNo(e.target.value.replace(/\D/g, ""))}
+                onChange={(e) => {
+                  const raw = e.target.value.replace(/\D/g, "").slice(0, 12);
+                  const formatted = raw.replace(/(\d{4})(?=\d)/g, "$1 ");
+                  setAadharNo(formatted);
+                }}
                 className="w-full bg-background border border-panel-border rounded-xl px-3 py-2 text-sm font-mono text-text-main focus:outline-none focus:ring-2 focus:ring-rose-500"
               />
             </div>
+
           </div>
 
           {/* Section 2: Choose Plan & Shifts */}

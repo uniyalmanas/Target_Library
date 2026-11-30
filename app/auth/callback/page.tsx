@@ -1,18 +1,20 @@
 "use client";
 
 import { useEffect, useState, Suspense } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { setStoredSession, setSuperAdminMasterSession } from "@/lib/auth";
 import Link from "next/link";
 
 function AuthCallbackContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
-  const nextUrl = searchParams.get("next") || "/superadmin";
+  const nextUrl = searchParams.get("next");
+  const targetSlug = searchParams.get("slug") || "";
 
   const [status, setStatus] = useState<"processing" | "error" | "success">("processing");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [userRole, setUserRole] = useState<string>("owner");
+  const [librarySlug, setLibrarySlug] = useState<string>(targetSlug);
 
   useEffect(() => {
     let isMounted = true;
@@ -35,13 +37,13 @@ function AuthCallbackContent() {
             }
           });
 
-          // Timeout after 8 seconds if no session received
+          // Timeout after 10 seconds if no session received
           setTimeout(() => {
             if (isMounted && status === "processing") {
               setStatus("error");
               setErrorMessage("Google authentication timed out. No active session received.");
             }
-          }, 8000);
+          }, 10000);
           return;
         }
 
@@ -59,7 +61,10 @@ function AuthCallbackContent() {
         const res = await fetch("/api/auth/google-session", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ access_token: accessToken }),
+          body: JSON.stringify({
+            access_token: accessToken,
+            target_slug: targetSlug || undefined,
+          }),
         });
 
         const data = await res.json();
@@ -69,29 +74,59 @@ function AuthCallbackContent() {
         }
 
         if (isMounted) {
+          const isSuper = data.user.role === "superadmin" || Boolean(data.user.isMaster);
+          setUserRole(data.user.role);
+          const resolvedSlug = data.user.slug || targetSlug || "target-library";
+          setLibrarySlug(resolvedSlug);
+
           // Sync client-side session state
-          setSuperAdminMasterSession(true);
+          if (isSuper) {
+            setSuperAdminMasterSession(true);
+            if (typeof window !== "undefined") {
+              sessionStorage.setItem("target_lib_admin_override", "true");
+              localStorage.setItem("target_lib_admin_override", "true");
+            }
+          }
+
           setStoredSession({
             role: data.user.role,
+            libraryId: data.user.libraryId || "",
+            librarySlug: resolvedSlug,
             username: data.user.username,
             fullName: data.user.fullName,
-            librarySlug: data.user.slug || "target-library",
-            isMaster: true,
+            isMaster: isSuper,
+            token: data.token,
           });
 
           if (typeof window !== "undefined") {
-            sessionStorage.setItem("target_lib_admin_override", "true");
-            localStorage.setItem("target_lib_admin_override", "true");
+            sessionStorage.setItem("target_lib_auth", "true");
+            sessionStorage.setItem("target_lib_owner_auth", "true");
+            localStorage.setItem("target_lib_auth", "true");
+            localStorage.setItem("target_lib_owner_auth", "true");
+            localStorage.setItem("library_last_slug", resolvedSlug);
+            localStorage.setItem("library_last_role", "owner");
+            window.dispatchEvent(new Event("auth-changed"));
           }
 
           setStatus("success");
+
+          // Determine final redirect URL
+          const destination =
+            nextUrl && nextUrl !== "/login"
+              ? nextUrl
+              : isSuper && (!targetSlug || targetSlug === "target-library")
+              ? "/superadmin"
+              : `/l/${resolvedSlug}`;
+
           // Use full redirect to ensure cookies and layout rehydrate cleanly
-          window.location.href = nextUrl;
+          setTimeout(() => {
+            window.location.href = destination;
+          }, 600);
         }
       } catch (err: any) {
         if (isMounted) {
           setStatus("error");
-          setErrorMessage(err.message || "SuperAdmin authorization failed.");
+          setErrorMessage(err.message || "Google authorization failed.");
         }
       }
     }
@@ -101,23 +136,25 @@ function AuthCallbackContent() {
     return () => {
       isMounted = false;
     };
-  }, [nextUrl]);
+  }, [nextUrl, targetSlug]);
 
   return (
     <div className="min-h-screen bg-neutral-950 text-white flex flex-col items-center justify-center p-4">
       <div className="bg-neutral-900 border border-neutral-800 rounded-3xl p-8 max-w-md w-full shadow-2xl text-center space-y-6">
         {status === "processing" && (
           <>
-            <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center mx-auto animate-pulse">
+            <div className="w-16 h-16 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center mx-auto animate-pulse">
               <svg className="w-8 h-8 animate-spin" viewBox="0 0 24 24" fill="none">
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
               </svg>
             </div>
             <div>
-              <h1 className="text-xl font-bold tracking-tight text-neutral-100">Verifying Founder Credentials</h1>
-              <p className="text-xs text-neutral-400 mt-2">
-                Securely confirming Google OAuth token with Supabase and verifying SuperAdmin authorization...
+              <h1 className="text-xl font-bold tracking-tight text-neutral-100">
+                Verifying Google Credentials
+              </h1>
+              <p className="text-xs text-neutral-400 mt-2 leading-relaxed">
+                Confirming authorization with Supabase and signing in to your library portal...
               </p>
             </div>
           </>
@@ -129,8 +166,12 @@ function AuthCallbackContent() {
               ✓
             </div>
             <div>
-              <h1 className="text-xl font-bold tracking-tight text-emerald-300">SuperAdmin Verified!</h1>
-              <p className="text-xs text-neutral-400 mt-1">Redirecting to founder control console...</p>
+              <h1 className="text-xl font-bold tracking-tight text-emerald-300">
+                {userRole === "superadmin" ? "SuperAdmin Verified!" : "Owner Verified!"}
+              </h1>
+              <p className="text-xs text-neutral-400 mt-1">
+                Redirecting to {userRole === "superadmin" ? "SuperAdmin Control Console" : `/l/${librarySlug}`}...
+              </p>
             </div>
           </>
         )}
@@ -142,16 +183,22 @@ function AuthCallbackContent() {
             </div>
             <div className="space-y-2">
               <h1 className="text-xl font-bold tracking-tight text-rose-300">Access Denied</h1>
-              <p className="text-xs text-neutral-300 bg-rose-950/40 border border-rose-900/50 p-3 rounded-xl leading-relaxed text-left">
+              <p className="text-xs text-neutral-300 bg-rose-950/40 border border-rose-900/50 p-3.5 rounded-xl leading-relaxed text-left">
                 {errorMessage}
               </p>
             </div>
-            <div className="pt-2">
+            <div className="pt-2 flex flex-col gap-2">
               <Link
-                href="/superadmin"
-                className="inline-block w-full py-2.5 px-4 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-semibold transition"
+                href={`/login${librarySlug ? `?slug=${encodeURIComponent(librarySlug)}` : ""}`}
+                className="w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition text-center"
               >
-                Back to SuperAdmin Portal
+                Sign In with Library Passcode
+              </Link>
+              <Link
+                href="/login"
+                className="w-full py-2 px-4 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-xs font-semibold transition text-center"
+              >
+                Back to Universal Login
               </Link>
             </div>
           </>

@@ -224,6 +224,13 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
       return;
     }
 
+    const cleanPhone = (phone || memberPreview?.phone || "").replace(/\D/g, "");
+    if (cleanPhone && cleanPhone.length !== 10) {
+      setResult({ ok: false, message: "WhatsApp phone number must be exactly 10 digits." });
+      setSubmitting(false);
+      return;
+    }
+
     const payload: any = {
       is_floating: isFloating,
       subscription_type: isFloating ? "half_day" : subscriptionType,
@@ -235,7 +242,7 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
       end_date: endDate,
       slug,
       name: trimmedName,
-      phone: (phone || memberPreview?.phone || "").trim() || null,
+      phone: cleanPhone || null,
       aadhar_no: (aadharNo || memberPreview?.aadhar_no || "").trim() || null,
     };
 
@@ -453,6 +460,10 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
               <label className="block text-xs font-semibold text-text-muted mb-1.5">Student Full Name *</label>
               <input
                 required
+                type="text"
+                name="name"
+                id="student_name"
+                autoComplete="name"
                 placeholder="e.g. Rahul Sharma"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -461,23 +472,56 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-text-muted mb-1.5">WhatsApp Mobile Number</label>
-              <input
-                placeholder="e.g. 9876543210"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                className="w-full bg-input-bg border border-input-border focus:border-rose-500/80 focus:ring-1 focus:ring-rose-500/30 rounded-lg px-3.5 py-2.5 text-sm text-foreground placeholder-text-muted transition-all duration-200 outline-none"
-              />
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-semibold text-text-muted">
+                  WhatsApp Mobile Number *
+                </label>
+                <span className={`text-[10px] font-mono font-bold ${
+                  phone.length === 10 ? "text-emerald-500" : "text-text-muted"
+                }`}>
+                  {phone.length}/10 digits
+                </span>
+              </div>
+              <div className="relative">
+                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-mono text-text-muted pointer-events-none select-none font-bold">
+                  +91
+                </span>
+                <input
+                  type="tel"
+                  name="phone"
+                  id="student_phone"
+                  autoComplete="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  pattern="[0-9]{10}"
+                  placeholder="9876543210"
+                  value={phone}
+                  onChange={(e) => {
+                    const digits = e.target.value.replace(/\D/g, "").slice(0, 10);
+                    setPhone(digits);
+                  }}
+                  className="w-full bg-input-bg border border-input-border focus:border-rose-500/80 focus:ring-1 focus:ring-rose-500/30 rounded-lg pl-12 pr-3.5 py-2.5 text-sm font-mono text-foreground placeholder-text-muted transition-all duration-200 outline-none"
+                />
+              </div>
             </div>
 
             <div className="sm:col-span-2">
               <label className="block text-xs font-semibold text-text-muted mb-1.5">Aadhaar Card Number (Optional)</label>
               <input
                 type="text"
+                name="aadhar"
+                id="student_aadhar"
+                autoComplete="off"
+                inputMode="numeric"
+                maxLength={14}
                 placeholder="e.g. 1234 5678 9012"
                 value={aadharNo}
-                onChange={(e) => setAadharNo(e.target.value)}
-                className="w-full bg-input-bg border border-input-border focus:border-rose-500/80 focus:ring-1 focus:ring-rose-500/30 rounded-lg px-3.5 py-2.5 text-sm text-foreground placeholder-text-muted transition-all duration-200 outline-none"
+                onChange={(e) => {
+                  const raw = e.target.value.replace(/\D/g, "").slice(0, 12);
+                  const formatted = raw.replace(/(\d{4})(?=\d)/g, "$1 ");
+                  setAadharNo(formatted);
+                }}
+                className="w-full bg-input-bg border border-input-border focus:border-rose-500/80 focus:ring-1 focus:ring-rose-500/30 rounded-lg px-3.5 py-2.5 text-sm font-mono text-foreground placeholder-text-muted transition-all duration-200 outline-none"
               />
             </div>
           </div>
