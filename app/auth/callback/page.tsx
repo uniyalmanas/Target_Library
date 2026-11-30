@@ -13,8 +13,8 @@ function AuthCallbackContent() {
 
   const [status, setStatus] = useState<"processing" | "error" | "success">("processing");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [userRole, setUserRole] = useState<string>("owner");
-  const [librarySlug, setLibrarySlug] = useState<string>(targetSlug);
+  const [userRole, setUserRole] = useState<string>("superadmin");
+  const [destinationUrl, setDestinationUrl] = useState<string>("/superadmin");
 
   useEffect(() => {
     let isMounted = true;
@@ -30,6 +30,7 @@ function AuthCallbackContent() {
             return;
           }
         }
+
         // 1. Retrieve the active Supabase session (handles PKCE code or hash exchange in browser)
         const { data: { session }, error: sessionError } = await supabase.auth.getSession();
 
@@ -86,7 +87,6 @@ function AuthCallbackContent() {
           const isSuper = data.user.role === "superadmin" || Boolean(data.user.isMaster);
           setUserRole(data.user.role);
           const resolvedSlug = data.user.slug || targetSlug || "target-library";
-          setLibrarySlug(resolvedSlug);
 
           // Sync client-side session state
           if (isSuper) {
@@ -117,8 +117,6 @@ function AuthCallbackContent() {
             window.dispatchEvent(new Event("auth-changed"));
           }
 
-          setStatus("success");
-
           // Determine final redirect URL
           const destination =
             nextUrl && nextUrl !== "/login"
@@ -127,10 +125,13 @@ function AuthCallbackContent() {
               ? "/superadmin"
               : `/l/${resolvedSlug}`;
 
-          // Use full redirect to ensure cookies and layout rehydrate cleanly
-          setTimeout(() => {
-            window.location.href = destination;
-          }, 600);
+          setDestinationUrl(destination);
+          setStatus("success");
+
+          // Immediate redirect with zero delay
+          if (typeof window !== "undefined") {
+            window.location.replace(destination);
+          }
         }
       } catch (err: any) {
         if (isMounted) {
@@ -179,8 +180,16 @@ function AuthCallbackContent() {
                 {userRole === "superadmin" ? "SuperAdmin Verified!" : "Owner Verified!"}
               </h1>
               <p className="text-xs text-neutral-400 mt-1">
-                Redirecting to {userRole === "superadmin" ? "SuperAdmin Control Console" : `/l/${librarySlug}`}...
+                Authentication complete. Redirecting you to console...
               </p>
+            </div>
+            <div className="pt-2">
+              <a
+                href={destinationUrl}
+                className="inline-block w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs shadow-md transition text-center"
+              >
+                Open SuperAdmin Console Now &rarr;
+              </a>
             </div>
           </>
         )}
@@ -198,16 +207,10 @@ function AuthCallbackContent() {
             </div>
             <div className="pt-2 flex flex-col gap-2">
               <Link
-                href={`/login${librarySlug ? `?slug=${encodeURIComponent(librarySlug)}` : ""}`}
+                href="/login"
                 className="w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition text-center"
               >
                 Sign In with Library Passcode
-              </Link>
-              <Link
-                href="/login"
-                className="w-full py-2 px-4 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-xs font-semibold transition text-center"
-              >
-                Back to Universal Login
               </Link>
             </div>
           </>
