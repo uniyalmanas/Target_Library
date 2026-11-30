@@ -8,6 +8,9 @@ import { computeSeatStatus, sortShiftsChronologically } from "@/lib/shifts";
 // Returns seats, each annotated with whether it's currently occupied
 // (an active receipt with end_date >= today) and by whom.
 // Dynamically adjusts to the library tenant's total_seats capacity.
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
@@ -68,8 +71,23 @@ export async function GET(req: Request) {
       }));
     } else {
       seats = seats.filter((s) => s.seat_number !== 9999);
-      if (totalSeatsLimit && seats.length > totalSeatsLimit) {
-        seats = seats.slice(0, totalSeatsLimit);
+      if (totalSeatsLimit) {
+        if (seats.length > totalSeatsLimit) {
+          seats = seats.slice(0, totalSeatsLimit);
+        } else if (seats.length < totalSeatsLimit) {
+          // If total_seats was expanded in settings, synthesize the additional seats
+          const existingNumbers = new Set(seats.map((s) => s.seat_number));
+          for (let num = 1; num <= totalSeatsLimit; num++) {
+            if (!existingNumbers.has(num)) {
+              seats.push({
+                seat_id: num,
+                seat_number: num,
+                library_id: libraryId,
+              });
+            }
+          }
+          seats.sort((a, b) => a.seat_number - b.seat_number);
+        }
       }
     }
 
@@ -234,7 +252,13 @@ export async function GET(req: Request) {
       };
     });
 
-    return NextResponse.json(result);
+    return NextResponse.json(result, {
+      headers: {
+        "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+        "Pragma": "no-cache",
+        "Expires": "0",
+      },
+    });
   } catch (error: any) {
     console.error("GET /api/seats error:", error);
     return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500 });

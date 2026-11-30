@@ -138,9 +138,9 @@ export const FALLBACK_SETTINGS: LibrarySettings = {
   updated_at: new Date().toISOString(),
 };
 
-// In-memory high-speed cache for tenant configuration (60-second TTL)
-// Avoids 2-4 redundant Supabase database round-trips on every single CRUD operation.
-const TENANT_CACHE_TTL_MS = 60 * 1000;
+// In-memory high-speed cache for tenant configuration (5-second TTL)
+// Short TTL ensures serverless lambda instances stay fast while picking up settings changes quickly.
+const TENANT_CACHE_TTL_MS = 5 * 1000;
 const libraryCache = new Map<string, { data: Library; expires: number }>();
 const settingsCache = new Map<string, { data: LibrarySettings; expires: number }>();
 
@@ -275,14 +275,18 @@ export async function getLibrarySettings(libraryId: string = DEFAULT_LIBRARY_ID)
     }
 
     const settings = data as LibrarySettings;
-    if (!settings.sections_config) {
-      settings.sections_config = [];
+    if (!settings.sections_config || settings.sections_config.length === 0) {
+      settings.sections_config = getDefaultSections(settings.total_seats || 297);
     }
     settingsCache.set(libraryId, { data: settings, expires: now + TENANT_CACHE_TTL_MS });
     return settings;
   } catch {
-    settingsCache.set(libraryId, { data: FALLBACK_SETTINGS, expires: now + TENANT_CACHE_TTL_MS });
-    return FALLBACK_SETTINGS;
+    const fallbackSettings = {
+      ...FALLBACK_SETTINGS,
+      sections_config: getDefaultSections(FALLBACK_SETTINGS.total_seats || 297),
+    };
+    settingsCache.set(libraryId, { data: fallbackSettings, expires: now + TENANT_CACHE_TTL_MS });
+    return fallbackSettings;
   }
 }
 

@@ -219,7 +219,9 @@ export default function TenantDeskPage({
   // Load Library & Settings with Offline Resilience
   const loadInfo = useCallback(async () => {
     try {
-      const res = await fetch(`/api/libraries/${slug}/settings`);
+      const res = await fetch(`/api/libraries/${slug}/settings?_t=${Date.now()}`, {
+        cache: "no-store",
+      });
       if (res.ok) {
         const data = await res.json();
         if (data.library) setLibrary(data.library);
@@ -270,12 +272,29 @@ export default function TenantDeskPage({
 
   // Load Seats with Snapshot Caching
   const fetchSeats = useCallback(() => {
-    fetch(`/api/seats?slug=${slug}`)
+    fetch(`/api/seats?slug=${slug}&_t=${Date.now()}`, {
+      cache: "no-store",
+    })
       .then((r) => r.json())
       .then((data) => {
         let loadedSeats: SeatData[] = Array.isArray(data) ? data : [];
-        if (settings.total_seats && loadedSeats.length > settings.total_seats) {
-          loadedSeats = loadedSeats.slice(0, settings.total_seats);
+        if (settings.total_seats) {
+          if (loadedSeats.length > settings.total_seats) {
+            loadedSeats = loadedSeats.slice(0, settings.total_seats);
+          } else if (loadedSeats.length < settings.total_seats) {
+            const existingNums = new Set(loadedSeats.map((s) => s.seat_number));
+            for (let num = 1; num <= settings.total_seats; num++) {
+              if (!existingNums.has(num)) {
+                loadedSeats.push({
+                  seat_id: num,
+                  seat_number: num,
+                  occupied: false,
+                  receipts: [],
+                });
+              }
+            }
+            loadedSeats.sort((a, b) => a.seat_number - b.seat_number);
+          }
         }
         setSeats(loadedSeats);
         setLoading(false);
@@ -519,11 +538,20 @@ export default function TenantDeskPage({
   const fullDayCount = seats.filter(isSeatFullDay).length;
   const doubleShiftCount = seats.filter(isSeatDoubleShift).length;
 
-  // Active Floor & Hall Zones (configured in Settings)
+  // Active Floor & Hall Zones (configured in Settings with local-sync resilience)
   const sections: SectionConfig[] =
     settings.sections_config && settings.sections_config.length > 0
       ? settings.sections_config
-      : [];
+      : (typeof window !== "undefined" && localStorage.getItem(`libraryos_sections_config_${slug}`))
+      ? (() => {
+          try {
+            const parsed = JSON.parse(localStorage.getItem(`libraryos_sections_config_${slug}`) || "[]");
+            return Array.isArray(parsed) && parsed.length > 0 ? parsed : getDefaultSections(settings.total_seats || 297);
+          } catch {
+            return getDefaultSections(settings.total_seats || 297);
+          }
+        })()
+      : getDefaultSections(settings.total_seats || 297);
 
   const matchesFilter = (s: SeatData) => {
     // Status filtering
@@ -615,7 +643,7 @@ export default function TenantDeskPage({
   }, [seats, filterStatus, isFullscreen, matchesFilter]);
 
   // Restore saved layout & size preferences from localStorage
-  useEffect(() => {
+  const syncMatrixPreferences = useCallback(() => {
     try {
       const savedPreset = localStorage.getItem("library_seat_matrix_preset") as SizePreset | null;
       const savedTileSize = localStorage.getItem("library_seat_matrix_tile_size");
@@ -633,7 +661,26 @@ export default function TenantDeskPage({
     } catch {
       // ignore
     }
-  }, []);
+  }, [slug, settings?.seat_ui_style]);
+
+  useEffect(() => {
+    syncMatrixPreferences();
+  }, [syncMatrixPreferences]);
+
+  // Live synchronizer: re-fetch settings, seats, and UI styles when settings are updated in another tab or dialog
+  useEffect(() => {
+    const handleSettingsUpdated = () => {
+      loadInfo();
+      fetchSeats();
+      syncMatrixPreferences();
+    };
+    window.addEventListener("library-settings-updated", handleSettingsUpdated);
+    window.addEventListener("storage", handleSettingsUpdated);
+    return () => {
+      window.removeEventListener("library-settings-updated", handleSettingsUpdated);
+      window.removeEventListener("storage", handleSettingsUpdated);
+    };
+  }, [loadInfo, fetchSeats, syncMatrixPreferences]);
 
   // Save layout & size preferences
   useEffect(() => {

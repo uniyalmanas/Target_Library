@@ -5,6 +5,7 @@ import { sortShiftsChronologically } from "@/lib/shifts";
 import { requireOwner } from "@/lib/serverAuth";
 
 export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 export async function GET(
   req: Request,
@@ -19,11 +20,20 @@ export async function GET(
     }
     const access = getLibraryAccessStatus(library);
 
-    return NextResponse.json({
-      library,
-      settings,
-      access,
-    });
+    return NextResponse.json(
+      {
+        library,
+        settings,
+        access,
+      },
+      {
+        headers: {
+          "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+          "Pragma": "no-cache",
+          "Expires": "0",
+        },
+      }
+    );
   } catch (err: unknown) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Failed to load settings" },
@@ -57,6 +67,7 @@ export async function PUT(
       total_seats,
       shifts_config,
       sections_config,
+      seat_ui_style,
       has_sheet_enabled,
       sheet_price_monthly,
       price_protection_enabled,
@@ -98,6 +109,9 @@ export async function PUT(
     if (sections_config !== undefined && Array.isArray(sections_config)) {
       settingsUpdates.sections_config = sections_config;
     }
+    if (seat_ui_style !== undefined) {
+      settingsUpdates.seat_ui_style = seat_ui_style;
+    }
     if (has_sheet_enabled !== undefined) settingsUpdates.has_sheet_enabled = Boolean(has_sheet_enabled);
     if (sheet_price_monthly !== undefined) settingsUpdates.sheet_price_monthly = Number(sheet_price_monthly);
 
@@ -108,9 +122,10 @@ export async function PUT(
       .select()
       .single();
 
-    if (setErr && (setErr.code === "42703" || setErr.message?.includes("sections_config"))) {
-      // Graceful fallback if sections_config column not yet created on DB
+    if (setErr && (setErr.code === "42703" || setErr.message?.includes("sections_config") || setErr.message?.includes("seat_ui_style"))) {
+      // Graceful fallback if sections_config or seat_ui_style columns not yet created on DB
       delete settingsUpdates.sections_config;
+      delete settingsUpdates.seat_ui_style;
       const retry = await supabase
         .from("library_settings")
         .update(settingsUpdates)
@@ -153,6 +168,9 @@ export async function PUT(
     }
     if (sections_config !== undefined && Array.isArray(sections_config)) {
       finalSettings.sections_config = sections_config;
+    }
+    if (seat_ui_style !== undefined) {
+      finalSettings.seat_ui_style = seat_ui_style;
     }
 
     // Invalidate cached config so changes reflect immediately across all routes

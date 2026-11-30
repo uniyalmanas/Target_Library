@@ -333,6 +333,20 @@ export default function LibraryOwnerSettingsPage({
       });
       if (res.ok) {
         setSectionsSaveSuccess(true);
+        if (typeof window !== "undefined") {
+          try {
+            localStorage.setItem(`libraryos_sections_config_${slug}`, JSON.stringify(sections));
+            const cachedInfo = localStorage.getItem(`libraryos_cached_info_${slug}`);
+            if (cachedInfo) {
+              const parsed = JSON.parse(cachedInfo);
+              if (parsed?.settings) {
+                parsed.settings.sections_config = sections;
+                localStorage.setItem(`libraryos_cached_info_${slug}`, JSON.stringify(parsed));
+              }
+            }
+            window.dispatchEvent(new Event("library-settings-updated"));
+          } catch {}
+        }
         setTimeout(() => setSectionsSaveSuccess(false), 3500);
       } else {
         const err = await res.json();
@@ -359,7 +373,17 @@ export default function LibraryOwnerSettingsPage({
       localStorage.setItem("libraryos_seat_ui_style", uiStyle);
       setSeatUiStyle(uiStyle);
       setMatrixSaveSuccess(true);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("library-settings-updated"));
+      }
       setTimeout(() => setMatrixSaveSuccess(false), 3500);
+
+      // Persist UI style to backend
+      fetch(`/api/libraries/${slug}/settings`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ seat_ui_style: uiStyle }),
+      }).catch(() => {});
     } catch {
       // ignore
     }
@@ -466,6 +490,7 @@ export default function LibraryOwnerSettingsPage({
           has_sheet_enabled: hasSheetEnabled,
           sheet_price_monthly: Number(sheetPriceMonthly),
           sections_config: sections,
+          seat_ui_style: seatUiStyle,
         }),
       });
 
@@ -487,6 +512,16 @@ export default function LibraryOwnerSettingsPage({
 
       setSaveSuccess(true);
       if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem(
+            `libraryos_cached_info_${slug}`,
+            JSON.stringify({
+              timestamp: Date.now(),
+              library: data.library || library,
+              settings: data.settings || settings,
+            })
+          );
+        } catch {}
         window.dispatchEvent(new Event("library-settings-updated"));
       }
       setTimeout(() => setSaveSuccess(false), 4000);
@@ -736,6 +771,8 @@ export default function LibraryOwnerSettingsPage({
           upi_name: upiName || library.upi_name,
           total_seats: Number(totalSeats),
           shifts_config: sortShiftsChronologically(shifts),
+          sections_config: sections,
+          seat_ui_style: seatUiStyle,
           has_sheet_enabled: hasSheetEnabled,
           sheet_price_monthly: Number(sheetPriceMonthly),
         }),
@@ -758,6 +795,21 @@ export default function LibraryOwnerSettingsPage({
 
       setSaveSuccess(true);
       if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem(`libraryos_sections_config_${slug}`, JSON.stringify(sections));
+          localStorage.setItem(`libraryos_seat_ui_style_${slug}`, seatUiStyle);
+          localStorage.setItem("libraryos_seat_ui_style", seatUiStyle);
+          localStorage.setItem(
+            `libraryos_cached_info_${slug}`,
+            JSON.stringify({
+              timestamp: Date.now(),
+              library: data.library || library,
+              settings: data.settings || settings,
+            })
+          );
+          // Invalidate cached seats so new total_seats capacity is fetched immediately
+          localStorage.removeItem(`libraryos_cached_seats_${slug}`);
+        } catch {}
         window.dispatchEvent(new Event("library-settings-updated"));
       }
       setTimeout(() => setSaveSuccess(false), 4000);
