@@ -495,11 +495,6 @@ export async function PATCH(req: Request) {
 // PUT /api/receipts -> Owner-only Edit of existing receipt (plan, seat, amount, dates, candidate info)
 export async function PUT(req: Request) {
   try {
-    const auth = requireOwner(req);
-    if (!auth.authorized) {
-      return NextResponse.json({ error: auth.error || "Unauthorized. Owner passcode required to edit receipts." }, { status: auth.status || 401 });
-    }
-
     const body = await req.json();
     const {
       receipt_no,
@@ -515,6 +510,7 @@ export async function PUT(req: Request) {
       name,
       phone,
       aadhar_no,
+      slug,
     } = body;
 
     if (!receipt_no) {
@@ -530,6 +526,17 @@ export async function PUT(req: Request) {
 
     if (fetchError || !existingReceipt) {
       return NextResponse.json({ error: "Receipt not found" }, { status: 404 });
+    }
+
+    let targetSlug = slug;
+    if (!targetSlug && existingReceipt.library_id) {
+      const { data: libData } = await supabase.from("libraries").select("slug").eq("id", existingReceipt.library_id).maybeSingle();
+      if (libData) targetSlug = libData.slug;
+    }
+
+    const auth = requireOwner(req, targetSlug);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error || "Unauthorized. Owner passcode required to edit receipts." }, { status: auth.status || 401 });
     }
 
     const receiptLibId = existingReceipt.library_id || DEFAULT_LIBRARY_ID;
@@ -760,14 +767,10 @@ export async function PUT(req: Request) {
 // DELETE /api/receipts -> Owner-only Cancel & Delete a receipt
 export async function DELETE(req: Request) {
   try {
-    const auth = requireOwner(req);
-    if (!auth.authorized) {
-      return NextResponse.json({ error: auth.error || "Unauthorized. Owner passcode required to cancel/delete receipts." }, { status: auth.status || 401 });
-    }
-
     const { searchParams } = new URL(req.url);
     const receiptNoParam = searchParams.get("receipt_no");
     let receipt_no = receiptNoParam ? Number(receiptNoParam) : null;
+    const slugParam = searchParams.get("slug");
 
     if (!receipt_no) {
       const body = await req.json().catch(() => ({}));
@@ -776,6 +779,26 @@ export async function DELETE(req: Request) {
 
     if (!receipt_no) {
       return NextResponse.json({ error: "Missing receipt_no" }, { status: 400 });
+    }
+
+    // Resolve tenant library ownership
+    let targetSlug = slugParam || undefined;
+    if (!targetSlug) {
+      const { data: recData } = await supabase
+        .from("receipts")
+        .select("library_id")
+        .eq("receipt_no", receipt_no)
+        .maybeSingle();
+
+      if (recData?.library_id) {
+        const { data: libData } = await supabase.from("libraries").select("slug").eq("id", recData.library_id).maybeSingle();
+        if (libData) targetSlug = libData.slug;
+      }
+    }
+
+    const auth = requireOwner(req, targetSlug);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error || "Unauthorized. Owner passcode required to cancel/delete receipts." }, { status: auth.status || 401 });
     }
 
     const yesterday = new Date();

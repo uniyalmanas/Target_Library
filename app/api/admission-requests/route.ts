@@ -124,13 +124,13 @@ export async function POST(req: Request) {
  */
 export async function PUT(req: Request) {
   try {
-    const auth = requireStaff(req);
+    const body = await req.json();
+    const { id, status, seat_id, start_date, end_date, slug } = body;
+
+    const auth = requireStaff(req, slug);
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error || "Staff authorization required." }, { status: auth.status || 401 });
     }
-
-    const body = await req.json();
-    const { id, status, seat_id, start_date, end_date } = body;
 
     if (!id || !status) {
       return NextResponse.json({ error: "ID and status are required" }, { status: 400 });

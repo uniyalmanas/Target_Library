@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { supabase } from "@/lib/supabase";
 import { FALLBACK_TARGET_LIBRARY, DEFAULT_LIBRARY_SLUG, DEFAULT_SHIFTS } from "@/lib/tenant";
-import { requireOwner } from "@/lib/serverAuth";
+import { requireSuperAdmin } from "@/lib/serverAuth";
+import { getClientIp, checkRateLimit } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 
@@ -72,6 +73,19 @@ export async function GET(req: Request) {
  */
 export async function POST(req: Request) {
   try {
+    const ip = getClientIp(req);
+    const rateCheck = checkRateLimit(`library_signup_${ip}`, {
+      windowMs: 60 * 60 * 1000,
+      maxAttempts: 5,
+      lockoutDurationMs: 60 * 60 * 1000,
+    });
+    if (!rateCheck.allowed) {
+      return NextResponse.json(
+        { error: "Too many library creation attempts. Please try again later." },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json();
     const {
       name,
@@ -177,9 +191,9 @@ export async function POST(req: Request) {
  */
 export async function PUT(req: Request) {
   try {
-    const auth = requireOwner(req);
+    const auth = requireSuperAdmin(req);
     if (!auth.authorized) {
-      return NextResponse.json({ error: auth.error }, { status: auth.status || 401 });
+      return NextResponse.json({ error: auth.error || "SuperAdmin authorization required to alter subscriptions." }, { status: auth.status || 401 });
     }
 
     const body = await req.json();

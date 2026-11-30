@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { getLibraryBySlug, isDemoSlug } from "@/lib/tenant";
-import { requireSuperAdmin } from "@/lib/serverAuth";
+import { requireSuperAdmin, requireOwner } from "@/lib/serverAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -91,6 +91,11 @@ export async function POST(req: Request) {
       utr_number,
       notes,
     } = body;
+
+    const auth = requireOwner(req, library_slug);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error || "Owner authorization required to submit subscription renewals." }, { status: auth.status || 401 });
+    }
 
     if (!library_slug) {
       return NextResponse.json({ error: "Library slug is required" }, { status: 400 });
