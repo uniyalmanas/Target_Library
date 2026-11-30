@@ -9,6 +9,7 @@ import { downloadCsv } from "@/lib/exportCsv";
 import { getStoredSession, setStoredSession, clearStoredSession, isSuperAdminAuthenticated, setSuperAdminMasterSession, impersonateTenantOwner } from "@/lib/auth";
 import { generateUpiQrCodeUrl } from "@/lib/upi";
 import LibraryLogo from "@/lib/LibraryLogo";
+import { supabase } from "@/lib/supabase";
 
 export default function SuperAdminPage() {
   const [libraries, setLibraries] = useState<Library[]>([]);
@@ -21,6 +22,7 @@ export default function SuperAdminPage() {
   const [passcodeInput, setPasscodeInput] = useState("");
   const [passcodeError, setPasscodeError] = useState("");
   const [unlocking, setUnlocking] = useState(false);
+  const [googleSigningIn, setGoogleSigningIn] = useState(false);
 
   // Subscription Payment Verifications State
   const [subRequests, setSubRequests] = useState<SubscriptionRequest[]>([]);
@@ -399,6 +401,24 @@ export default function SuperAdminPage() {
       setPasscodeError("Authentication service error. Please try again.");
     } finally {
       setUnlocking(false);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    setGoogleSigningIn(true);
+    setPasscodeError("");
+    try {
+      const redirectUrl = `${window.location.origin}/auth/callback?next=/superadmin`;
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: redirectUrl,
+        },
+      });
+      if (error) throw error;
+    } catch (err: any) {
+      setPasscodeError(err.message || "Failed to initialize Google Sign-In.");
+      setGoogleSigningIn(false);
     }
   };
 
@@ -861,6 +881,42 @@ export default function SuperAdminPage() {
               <span>⚠️</span> {passcodeError}
             </div>
           )}
+
+          {/* One-Click Google OAuth for Founder */}
+          <div className="pt-1">
+            <button
+              type="button"
+              onClick={handleGoogleSignIn}
+              disabled={googleSigningIn || unlocking}
+              className="w-full py-3 px-4 rounded-xl bg-white hover:bg-neutral-50 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-900 dark:text-white border border-panel-border font-bold text-xs shadow-xs transition active:scale-95 disabled:opacity-50 flex items-center justify-center gap-3 cursor-pointer"
+            >
+              <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+                <path
+                  fill="#4285F4"
+                  d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.33 24 12 24z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.97 0 12s.45 3.82 1.25 5.42l4.03-3.15z"
+                />
+                <path
+                  fill="#EA4335"
+                  d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"
+                />
+              </svg>
+              {googleSigningIn ? "Redirecting to Google..." : "Continue with Google (Founder Account)"}
+            </button>
+          </div>
+
+          <div className="flex items-center gap-3 my-2">
+            <div className="flex-1 h-px bg-panel-border"></div>
+            <span className="text-[10px] font-bold tracking-widest uppercase text-text-muted">OR USE MASTER PASSCODE</span>
+            <div className="flex-1 h-px bg-panel-border"></div>
+          </div>
 
           <form onSubmit={handleUnlock} className="space-y-4 text-left pt-1">
             <div className="space-y-1.5">
