@@ -199,6 +199,7 @@ function LoginContent() {
         username: data.user.username,
         fullName: data.user.fullName,
         isMaster: Boolean(data.user.isMaster),
+        token: data.token,
       });
 
       const targetSlug = (data.user.slug || cleanSlug).toLowerCase().trim();

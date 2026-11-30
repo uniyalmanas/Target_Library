@@ -14,6 +14,7 @@ export interface AuthSession {
   username?: string;
   fullName?: string;
   isMaster?: boolean;
+  token?: string;
 }
 
 const STORAGE_KEY = "library_ms_auth_session";

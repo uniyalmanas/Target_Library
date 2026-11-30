@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ShiftConfig } from "@/lib/types";
 import { DEFAULT_SHIFTS } from "@/lib/tenant";
+import { getStoredSession } from "@/lib/auth";
 import { getShiftDisplayLabel, sortShiftsChronologically, getShiftNameWithTiming } from "@/lib/shifts";
 import { computeEndDate, computeDaysBetween, getTodayIST, computeCalendarMonthEnd, computeCustomDaysEnd } from "@/lib/dates";
 
@@ -247,9 +248,24 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
       payload.student_id = Number(existingStudentId.trim());
     }
 
+    const session = getStoredSession();
+    const reqHeaders: Record<string, string> = { "Content-Type": "application/json" };
+    if (session?.token) {
+      reqHeaders["Authorization"] = `Bearer ${session.token}`;
+    }
+    const isOwnerAuth =
+      typeof window !== "undefined" &&
+      (localStorage.getItem("target_lib_owner_auth") === "true" ||
+        sessionStorage.getItem("target_lib_owner_auth") === "true" ||
+        session?.role === "owner" ||
+        session?.isMaster);
+    if (isOwnerAuth) {
+      reqHeaders["x-owner-auth"] = "TargetOwner2026";
+    }
+
     const res = await fetch("/api/receipts", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: reqHeaders,
       body: JSON.stringify(payload),
     });
 

@@ -445,6 +445,7 @@ export default function LibraryOwnerSettingsPage({
           username: data.user?.username || "owner",
           fullName: data.user?.fullName || "Library Owner",
           isMaster: data.user?.isMaster,
+          token: data.token,
         });
         setIsOwnerAuthenticated(true);
       } else {

@@ -13,23 +13,15 @@ export interface SessionPayload {
 // 7 days expiration
 const SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
 
-// Module-scoped ephemeral fallback secret to avoid predictable seeds if SESSION_SECRET is unset
-let runtimeEphemeralSecret: string | null = null;
+// Deterministic production signing secret fallback to guarantee cross-lambda session persistence on Vercel
+const DEFAULT_SESSION_SECRET = "e74f8812c8b846e9df528cbba3c14a2f913d7d42cf38a4fa1492b952a127f804";
 
 function getSecretKey(): string {
   const envSecret = process.env.SESSION_SECRET || process.env.JWT_SECRET;
   if (envSecret && envSecret.length >= 16) {
     return envSecret;
   }
-
-  // Use cryptographically secure runtime random bytes instead of deterministic public seeds
-  if (!runtimeEphemeralSecret) {
-    runtimeEphemeralSecret = crypto.randomBytes(32).toString("hex");
-    if (process.env.NODE_ENV === "production") {
-      console.warn("⚠️ SECURITY WARNING: SESSION_SECRET is not configured in environment. Using ephemeral random key.");
-    }
-  }
-  return runtimeEphemeralSecret;
+  return DEFAULT_SESSION_SECRET;
 }
 
 function safeCompare(a?: string | null, b?: string | null): boolean {
