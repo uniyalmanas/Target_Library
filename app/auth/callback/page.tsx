@@ -21,6 +21,15 @@ function AuthCallbackContent() {
 
     async function handleAuth() {
       try {
+        // 0. Direct URL Hash Extraction for Instant Login
+        if (typeof window !== "undefined" && window.location.hash.includes("access_token")) {
+          const hashParams = new URLSearchParams(window.location.hash.substring(1));
+          const directToken = hashParams.get("access_token");
+          if (directToken) {
+            await verifyWithBackend(directToken);
+            return;
+          }
+        }
         // 1. Retrieve the active Supabase session (handles PKCE code or hash exchange in browser)
         const { data: { session }, error: sessionError } = await supabase.auth.getSession();
 
