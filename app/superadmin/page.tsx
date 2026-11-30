@@ -427,6 +427,14 @@ export default function SuperAdminPage() {
     clearStoredSession();
     setIsSuperAdminAuth(false);
     setPasscodeInput("");
+    fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    if (typeof window !== "undefined") {
+      sessionStorage.removeItem("libraryos_superadmin_auth");
+      sessionStorage.removeItem("target_lib_admin_override");
+      localStorage.removeItem("libraryos_superadmin_master");
+      localStorage.removeItem("libraryos_superadmin_auth");
+      localStorage.removeItem("target_lib_admin_override");
+    }
   };
 
   const handleMasterLogin = (lib: Library, targetPath: string = "") => {
