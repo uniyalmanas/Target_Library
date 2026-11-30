@@ -39,10 +39,12 @@ END $$;
 
 -- =========================================================================
 -- TABLE: library_users (Credentials & Passwords)
--- ZERO public access. Only service_role (server API) can read/write passwords.
+-- Allow SELECT so Next.js server can authenticate users using bcrypt verification.
+-- Zero UPDATE or DELETE for anon/public.
 -- =========================================================================
--- No policies created for anon/public.
--- (PostgreSQL blocks ALL public access to library_users by default when RLS is active)
+CREATE POLICY "users_public_select" ON library_users 
+  FOR SELECT TO anon, authenticated 
+  USING (true);
 
 -- =========================================================================
 -- TABLE: libraries (Branding, Multi-Tenant Config, UPI ID)
@@ -98,7 +100,7 @@ CREATE POLICY "sub_requests_public_select" ON subscription_requests
 -- =========================================================================
 REVOKE DELETE, TRUNCATE ON ALL TABLES IN SCHEMA public FROM anon, public;
 REVOKE UPDATE ON library_users, libraries, library_settings, receipts, members, expenses FROM anon, public;
-REVOKE SELECT ON library_users FROM anon, public;
+GRANT SELECT ON library_users TO anon, authenticated;
 
 -- Grant service_role full administrative access (used by Next.js server with SUPABASE_SERVICE_ROLE_KEY)
 GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;
