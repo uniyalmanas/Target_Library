@@ -8,6 +8,27 @@ import { requireStaff } from "@/lib/serverAuth";
 
 export const dynamic = "force-dynamic";
 
+// IP Sliding Window Rate Limiter for Admission Form Submissions (Anti-Spam)
+const admissionIpTracker = new Map<string, { count: number; resetTime: number }>();
+function checkAdmissionRateLimit(ip: string): boolean {
+  const now = Date.now();
+  const windowMs = 10 * 60 * 1000; // 10 minutes
+  const maxAttempts = 10;
+
+  const record = admissionIpTracker.get(ip);
+  if (!record || now > record.resetTime) {
+    admissionIpTracker.set(ip, { count: 1, resetTime: now + windowMs });
+    return true;
+  }
+
+  if (record.count >= maxAttempts) {
+    return false;
+  }
+
+  record.count += 1;
+  return true;
+}
+
 /**
  * GET /api/admission-requests?slug=target-library
  * Used by desk librarian dashboard to listen for incoming requests
@@ -64,6 +85,16 @@ export async function GET(req: Request) {
  */
 export async function POST(req: Request) {
   try {
+    const forwarded = req.headers.get("x-forwarded-for");
+    const ip = forwarded ? forwarded.split(",")[0].trim() : "anonymous-client";
+
+    if (!checkAdmissionRateLimit(ip)) {
+      return NextResponse.json(
+        { error: "Too many submission attempts. Please wait 10 minutes before trying again." },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json();
     const {
       slug,
@@ -81,6 +112,21 @@ export async function POST(req: Request) {
     if (!student_name || !student_phone || !subscription_type || !amount_paid) {
       return NextResponse.json(
         { error: "Name, phone, plan, and amount are required" },
+        { status: 400 }
+      );
+    }
+
+    if (student_name.trim().length > 100) {
+      return NextResponse.json(
+        { error: "Student name cannot exceed 100 characters" },
+        { status: 400 }
+      );
+    }
+
+    const cleanPhone = student_phone.trim().replace(/[^0-9]/g, "");
+    if (cleanPhone.length < 10 || cleanPhone.length > 15) {
+      return NextResponse.json(
+        { error: "Please enter a valid 10-digit mobile phone number" },
         { status: 400 }
       );
     }
@@ -158,6 +204,18 @@ export async function PUT(req: Request) {
 
     if (fetchErr || !request) {
       return NextResponse.json({ error: "Admission request not found" }, { status: 404 });
+    }
+
+    // Verify tenant match to prevent cross-tenant request approval/rejection
+    if (slug) {
+      try {
+        const targetLib = await getLibraryBySlug(slug);
+        if (request.library_id && request.library_id !== targetLib.id) {
+          return NextResponse.json({ error: "Access denied. Request belongs to another library." }, { status: 403 });
+        }
+      } catch {
+        // fallback
+      }
     }
 
     if (status === "rejected") {

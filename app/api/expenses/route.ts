@@ -28,6 +28,11 @@ export async function GET(req: Request) {
       });
     }
 
+    const auth = requireOwner(req, slug);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error || "Owner authorization required to view expenses." }, { status: auth.status || 401 });
+    }
+
     let libraryId = DEFAULT_LIBRARY_ID;
     if (slug) {
       try {

@@ -429,7 +429,7 @@ export async function POST(req: Request) {
 // PATCH /api/receipts -> Vacate / end subscription early
 export async function PATCH(req: Request) {
   const body = await req.json();
-  const { receipt_no } = body;
+  const { receipt_no, slug } = body;
 
   if (!receipt_no) {
     return NextResponse.json({ error: "Missing receipt_no" }, { status: 400 });
@@ -439,16 +439,35 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ ok: true, receipt: { receipt_no, is_vacated: true } });
   }
 
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
-  const yesterdayStr = yesterday.toISOString().split("T")[0];
-
-  // 1. Fetch details of target receipt to identify student & seat for cascading vacate
-  const { data: targetReceipt } = await supabase
+  // 1. Fetch details of target receipt to identify student, library & seat for cascading vacate
+  const { data: targetReceipt, error: fetchError } = await supabase
     .from("receipts")
     .select("receipt_no, student_id, seat_id, library_id, start_date, end_date")
     .eq("receipt_no", receipt_no)
     .maybeSingle();
+
+  if (fetchError || !targetReceipt) {
+    return NextResponse.json({ error: "Receipt not found" }, { status: 404 });
+  }
+
+  let targetSlug = slug;
+  if (!targetSlug && targetReceipt.library_id) {
+    const { data: libData } = await supabase
+      .from("libraries")
+      .select("slug")
+      .eq("id", targetReceipt.library_id)
+      .maybeSingle();
+    if (libData) targetSlug = libData.slug;
+  }
+
+  const auth = requireStaff(req, targetSlug);
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error || "Staff authorization required to vacate seat." }, { status: auth.status || 401 });
+  }
+
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  const yesterdayStr = yesterday.toISOString().split("T")[0];
 
   // 2. Mark target receipt as vacated
   let { data, error } = await supabase

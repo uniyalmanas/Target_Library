@@ -15,6 +15,11 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const slug = searchParams.get("slug") || "target-library";
 
+    const auth = requireOwner(req, slug);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error || "Owner authorization required to view domain configuration" }, { status: auth.status || 401 });
+    }
+
     // 1. Get local persistent domain config
     const localConfig = getTenantDomainConfig(slug);
 

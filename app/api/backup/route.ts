@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { getLibraryBySlug, DEFAULT_LIBRARY_SLUG } from "@/lib/tenant";
@@ -28,9 +29,16 @@ export async function GET(req: Request) {
 
     // Authentication verification
     const cronKey = req.headers.get("x-cron-key") || searchParams.get("secret");
-    const configuredCronSecret = process.env.CRON_SECRET || "backup_cron_secret_7719280a8f7c9e12";
+    const configuredCronSecret = process.env.CRON_SECRET;
 
-    const isCronAuthorized = Boolean(cronKey && cronKey === configuredCronSecret);
+    let isCronAuthorized = false;
+    if (configuredCronSecret && cronKey) {
+      const bufA = Buffer.from(cronKey);
+      const bufB = Buffer.from(configuredCronSecret);
+      if (bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB)) {
+        isCronAuthorized = true;
+      }
+    }
 
     if (!isCronAuthorized) {
       const auth = requireOwner(req, slug);

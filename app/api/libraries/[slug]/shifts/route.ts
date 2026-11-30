@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { getLibraryBySlug, getLibrarySettings, FALLBACK_SETTINGS } from "@/lib/tenant";
-import { requireStaff } from "@/lib/serverAuth";
+import { requireStaff, requireOwner } from "@/lib/serverAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -108,9 +108,9 @@ export async function POST(
 ) {
   try {
     const { slug } = await params;
-    const auth = requireStaff(req, slug);
+    const auth = requireOwner(req, slug);
     if (!auth.authorized) {
-      return NextResponse.json({ error: auth.error }, { status: auth.status || 401 });
+      return NextResponse.json({ error: auth.error || "Owner authorization required to migrate shifts" }, { status: auth.status || 401 });
     }
 
     const library = await getLibraryBySlug(slug);

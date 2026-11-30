@@ -12,11 +12,6 @@ export async function POST(req: Request) {
   try {
     const { receipt_no, type = "receipt", slug } = await req.json();
 
-    const auth = requireStaff(req, slug);
-    if (!auth.authorized) {
-      return NextResponse.json({ error: auth.error || "Staff authorization required to dispatch notifications" }, { status: auth.status || 401 });
-    }
-
     if (!receipt_no) {
       return NextResponse.json({ error: "Missing receipt_no" }, { status: 400 });
     }
@@ -62,6 +57,22 @@ export async function POST(req: Request) {
 
     if (fetchError || !receipt) {
       return NextResponse.json({ error: fetchError?.message || "Receipt not found" }, { status: 404 });
+    }
+
+    // Resolve tenant slug and enforce strict staff permissions
+    let targetSlug = slug;
+    if (!targetSlug && (receipt as any).library_id) {
+      const { data: libData } = await supabase
+        .from("libraries")
+        .select("slug")
+        .eq("id", (receipt as any).library_id)
+        .maybeSingle();
+      if (libData) targetSlug = libData.slug;
+    }
+
+    const auth = requireStaff(req, targetSlug);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error || "Staff authorization required to dispatch notifications" }, { status: auth.status || 401 });
     }
 
     const member = receipt.members as any;

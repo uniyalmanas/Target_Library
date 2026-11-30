@@ -26,6 +26,13 @@ export async function PUT(
     const body = await req.json();
     const { target_role = "staff", new_password } = body;
 
+    if (target_role !== "staff" && target_role !== "owner") {
+      return NextResponse.json(
+        { error: "Invalid target role. Only staff and owner passcodes can be managed." },
+        { status: 400 }
+      );
+    }
+
     if (!new_password || !new_password.trim()) {
       return NextResponse.json(
         { error: "New password cannot be empty" },
