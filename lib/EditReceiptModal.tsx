@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { getStoredSession, setStoredSession, isSuperAdminAuthenticated } from "@/lib/auth";
 import { ShiftConfig } from "@/lib/types";
 import { DEFAULT_SHIFTS } from "@/lib/tenant";
+import { fetchLibrarySettingsCached } from "@/lib/clientTenantCache";
 import { sortShiftsChronologically, getShiftNameWithTiming, resolveShift } from "@/lib/shifts";
 
 export interface EditableReceipt {
@@ -71,10 +72,9 @@ export default function EditReceiptModal({
     } else {
       const session = getStoredSession();
       const targetSlug = slug || session?.librarySlug || "target-library";
-      fetch(`/api/libraries/${targetSlug}/settings`)
-        .then((res) => res.json())
+      fetchLibrarySettingsCached(targetSlug)
         .then((data) => {
-          if (data.settings?.shifts_config && data.settings.shifts_config.length > 0) {
+          if (data?.settings?.shifts_config && data.settings.shifts_config.length > 0) {
             setEffectiveShifts(sortShiftsChronologically(data.settings.shifts_config));
           }
         })

@@ -206,7 +206,6 @@ export async function GET(req: Request) {
         has_due: deduplicatedOverdue.length > 0,
         is_double_shift: isDoubleShift,
         can_accommodate_another: computed.canAccommodateAnother,
-        available_shifts: computed.availableShifts,
         status: computed.status,
         receipts: visibleReceipts.map((r) => {
           const isDue = r.end_date < today;
@@ -234,20 +233,6 @@ export async function GET(req: Request) {
               : null,
           };
         }),
-        // Keep backward compatibility fields
-        receipt: visibleReceipts[0]
-          ? {
-              receipt_no: visibleReceipts[0].receipt_no,
-              student_id: visibleReceipts[0].student_id,
-              subscription_type: visibleReceipts[0].subscription_type,
-              shift_type: visibleReceipts[0].shift_type,
-              has_sheet: visibleReceipts[0].has_sheet,
-              amount_paid: visibleReceipts[0].amount_paid,
-              start_date: visibleReceipts[0].start_date,
-              end_date: visibleReceipts[0].end_date,
-            }
-          : null,
-        member: visibleReceipts[0]?.members ?? null,
       };
     });
 

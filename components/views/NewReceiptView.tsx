@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ShiftConfig } from "@/lib/types";
 import { DEFAULT_SHIFTS } from "@/lib/tenant";
+import { fetchLibrarySettingsCached } from "@/lib/clientTenantCache";
 import { getStoredSession } from "@/lib/auth";
 import { getShiftDisplayLabel, sortShiftsChronologically, getShiftNameWithTiming } from "@/lib/shifts";
 import { computeEndDate, computeDaysBetween, getTodayIST, computeCalendarMonthEnd, computeCustomDaysEnd } from "@/lib/dates";
@@ -52,13 +53,12 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
 
   // Fetch library shifts and pricing dynamically from settings
   useEffect(() => {
-    fetch(`/api/libraries/${encodeURIComponent(slug)}/settings`)
-      .then((r) => r.json())
+    fetchLibrarySettingsCached(slug)
       .then((data) => {
-        if (data.settings?.price_protection_enabled !== undefined) {
+        if (data?.settings?.price_protection_enabled !== undefined) {
           setPriceProtectionEnabled(Boolean(data.settings.price_protection_enabled));
         }
-        if (data.settings?.shifts_config && data.settings.shifts_config.length > 0) {
+        if (data?.settings?.shifts_config && data.settings.shifts_config.length > 0) {
           const sortedShifts = sortShiftsChronologically(data.settings.shifts_config);
           setShiftsConfig(sortedShifts);
           const halfShifts = sortedShifts.filter((s: ShiftConfig) => s.id !== "full_day");

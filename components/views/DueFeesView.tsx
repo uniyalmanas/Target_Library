@@ -13,6 +13,7 @@ import VacateConfirmModal from "@/lib/VacateConfirmModal";
 import { ShiftConfig } from "@/lib/types";
 import { getShiftDisplayLabel, sortShiftsChronologically, getShiftNameWithTiming } from "@/lib/shifts";
 import { DEFAULT_SHIFTS } from "@/lib/tenant";
+import { fetchLibrarySettingsCached } from "@/lib/clientTenantCache";
 
 interface DueCandidate {
   receipt_no: number;
@@ -76,10 +77,9 @@ export function DueFeesContent({ tenantSlug }: { tenantSlug?: string }) {
 
   // Fetch library details for dynamic branding, shifts, and UPI configurations
   useEffect(() => {
-    fetch(`/api/libraries/${encodeURIComponent(slug)}/settings`)
-      .then((r) => r.json())
+    fetchLibrarySettingsCached(slug)
       .then((d) => {
-        if (d.library) {
+        if (d?.library) {
           setLibraryInfo({
             name: d.library.name || "Study Library",
             slug: d.library.slug || slug,
@@ -88,7 +88,7 @@ export function DueFeesContent({ tenantSlug }: { tenantSlug?: string }) {
           });
           setLibraryName(d.library.name || "");
         }
-        if (d.settings?.shifts_config && d.settings.shifts_config.length > 0) {
+        if (d?.settings?.shifts_config && d.settings.shifts_config.length > 0) {
           setShiftsConfig(sortShiftsChronologically(d.settings.shifts_config));
         }
       })

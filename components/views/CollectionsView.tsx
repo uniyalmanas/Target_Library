@@ -10,6 +10,7 @@ import { downloadCsv } from "@/lib/exportCsv";
 import { ShiftConfig } from "@/lib/types";
 import { getShiftDisplayLabel, sortShiftsChronologically, getShiftNameWithTiming } from "@/lib/shifts";
 import { DEFAULT_SHIFTS } from "@/lib/tenant";
+import { fetchLibrarySettingsCached } from "@/lib/clientTenantCache";
 
 interface DailyPayment {
   receipt_no: number;
@@ -97,8 +98,8 @@ export function CollectionsContent({ tenantSlug }: { tenantSlug?: string }) {
 
   // Fetch library details for dynamic branding and shifts
   useEffect(() => {
-    fetch(`/api/libraries/${encodeURIComponent(slug)}/settings`)
-      .then((r) => r.json())
+    fetchLibrarySettingsCached(slug)
+      .then((d) => d || ({} as any))
       .then((d) => {
         if (d.library?.name) setLibraryName(d.library.name);
         if (d.settings?.shifts_config && d.settings.shifts_config.length > 0) {

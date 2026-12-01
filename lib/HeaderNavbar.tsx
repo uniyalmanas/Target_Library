@@ -8,6 +8,7 @@ import { getStoredSession, isSuperAdminAuthenticated, isOwnerAuthorizedForSlug }
 import LibraryLogo from "@/lib/LibraryLogo";
 
 import { isDemoSlug, getLibraryAccessStatus } from "./tenant";
+import { fetchLibrarySettingsCached } from "./clientTenantCache";
 
 interface LibraryHeaderInfo {
   name: string;
@@ -116,9 +117,8 @@ function HeaderNavbarContent() {
     }
 
     try {
-      const res = await fetch(`/api/libraries/${encodeURIComponent(slug)}/settings`);
-      if (res.ok) {
-        const data = await res.json();
+      const data = await fetchLibrarySettingsCached(slug, force);
+      if (data) {
         const access = getLibraryAccessStatus(data.library);
         const info: LibraryHeaderInfo = {
           name: data.library?.name || slug.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),

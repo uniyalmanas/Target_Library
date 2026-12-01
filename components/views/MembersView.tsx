@@ -9,6 +9,7 @@ import { downloadCsv } from "@/lib/exportCsv";
 import { ShiftConfig } from "@/lib/types";
 import { getShiftDisplayLabel, sortShiftsChronologically } from "@/lib/shifts";
 import { DEFAULT_SHIFTS } from "@/lib/tenant";
+import { fetchLibrarySettingsCached } from "@/lib/clientTenantCache";
 
 interface MemberResult {
   student_id: number;
@@ -79,10 +80,9 @@ export function MembersContent({ tenantSlug }: { tenantSlug?: string }) {
 
   // Load library settings for shifts
   useEffect(() => {
-    fetch(`/api/libraries/${encodeURIComponent(slug)}/settings`)
-      .then((r) => r.json())
+    fetchLibrarySettingsCached(slug)
       .then((d) => {
-        if (d.settings?.shifts_config && d.settings.shifts_config.length > 0) {
+        if (d?.settings?.shifts_config && d.settings.shifts_config.length > 0) {
           setShiftsConfig(sortShiftsChronologically(d.settings.shifts_config));
         }
       })

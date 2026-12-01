@@ -2,6 +2,7 @@
 
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState, Suspense } from "react";
+import { fetchLibrarySettingsCached } from "./clientTenantCache";
 
 function TenantFooterContent() {
   const pathname = usePathname() || "";
@@ -24,10 +25,9 @@ function TenantFooterContent() {
       return;
     }
     let isMounted = true;
-    fetch(`/api/libraries/${encodeURIComponent(activeSlug)}/settings`)
-      .then((r) => r.json())
+    fetchLibrarySettingsCached(activeSlug)
       .then((d) => {
-        if (!isMounted) return;
+        if (!isMounted || !d) return;
         if (d.library?.name) {
           setLibraryName(d.library.name);
         } else {

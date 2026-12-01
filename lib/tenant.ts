@@ -141,7 +141,7 @@ export const FALLBACK_SETTINGS: LibrarySettings = {
 
 // In-memory high-speed cache for tenant configuration (5-second TTL)
 // Short TTL ensures serverless lambda instances stay fast while picking up settings changes quickly.
-const TENANT_CACHE_TTL_MS = 5 * 1000;
+const TENANT_CACHE_TTL_MS = 60 * 1000;
 const libraryCache = new Map<string, { data: Library; expires: number }>();
 const settingsCache = new Map<string, { data: LibrarySettings; expires: number }>();
 

@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { getStoredSession, setStoredSession, isSuperAdminAuthenticated, isOwnerAuthorizedForSlug } from "@/lib/auth";
 import { getShiftDisplayLabel } from "@/lib/shifts";
 import { DEFAULT_SHIFTS } from "@/lib/tenant";
+import { fetchLibrarySettingsCached } from "@/lib/clientTenantCache";
 import { ShiftConfig } from "@/lib/types";
 
 interface Stats {
@@ -59,35 +60,35 @@ export function DashboardInner({ tenantSlug }: { tenantSlug?: string }) {
       session.role === "staff" ||
       ownerAuth === "true" ||
       ownerAuth === correctOwnerPassword;
-    
-    if (isValid) {
-      setIsOwnerAuthenticated(true);
-      setCheckingOwner(false);
-      
-      fetch(`/api/dashboard?slug=${encodeURIComponent(slug)}`, {
-        headers: { "x-owner-auth": ownerAuth || "true" }
+
+    setIsOwnerAuthenticated(Boolean(isValid));
+    setCheckingOwner(false);
+  }, [slug]);
+
+  useEffect(() => {
+    if (!isOwnerAuthenticated) return;
+    const ownerAuth = sessionStorage.getItem("target_lib_owner_auth") || localStorage.getItem("target_lib_owner_auth");
+
+    fetch(`/api/dashboard?slug=${encodeURIComponent(slug)}`, {
+      headers: { "x-owner-auth": ownerAuth || "true" }
+    })
+      .then((r) => r.json())
+      .then(setStats);
+
+    fetchLibrarySettingsCached(slug)
+      .then((data) => {
+        if (data?.settings?.shifts_config) {
+          setShiftsConfig(data.settings.shifts_config);
+        }
       })
-        .then((r) => r.json())
-        .then(setStats);
+      .catch(() => {});
 
-      fetch(`/api/libraries/${encodeURIComponent(slug)}/settings`)
-        .then((r) => r.json())
-        .then((data) => {
-          if (data.settings?.shifts_config) {
-            setShiftsConfig(data.settings.shifts_config);
-          }
-        })
-        .catch(() => {});
-
-      fetch(`/api/seats?slug=${encodeURIComponent(slug)}`)
-        .then((r) => r.json())
-        .then((data) => {
-          setSeats(Array.isArray(data) ? data : []);
-          setLoadingSeats(false);
-        });
-    } else {
-      setCheckingOwner(false);
-    }
+    fetch(`/api/seats?slug=${encodeURIComponent(slug)}`)
+      .then((r) => r.json())
+      .then((data) => {
+        setSeats(Array.isArray(data) ? data : []);
+        setLoadingSeats(false);
+      });
   }, [isOwnerAuthenticated, slug]);
 
   if (checkingOwner) {

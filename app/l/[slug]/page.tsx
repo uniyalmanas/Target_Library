@@ -5,6 +5,7 @@ import { useEffect, useState, use, useRef, useCallback } from "react";
 import Link from "next/link";
 import { Library, LibrarySettings, AdmissionRequest, SectionConfig } from "@/lib/types";
 import { FALLBACK_TARGET_LIBRARY, FALLBACK_SETTINGS, DEMO_LIBRARY, DEMO_SETTINGS, isDemoSlug, DEFAULT_LIBRARY_SLUG, DEFAULT_SHIFTS, getLibraryAccessStatus, getDefaultSections } from "@/lib/tenant";
+import { fetchLibrarySettingsCached } from "@/lib/clientTenantCache";
 import EditReceiptModal, { EditableReceipt } from "@/lib/EditReceiptModal";
 import ThemeToggle from "@/lib/ThemeToggle";
 import LibraryLogo from "@/lib/LibraryLogo";
@@ -216,14 +217,11 @@ export default function TenantDeskPage({
     setIsOwner(Boolean(hasOwner));
   }, [slug]);
 
-  // Load Library & Settings with Offline Resilience
-  const loadInfo = useCallback(async () => {
+  // Load Library & Settings with Offline Resilience & Request Deduplication
+  const loadInfo = useCallback(async (force = false) => {
     try {
-      const res = await fetch(`/api/libraries/${slug}/settings?_t=${Date.now()}`, {
-        cache: "no-store",
-      });
-      if (res.ok) {
-        const data = await res.json();
+      const data = await fetchLibrarySettingsCached(slug, force);
+      if (data) {
         if (data.library) setLibrary(data.library);
         if (data.settings) setSettings(data.settings);
         if (typeof window !== "undefined") {
@@ -270,20 +268,26 @@ export default function TenantDeskPage({
     }
   }, []);
 
+  const totalSeatsRef = useRef(settings.total_seats);
+  useEffect(() => {
+    totalSeatsRef.current = settings.total_seats;
+  }, [settings.total_seats]);
+
   // Load Seats with Snapshot Caching
   const fetchSeats = useCallback(() => {
-    fetch(`/api/seats?slug=${slug}&_t=${Date.now()}`, {
+    fetch(`/api/seats?slug=${encodeURIComponent(slug)}`, {
       cache: "no-store",
     })
       .then((r) => r.json())
       .then((data) => {
         let loadedSeats: SeatData[] = Array.isArray(data) ? data : [];
-        if (settings.total_seats) {
-          if (loadedSeats.length > settings.total_seats) {
-            loadedSeats = loadedSeats.slice(0, settings.total_seats);
-          } else if (loadedSeats.length < settings.total_seats) {
+        const targetTotalSeats = totalSeatsRef.current;
+        if (targetTotalSeats) {
+          if (loadedSeats.length > targetTotalSeats) {
+            loadedSeats = loadedSeats.slice(0, targetTotalSeats);
+          } else if (loadedSeats.length < targetTotalSeats) {
             const existingNums = new Set(loadedSeats.map((s) => s.seat_number));
-            for (let num = 1; num <= settings.total_seats; num++) {
+            for (let num = 1; num <= targetTotalSeats; num++) {
               if (!existingNums.has(num)) {
                 loadedSeats.push({
                   seat_id: num,
@@ -327,7 +331,7 @@ export default function TenantDeskPage({
         }
         setLoading(false);
       });
-  }, [slug, settings.total_seats]);
+  }, [slug]);
 
   const fetchFloatingStudents = useCallback(async () => {
     try {
@@ -413,10 +417,11 @@ export default function TenantDeskPage({
   };
 
   // Poll for Incoming Admission Requests
-  const fetchAdmissionRequests = async () => {
+  const fetchAdmissionRequests = useCallback(async () => {
     if (typeof navigator !== "undefined" && !navigator.onLine) return;
+    if (typeof document !== "undefined" && document.hidden) return;
     try {
-      const res = await fetch(`/api/admission-requests?slug=${slug}&status=pending`);
+      const res = await fetch(`/api/admission-requests?slug=${encodeURIComponent(slug)}&status=pending`);
       if (res.ok) {
         const data = await res.json();
         const incoming: AdmissionRequest[] = data.requests || [];
@@ -430,13 +435,20 @@ export default function TenantDeskPage({
     } catch {
       // Table may not exist yet or offline
     }
-  };
+  }, [slug]);
 
   useEffect(() => {
     fetchAdmissionRequests();
-    const interval = setInterval(fetchAdmissionRequests, 10000); // Check every 10 seconds
-    return () => clearInterval(interval);
-  }, [slug]);
+    const interval = setInterval(fetchAdmissionRequests, 15000); // Check every 15 seconds when tab is visible
+    const handleVisibility = () => {
+      if (!document.hidden) fetchAdmissionRequests();
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [fetchAdmissionRequests]);
 
   // Close Seat Details modal on Escape key
   useEffect(() => {
