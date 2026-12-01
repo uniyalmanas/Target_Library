@@ -441,6 +441,35 @@ export async function POST(req: Request) {
     receiptError = retry.error;
   }
 
+  // Auto-recover if PostgreSQL receipts_pkey sequence fell out of sync with MAX(receipt_no)
+  if (
+    receiptError &&
+    (receiptError.code === "23505" || receiptError.message?.includes("receipts_pkey"))
+  ) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { data: maxRow } = await supabase
+        .from("receipts")
+        .select("receipt_no")
+        .order("receipt_no", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      const nextReceiptNo = (Number(maxRow?.receipt_no) || 0) + 1 + attempt;
+      const seqRetry = await supabase
+        .from("receipts")
+        .insert({ ...receiptInsertData, receipt_no: nextReceiptNo })
+        .select()
+        .single();
+
+      receipt = seqRetry.data;
+      receiptError = seqRetry.error;
+      if (!receiptError) break;
+      if (receiptError.code !== "23505" && !receiptError.message?.includes("receipts_pkey")) {
+        break;
+      }
+    }
+  }
+
   if (receiptError) {
     if (receiptError.code === "23514" && (receiptError.message?.includes("receipts_shift_type_check") || receiptError.message?.includes("shift_type"))) {
       return NextResponse.json({
