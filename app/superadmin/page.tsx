@@ -50,6 +50,7 @@ export default function SuperAdminPage() {
     total_seats: 50,
     monthly_fee: 600,
     upi_id: "",
+    owner_email: "",
     owner_password: "OwnerPass2026",
     staff_password: "StaffPass2026",
   });
@@ -692,6 +693,7 @@ export default function SuperAdminPage() {
         total_seats: 50,
         monthly_fee: 600,
         upi_id: "",
+        owner_email: "",
         owner_password: "OwnerPass2026",
         staff_password: "StaffPass2026",
       });
@@ -1720,6 +1722,19 @@ export default function SuperAdminPage() {
                   value={formData.upi_id}
                   onChange={(e) => setFormData((p) => ({ ...p, upi_id: e.target.value }))}
                   className="w-full bg-background border border-panel-border rounded-xl px-3 py-2 text-text-main focus:outline-none focus:ring-2 focus:ring-rose-500"
+                />
+              </div>
+
+              <div>
+                <label className="font-semibold block mb-1">
+                  Owner Google Email (enables 1-click Google Login)
+                </label>
+                <input
+                  type="email"
+                  placeholder="e.g. owner@gmail.com"
+                  value={formData.owner_email}
+                  onChange={(e) => setFormData((p) => ({ ...p, owner_email: e.target.value }))}
+                  className="w-full bg-background border border-panel-border rounded-xl px-3 py-2 text-text-main focus:outline-none focus:ring-2 focus:ring-sky-500"
                 />
               </div>
 

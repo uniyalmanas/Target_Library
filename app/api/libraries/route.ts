@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { supabase } from "@/lib/supabase";
 import { FALLBACK_TARGET_LIBRARY, DEFAULT_LIBRARY_SLUG, DEFAULT_SHIFTS } from "@/lib/tenant";
-import { requireSuperAdmin } from "@/lib/serverAuth";
+import { requireSuperAdmin, createSessionToken } from "@/lib/serverAuth";
 import { getClientIp, checkRateLimit } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
@@ -97,6 +97,8 @@ export async function POST(req: Request) {
       total_seats = 50,
       upi_id,
       upi_name,
+      owner_email,
+      google_access_token,
       owner_password = "OwnerPass2026",
       staff_password = "StaffPass2026",
     } = body;
@@ -105,6 +107,30 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Library name and slug are required" }, { status: 400 });
     }
 
+    // Optional cryptographic verification if onboarding via Google OAuth
+    let verifiedGoogleEmail: string | null = null;
+    let verifiedGoogleName: string | null = null;
+    if (google_access_token) {
+      const { data: userData, error: userError } = await supabase.auth.getUser(google_access_token);
+      if (userError || !userData?.user?.email) {
+        return NextResponse.json(
+          { error: userError?.message || "Invalid or expired Google OAuth session. Please sign in with Google again." },
+          { status: 401 }
+        );
+      }
+      verifiedGoogleEmail = userData.user.email.toLowerCase().trim();
+      verifiedGoogleName =
+        userData.user.user_metadata?.full_name ||
+        userData.user.user_metadata?.name ||
+        null;
+    }
+
+    const effectiveOwnerEmail =
+      verifiedGoogleEmail ||
+      (typeof owner_email === "string" && owner_email.trim()
+        ? owner_email.toLowerCase().trim()
+        : null);
+
     const cleanSlug = slug
       .toLowerCase()
       .trim()
@@ -112,26 +138,42 @@ export async function POST(req: Request) {
       .replace(/-+/g, "-");
 
     // 1. Insert into libraries
-    const { data: newLib, error: libErr } = await supabase
+    const libInsertPayload: Record<string, any> = {
+      name,
+      slug: cleanSlug,
+      city: city || "Dehradun",
+      phone: phone || null,
+      address: address || null,
+      monthly_fee: Number(monthly_fee) || 600,
+      upi_id: upi_id || null,
+      upi_name: upi_name || name,
+      subscription_status: "trial",
+      trial_ends_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+      subscription_ends_at: null,
+    };
+    if (effectiveOwnerEmail) {
+      libInsertPayload.owner_email = effectiveOwnerEmail;
+    }
+
+    let { data: newLib, error: libErr } = await supabase
       .from("libraries")
-      .insert({
-        name,
-        slug: cleanSlug,
-        city: city || "Dehradun",
-        phone: phone || null,
-        address: address || null,
-        monthly_fee: Number(monthly_fee) || 600,
-        upi_id: upi_id || null,
-        upi_name: upi_name || name,
-        subscription_status: "trial",
-        trial_ends_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-        subscription_ends_at: null,
-      })
+      .insert(libInsertPayload)
       .select()
       .single();
 
-    if (libErr) {
-      return NextResponse.json({ error: libErr.message }, { status: 400 });
+    if (libErr && (libErr.code === "42703" || libErr.message?.includes("owner_email"))) {
+      delete libInsertPayload.owner_email;
+      const retry = await supabase
+        .from("libraries")
+        .insert(libInsertPayload)
+        .select()
+        .single();
+      newLib = retry.data;
+      libErr = retry.error;
+    }
+
+    if (libErr || !newLib) {
+      return NextResponse.json({ error: libErr?.message || "Failed to create library" }, { status: 400 });
     }
 
     // 2. Insert into library_settings
@@ -151,14 +193,19 @@ export async function POST(req: Request) {
       bcrypt.hash(rawStaffPass, 10),
     ]);
 
-    await supabase.from("library_users").insert([
-      {
-        library_id: newLib.id,
-        username: "owner",
-        password_hash: hashedOwner,
-        role: "owner",
-        full_name: `${name} Owner`,
-      },
+    const ownerUserRow: Record<string, any> = {
+      library_id: newLib.id,
+      username: "owner",
+      password_hash: hashedOwner,
+      role: "owner",
+      full_name: verifiedGoogleName || `${name} Owner`,
+    };
+    if (effectiveOwnerEmail) {
+      ownerUserRow.email = effectiveOwnerEmail;
+    }
+
+    const { error: usersErr } = await supabase.from("library_users").insert([
+      ownerUserRow,
       {
         library_id: newLib.id,
         username: "staff",
@@ -168,6 +215,20 @@ export async function POST(req: Request) {
       },
     ]);
 
+    if (usersErr && (usersErr.code === "42703" || usersErr.message?.includes("email"))) {
+      delete ownerUserRow.email;
+      await supabase.from("library_users").insert([
+        ownerUserRow,
+        {
+          library_id: newLib.id,
+          username: "staff",
+          password_hash: hashedStaff,
+          role: "staff",
+          full_name: `${name} Desk Staff`,
+        },
+      ]);
+    }
+
     // 4. Pre-seed seats for this library
     const seatCount = Number(total_seats) || 50;
     const seatRows = Array.from({ length: seatCount }, (_, i) => ({
@@ -175,6 +236,36 @@ export async function POST(req: Request) {
       seat_number: i + 1,
     }));
     await supabase.from("seats").insert(seatRows);
+
+    // 5. If Google-verified during onboarding, issue signed HTTP-only Owner session immediately
+    if (verifiedGoogleEmail) {
+      const sessionPayload = {
+        role: "owner" as const,
+        username: verifiedGoogleEmail.split("@")[0] || "owner",
+        fullName: verifiedGoogleName || `${name} Owner`,
+        libraryId: newLib.id,
+        slug: newLib.slug,
+        isMaster: false,
+      };
+      const token = createSessionToken(sessionPayload);
+      const response = NextResponse.json({
+        success: true,
+        library: newLib,
+        googleVerified: true,
+        user: sessionPayload,
+        token,
+      });
+
+      response.cookies.set("library_session", token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/",
+        maxAge: 7 * 24 * 60 * 60,
+      });
+
+      return response;
+    }
 
     return NextResponse.json({ success: true, library: newLib });
   } catch (err: unknown) {
