@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ShiftConfig } from "@/lib/types";
 import { DEFAULT_SHIFTS } from "@/lib/tenant";
 import { fetchLibrarySettingsCached } from "@/lib/clientTenantCache";
+import { computeFeeVariance } from "@/lib/feeVariance";
 import { getStoredSession } from "@/lib/auth";
 import { getShiftDisplayLabel, sortShiftsChronologically, getShiftNameWithTiming } from "@/lib/shifts";
 import { computeEndDate, computeDaysBetween, getTodayIST, computeCalendarMonthEnd, computeCustomDaysEnd } from "@/lib/dates";
@@ -83,6 +84,8 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
     return computeCalendarMonthEnd(s, 1);
   });
   const [paymentMode, setPaymentMode] = useState<"cash" | "online">("cash");
+  const [expectedAmount, setExpectedAmount] = useState<number>(600);
+  const [feeNote, setFeeNote] = useState<string>("");
   
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
@@ -123,11 +126,12 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
       return;
     }
     const monthlyRate = getMonthlyBaseRate();
-    if (tenureMode === "custom_days") {
-      setAmount(Math.round((monthlyRate / 30) * durationDays));
-    } else {
-      setAmount(monthlyRate);
-    }
+    const calculatedRate =
+      tenureMode === "custom_days"
+        ? Math.round((monthlyRate / 30) * durationDays)
+        : monthlyRate;
+    setExpectedAmount(calculatedRate);
+    setAmount(calculatedRate);
   }, [subscriptionType, shiftType, hasSheet, tenureMode, durationDays, shiftsConfig, allocationMode]);
 
   // Fetch member preview when existing student ID is typed/passed
@@ -237,6 +241,8 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
       shift_type: isFloating ? "floating" : (subscriptionType === "half_day" ? shiftType : null),
       has_sheet: isFloating ? false : hasSheet,
       amount_paid: Number(amount),
+      expected_amount: !isFloating && expectedAmount > 0 ? Number(expectedAmount) : Number(amount),
+      fee_note: feeNote.trim() || null,
       payment_mode: paymentMode,
       start_date: startDate,
       end_date: endDate,
@@ -777,13 +783,20 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-1.5">
+            <div className="flex items-center justify-between mb-1.5 flex-wrap gap-1.5">
               <label className="block text-xs font-semibold text-text-muted">Amount Paid (₹)</label>
-              {tenureMode === "custom_days" && (
-                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-md">
-                  Prorated for {durationDays} days
-                </span>
-              )}
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {allocationMode !== "floating" && expectedAmount > 0 && (
+                  <span className="text-[10px] text-text-muted font-semibold bg-neutral-500/10 border border-panel-border px-2 py-0.5 rounded-md">
+                    Standard: ₹{expectedAmount}
+                  </span>
+                )}
+                {tenureMode === "custom_days" && (
+                  <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-md">
+                    Prorated for {durationDays} days
+                  </span>
+                )}
+              </div>
             </div>
             <input
               type="number"
@@ -791,7 +804,45 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
               onChange={(e) => setAmount(Number(e.target.value))}
               className="w-full bg-input-bg border border-input-border focus:border-rose-500/80 focus:ring-1 focus:ring-rose-500/30 rounded-lg px-3.5 py-2.5 text-sm text-rose-600 dark:text-rose-400 placeholder-text-muted transition-all duration-200 outline-none font-semibold"
             />
-            <p className="text-[10px] text-text-muted mt-1.5">Suggested amount auto-calculated &mdash; custom editable.</p>
+            {(() => {
+              const variance = allocationMode !== "floating" ? computeFeeVariance(amount, expectedAmount) : null;
+              return (
+                <>
+                  <div className="flex items-center justify-between gap-2 mt-1.5 flex-wrap">
+                    <p className="text-[10px] text-text-muted">Suggested amount auto-calculated &mdash; custom editable.</p>
+                    {variance?.hasVariance && (
+                      <span
+                        className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md border ${
+                          variance.type === "less"
+                            ? "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30"
+                            : "bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30"
+                        }`}
+                      >
+                        {variance.type === "less" ? `⚠️ ${variance.label}` : `✨ ${variance.label}`}
+                      </span>
+                    )}
+                  </div>
+                  {(variance?.hasVariance || feeNote.trim().length > 0) && (
+                    <div className="mt-2.5 animate-in fade-in">
+                      <label className="block text-[11px] font-semibold text-text-muted mb-1">
+                        Fee Note / Reason (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        placeholder={
+                          variance?.type === "less"
+                            ? `e.g. ₹${variance.absDiff} balance pending till next week / discount`
+                            : `e.g. +₹${variance?.absDiff || 0} advance for next month`
+                        }
+                        value={feeNote}
+                        onChange={(e) => setFeeNote(e.target.value)}
+                        className="w-full bg-input-bg border border-input-border focus:border-rose-500/80 rounded-lg px-3 py-2 text-xs text-text-main placeholder-text-muted outline-none"
+                      />
+                    </div>
+                  )}
+                </>
+              );
+            })()}
 
             {/* Renewal Pricing & Grandfathering Intelligence */}
             {previousReceiptInfo && (

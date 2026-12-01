@@ -81,6 +81,8 @@ export async function POST(req: Request) {
     shift_type,
     has_sheet,
     amount_paid,
+    expected_amount,
+    fee_note,
     payment_mode = "cash",
     utr_number,
     start_date,
@@ -397,6 +399,12 @@ export async function POST(req: Request) {
     library_id: libraryId,
   };
   if (utr_number) receiptInsertData.utr_number = utr_number.trim();
+  if (expected_amount !== undefined && expected_amount !== null && expected_amount !== "") {
+    receiptInsertData.expected_amount = Number(expected_amount);
+  }
+  if (fee_note && String(fee_note).trim()) {
+    receiptInsertData.fee_note = String(fee_note).trim();
+  }
 
   let { data: receipt, error: receiptError } = await supabase
     .from("receipts")
@@ -404,12 +412,31 @@ export async function POST(req: Request) {
     .select()
     .single();
 
-  // Safe fallback if payment_mode, library_id, or utr_number column does not exist on DB yet
-  if (receiptError && (receiptError.code === "42703" || receiptError.message?.includes("payment_mode") || receiptError.message?.includes("library_id") || receiptError.message?.includes("utr_number"))) {
-    delete receiptInsertData.payment_mode;
-    delete receiptInsertData.library_id;
-    delete receiptInsertData.utr_number;
-    const retry = await supabase.from("receipts").insert(receiptInsertData).select().single();
+  // Safe fallback if optional columns do not exist on DB yet
+  if (
+    receiptError &&
+    (receiptError.code === "42703" ||
+      receiptError.message?.includes("payment_mode") ||
+      receiptError.message?.includes("library_id") ||
+      receiptError.message?.includes("utr_number") ||
+      receiptError.message?.includes("expected_amount") ||
+      receiptError.message?.includes("fee_note"))
+  ) {
+    delete receiptInsertData.expected_amount;
+    delete receiptInsertData.fee_note;
+    let retry = await supabase.from("receipts").insert(receiptInsertData).select().single();
+    if (
+      retry.error &&
+      (retry.error.code === "42703" ||
+        retry.error.message?.includes("payment_mode") ||
+        retry.error.message?.includes("library_id") ||
+        retry.error.message?.includes("utr_number"))
+    ) {
+      delete receiptInsertData.payment_mode;
+      delete receiptInsertData.library_id;
+      delete receiptInsertData.utr_number;
+      retry = await supabase.from("receipts").insert(receiptInsertData).select().single();
+    }
     receipt = retry.data;
     receiptError = retry.error;
   }
@@ -523,6 +550,8 @@ export async function PUT(req: Request) {
       shift_type,
       has_sheet,
       amount_paid,
+      expected_amount,
+      fee_note,
       payment_mode,
       start_date,
       end_date,
@@ -687,7 +716,6 @@ export async function PUT(req: Request) {
 
     const targetPaymentMode = payment_mode !== undefined ? payment_mode : (existingReceipt.payment_mode || "cash");
 
-    // Update receipt
     const updateReceiptData: Record<string, any> = {
       seat_id: targetSeatId,
       subscription_type: targetSubType,
@@ -698,6 +726,13 @@ export async function PUT(req: Request) {
       start_date: targetStartDate,
       end_date: targetEndDate,
     };
+    if (expected_amount !== undefined) {
+      updateReceiptData.expected_amount =
+        expected_amount !== null && expected_amount !== "" ? Number(expected_amount) : null;
+    }
+    if (fee_note !== undefined) {
+      updateReceiptData.fee_note = fee_note ? String(fee_note).trim() : null;
+    }
 
     let { data: updatedReceipt, error: updateError } = await supabase
       .from("receipts")
@@ -706,14 +741,30 @@ export async function PUT(req: Request) {
       .select()
       .single();
 
-    if (updateError && (updateError.code === "42703" || updateError.message?.includes("payment_mode"))) {
-      delete updateReceiptData.payment_mode;
-      const retry = await supabase
+    if (
+      updateError &&
+      (updateError.code === "42703" ||
+        updateError.message?.includes("payment_mode") ||
+        updateError.message?.includes("expected_amount") ||
+        updateError.message?.includes("fee_note"))
+    ) {
+      delete updateReceiptData.expected_amount;
+      delete updateReceiptData.fee_note;
+      let retry = await supabase
         .from("receipts")
         .update(updateReceiptData)
         .eq("receipt_no", receipt_no)
         .select()
         .single();
+      if (retry.error && (retry.error.code === "42703" || retry.error.message?.includes("payment_mode"))) {
+        delete updateReceiptData.payment_mode;
+        retry = await supabase
+          .from("receipts")
+          .update(updateReceiptData)
+          .eq("receipt_no", receipt_no)
+          .select()
+          .single();
+      }
       updatedReceipt = retry.data;
       updateError = retry.error;
     }

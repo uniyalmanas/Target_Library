@@ -11,6 +11,7 @@ import { ShiftConfig } from "@/lib/types";
 import { getShiftDisplayLabel, sortShiftsChronologically, getShiftNameWithTiming } from "@/lib/shifts";
 import { DEFAULT_SHIFTS } from "@/lib/tenant";
 import { fetchLibrarySettingsCached } from "@/lib/clientTenantCache";
+import { computeFeeVariance } from "@/lib/feeVariance";
 
 interface DailyPayment {
   receipt_no: number;
@@ -23,6 +24,8 @@ interface DailyPayment {
   shift_type: string | null;
   has_sheet: boolean;
   amount_paid: number;
+  expected_amount?: number | null;
+  fee_note?: string | null;
   payment_mode?: "cash" | "online";
   start_date: string;
   end_date: string;
@@ -815,7 +818,31 @@ export function CollectionsContent({ tenantSlug }: { tenantSlug?: string }) {
 
                       {/* Amount Paid */}
                       <td className="py-3.5 px-4 whitespace-nowrap text-right font-black text-sm text-emerald-600 dark:text-emerald-400">
-                        ₹{p.amount_paid.toLocaleString("en-IN")}
+                        <div>₹{p.amount_paid.toLocaleString("en-IN")}</div>
+                        {(() => {
+                          const variance = computeFeeVariance(p.amount_paid, p.expected_amount);
+                          if (!variance.hasVariance && !p.fee_note) return null;
+                          return (
+                            <div className="mt-0.5 flex flex-col items-end gap-0.5">
+                              {variance.hasVariance && (
+                                <span
+                                  className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded ${
+                                    variance.type === "less"
+                                      ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                                      : "bg-sky-500/15 text-sky-700 dark:text-sky-300"
+                                  }`}
+                                >
+                                  {variance.label}
+                                </span>
+                              )}
+                              {p.fee_note && (
+                                <span className="text-[10px] font-normal text-text-muted italic max-w-[160px] truncate" title={p.fee_note}>
+                                  {p.fee_note}
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </td>
 
                       {/* Actions */}
@@ -844,6 +871,8 @@ export function CollectionsContent({ tenantSlug }: { tenantSlug?: string }) {
                                 shift_type: p.shift_type,
                                 has_sheet: p.has_sheet,
                                 amount_paid: p.amount_paid,
+                                expected_amount: p.expected_amount ?? null,
+                                fee_note: p.fee_note ?? null,
                                 payment_mode: p.payment_mode || "cash",
                                 start_date: p.start_date,
                                 end_date: p.end_date,

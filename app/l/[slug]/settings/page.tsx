@@ -2851,7 +2851,7 @@ export default function LibraryOwnerSettingsPage({
                   <input
                     type="text"
                     required
-                    placeholder="e.g. targetlibrary@upi or 9876543210@paytm"
+                    placeholder="e.g. yourlibrary@upi or 9876543210@paytm"
                     value={upiId}
                     onChange={(e) => setUpiId(e.target.value)}
                     className="w-full bg-background border border-panel-border rounded-xl px-3 py-2 text-sm font-mono text-text-main focus:outline-none focus:ring-2 focus:ring-rose-500"

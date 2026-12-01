@@ -3,6 +3,14 @@
  * Compliant with NPCI (National Payments Corporation of India) UPI Deep-Linking Specs
  */
 
+export const GENERIC_PLACEHOLDER_UPI = "library@upi";
+
+export function getEffectiveUpiId(upiId?: string | null, slug?: string | null): string {
+  if (upiId && upiId.trim().length > 0) return upiId.trim();
+  if (slug === "target-library") return "targetlibrary@upi";
+  return GENERIC_PLACEHOLDER_UPI;
+}
+
 export interface UpiPaymentDetails {
   upiId: string;
   payeeName: string;
@@ -23,7 +31,7 @@ export function generateUpiIntentUrl({
   note = "Library Fee Payment",
   transactionRef,
 }: UpiPaymentDetails): string {
-  const cleanUpiId = (upiId || "targetlibrary@upi").trim();
+  const cleanUpiId = (upiId || GENERIC_PLACEHOLDER_UPI).trim();
   const cleanName = (payeeName || "Study Library").trim();
   const cleanAmount = Number(amount) > 0 ? Number(amount).toFixed(2) : "0.00";
   const cleanNote = note.trim();
@@ -85,8 +93,8 @@ export function generateDueFeeWhatsAppMessage({
   upiName,
   digitalPassUrl,
 }: DueFeeWhatsAppMessageParams): string {
-  const cleanUpiId = (upiId || "targetlibrary@upi").trim();
-  const cleanLibName = (libraryName || "The Target Library").trim();
+  const cleanUpiId = (upiId || GENERIC_PLACEHOLDER_UPI).trim();
+  const cleanLibName = (libraryName || "Study Library").trim();
   const cleanAmount = Number(amountDue) > 0 ? Number(amountDue) : 0;
 
   // Direct QR Code fallback if no pass URL is provided

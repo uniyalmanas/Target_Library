@@ -153,7 +153,7 @@ export default function PrintableStudioPage({
   // QR Code Payload Computations
   const doorAdmissionUrl = `${currentOrigin}/l/${slug}/join`;
   const upiDeepLink = generateUpiIntentUrl({
-    upiId: library.upi_id || "targetlibrary@upi",
+    upiId: library.upi_id || (slug === "target-library" ? "targetlibrary@upi" : "library@upi"),
     payeeName: library.upi_name || library.name,
     amount: 600,
     note: `Fee Payment - ${library.name}`,
@@ -402,7 +402,7 @@ export default function PrintableStudioPage({
                 }`}
               >
                 <div className="font-extrabold">💸 Direct UPI Soundbox</div>
-                <div className="text-[10px] opacity-75 font-mono truncate">{library.upi_id || "targetlibrary@upi"}</div>
+                <div className="text-[10px] opacity-75 font-mono truncate">{library.upi_id || (slug === "target-library" ? "targetlibrary@upi" : "library@upi")}</div>
               </button>
             </div>
           </div>
@@ -781,7 +781,7 @@ export default function PrintableStudioPage({
                         Instant digital registration on your phone. Submit your details & UPI Soundbox UTR here at the counter.
                       </p>
                       <div className="p-2 rounded-xl bg-neutral-100 text-[11px] font-mono text-neutral-800 space-y-0.5 border border-neutral-200">
-                        <div><strong>UPI ID:</strong> {library.upi_id || "targetlibrary@upi"}</div>
+                        <div><strong>UPI ID:</strong> {library.upi_id || (slug === "target-library" ? "targetlibrary@upi" : "library@upi")}</div>
                         <div><strong>Payee:</strong> {library.upi_name || library.name}</div>
                       </div>
                     </div>

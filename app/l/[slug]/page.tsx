@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Library, LibrarySettings, AdmissionRequest, SectionConfig } from "@/lib/types";
 import { FALLBACK_TARGET_LIBRARY, FALLBACK_SETTINGS, DEMO_LIBRARY, DEMO_SETTINGS, isDemoSlug, DEFAULT_LIBRARY_SLUG, DEFAULT_SHIFTS, getLibraryAccessStatus, getDefaultSections } from "@/lib/tenant";
 import { fetchLibrarySettingsCached } from "@/lib/clientTenantCache";
+import { computeFeeVariance } from "@/lib/feeVariance";
 import EditReceiptModal, { EditableReceipt } from "@/lib/EditReceiptModal";
 import ThemeToggle from "@/lib/ThemeToggle";
 import LibraryLogo from "@/lib/LibraryLogo";
@@ -31,6 +32,8 @@ interface ReceiptData {
   shift_type: string | null;
   has_sheet: boolean;
   amount_paid: number;
+  expected_amount?: number | null;
+  fee_note?: string | null;
   start_date: string;
   end_date: string;
   is_vacated?: boolean;
@@ -1648,6 +1651,37 @@ export default function TenantDeskPage({
                             </div>
                           </div>
 
+                          {(() => {
+                            const variance = computeFeeVariance(r.amount_paid, r.expected_amount);
+                            if (!variance.hasVariance && !r.fee_note) return null;
+                            return (
+                              <div className="flex items-center justify-between gap-2 flex-wrap px-2.5 py-1.5 rounded-lg bg-neutral-500/10 border border-panel-border text-[11px]">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className="font-mono font-bold text-text-main">Paid: ₹{r.amount_paid}</span>
+                                  {r.expected_amount && (
+                                    <span className="text-text-muted">(Std: ₹{r.expected_amount})</span>
+                                  )}
+                                  {variance.hasVariance && (
+                                    <span
+                                      className={`font-extrabold px-1.5 py-0.5 rounded text-[10px] ${
+                                        variance.type === "less"
+                                          ? "bg-amber-500/20 text-amber-700 dark:text-amber-300"
+                                          : "bg-sky-500/20 text-sky-700 dark:text-sky-300"
+                                      }`}
+                                    >
+                                      {variance.label}
+                                    </span>
+                                  )}
+                                </div>
+                                {r.fee_note && (
+                                  <span className="text-[10px] text-text-muted italic truncate max-w-[200px]" title={r.fee_note}>
+                                    Note: {r.fee_note}
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })()}
+
                           {/* Action Buttons Row */}
                           <div className="pt-1 flex gap-1.5 flex-wrap items-center">
                             {/* Renew */}
@@ -1707,6 +1741,8 @@ export default function TenantDeskPage({
                                   shift_type: r.shift_type,
                                   has_sheet: r.has_sheet,
                                   amount_paid: r.amount_paid,
+                                  expected_amount: r.expected_amount ?? null,
+                                  fee_note: r.fee_note ?? null,
                                   start_date: r.start_date,
                                   end_date: r.end_date,
                                 })
@@ -1763,7 +1799,7 @@ export default function TenantDeskPage({
                                         expiryDate: r.end_date,
                                         amountDue: r.amount_paid,
                                         libraryName: library.name,
-                                        upiId: library.upi_id || "targetlibrary@upi",
+                                        upiId: library.upi_id || (slug === "target-library" ? "targetlibrary@upi" : "library@upi"),
                                         upiName: library.upi_name || library.name,
                                         digitalPassUrl:
                                           typeof window !== "undefined"
@@ -1901,7 +1937,7 @@ export default function TenantDeskPage({
           library={{
             name: library.name,
             slug: library.slug,
-            upi_id: library.upi_id || "targetlibrary@upi",
+            upi_id: library.upi_id || (slug === "target-library" ? "targetlibrary@upi" : "library@upi"),
             upi_name: library.upi_name || library.name,
           }}
           shiftLabel={shiftLabel(selectedUpiCandidate.shift_type, selectedUpiCandidate.subscription_type)}

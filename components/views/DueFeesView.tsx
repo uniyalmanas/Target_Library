@@ -57,7 +57,7 @@ export function DueFeesContent({ tenantSlug }: { tenantSlug?: string }) {
   }>({
     name: "The Target Library",
     slug: "target-library",
-    upi_id: "targetlibrary@upi",
+    upi_id: "library@upi",
     upi_name: "The Target Library",
   });
   const [selectedUpiCandidate, setSelectedUpiCandidate] = useState<DueCandidate | null>(null);
@@ -83,7 +83,7 @@ export function DueFeesContent({ tenantSlug }: { tenantSlug?: string }) {
           setLibraryInfo({
             name: d.library.name || "Study Library",
             slug: d.library.slug || slug,
-            upi_id: d.library.upi_id || "targetlibrary@upi",
+            upi_id: d.library.upi_id || (slug === "target-library" ? "targetlibrary@upi" : "library@upi"),
             upi_name: d.library.upi_name || d.library.name || "Study Library",
           });
           setLibraryName(d.library.name || "");

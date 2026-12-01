@@ -5,6 +5,7 @@ import { getStoredSession, setStoredSession, isSuperAdminAuthenticated } from "@
 import { ShiftConfig } from "@/lib/types";
 import { DEFAULT_SHIFTS } from "@/lib/tenant";
 import { fetchLibrarySettingsCached } from "@/lib/clientTenantCache";
+import { computeFeeVariance } from "@/lib/feeVariance";
 import { sortShiftsChronologically, getShiftNameWithTiming, resolveShift } from "@/lib/shifts";
 
 export interface EditableReceipt {
@@ -19,6 +20,8 @@ export interface EditableReceipt {
   shift_type: string | null;
   has_sheet: boolean;
   amount_paid: number;
+  expected_amount?: number | null;
+  fee_note?: string | null;
   payment_mode?: "cash" | "online";
   start_date: string;
   end_date: string;
@@ -97,6 +100,10 @@ export default function EditReceiptModal({
   const [startDate, setStartDate] = useState(receipt.start_date);
   const [endDate, setEndDate] = useState(receipt.end_date);
   const [amount, setAmount] = useState<number>(receipt.amount_paid);
+  const [expectedAmount, setExpectedAmount] = useState<number>(
+    receipt.expected_amount ?? receipt.amount_paid
+  );
+  const [feeNote, setFeeNote] = useState<string>(receipt.fee_note || "");
   const [paymentMode, setPaymentMode] = useState<"cash" | "online">(receipt.payment_mode || "cash");
 
   const [saving, setSaving] = useState(false);
@@ -231,6 +238,8 @@ export default function EditReceiptModal({
           shift_type: subscriptionType === "half_day" ? shiftType : null,
           has_sheet: hasSheet,
           amount_paid: Number(amount),
+          expected_amount: expectedAmount > 0 ? Number(expectedAmount) : Number(amount),
+          fee_note: feeNote.trim() || null,
           payment_mode: paymentMode,
           start_date: startDate,
           end_date: endDate,
@@ -669,6 +678,50 @@ export default function EditReceiptModal({
                 className="w-full px-3.5 py-2 bg-card-bg border border-emerald-500/30 rounded-xl text-base font-black text-emerald-600 dark:text-emerald-400 font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 required
               />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                <div>
+                  <label className="block text-[10px] font-bold text-text-muted mb-1">
+                    Standard / Expected Fee (₹)
+                  </label>
+                  <input
+                    type="number"
+                    value={expectedAmount}
+                    onChange={(e) => setExpectedAmount(Number(e.target.value))}
+                    className="w-full px-3 py-1.5 bg-card-bg border border-panel-border rounded-lg text-xs font-mono text-text-main focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-text-muted mb-1">
+                    Fee Note (Less / Extra Reason)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. ₹200 pending / advance / discount"
+                    value={feeNote}
+                    onChange={(e) => setFeeNote(e.target.value)}
+                    className="w-full px-3 py-1.5 bg-card-bg border border-panel-border rounded-lg text-xs text-text-main placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+              </div>
+
+              {(() => {
+                const variance = computeFeeVariance(amount, expectedAmount);
+                if (!variance.hasVariance) return null;
+                return (
+                  <div
+                    className={`text-[11px] font-bold px-2.5 py-1.5 rounded-lg border ${
+                      variance.type === "less"
+                        ? "bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30"
+                        : "bg-sky-500/15 text-sky-800 dark:text-sky-300 border-sky-500/30"
+                    }`}
+                  >
+                    {variance.type === "less"
+                      ? `⚠️ Short / Pending Balance: ₹${variance.absDiff} (Paid ₹${amount} of ₹${expectedAmount})`
+                      : `✨ Extra / Advance Paid: +₹${variance.absDiff} (Paid ₹${amount} vs ₹${expectedAmount})`}
+                  </div>
+                );
+              })()}
 
               <p className="text-[11px] text-emerald-800/80 dark:text-emerald-300/80">
                 💰 <strong>Income Impact:</strong> Saving will update this receipt from ₹{receipt.amount_paid} to ₹{amount}. Your daily and monthly revenue will automatically reflect the change.

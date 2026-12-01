@@ -11,6 +11,7 @@ import { generateUpiIntentUrl, generateUpiQrCodeUrl } from "@/lib/upi";
 import { ShiftConfig } from "@/lib/types";
 import { DEFAULT_SHIFTS } from "@/lib/tenant";
 import { getShiftDisplayLabel, sortShiftsChronologically } from "@/lib/shifts";
+import { computeFeeVariance } from "@/lib/feeVariance";
 
 function ReceiptDetails() {
   const params = useParams();
@@ -155,7 +156,7 @@ function ReceiptDetails() {
     ? Math.max(1, Math.ceil((new Date(`${today}T00:00:00`).getTime() - new Date(`${data.end_date}T00:00:00`).getTime()) / (1000 * 60 * 60 * 24)))
     : 0;
 
-  const upiId = library?.upi_id || "targetlibrary@upi";
+  const upiId = library?.upi_id || (library?.slug === "target-library" ? "targetlibrary@upi" : "library@upi");
   const upiName = library?.upi_name || libName;
   const upiIntentUrl = generateUpiIntentUrl({
     upiId,
@@ -426,8 +427,32 @@ function ReceiptDetails() {
             </table>
           </div>
 
-          <div className="flex justify-between items-center pt-2">
-            <p className="text-[10px] text-text-muted">Thanks for studying with us!</p>
+          <div className="flex justify-between items-center pt-2 flex-wrap gap-2">
+            <div className="space-y-0.5">
+              <p className="text-[10px] text-text-muted">Thanks for studying with us!</p>
+              {(() => {
+                const variance = computeFeeVariance(data.amount_paid, data.expected_amount);
+                if (!variance.hasVariance && !data.fee_note) return null;
+                return (
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {variance.hasVariance && (
+                      <span
+                        className={`text-[10px] font-extrabold px-2 py-0.5 rounded ${
+                          variance.type === "less"
+                            ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                            : "bg-sky-500/15 text-sky-700 dark:text-sky-300"
+                        }`}
+                      >
+                        {variance.label} (Std: ₹{data.expected_amount})
+                      </span>
+                    )}
+                    {data.fee_note && (
+                      <span className="text-[10px] text-text-muted italic">Note: {data.fee_note}</span>
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
             <div className="text-right">
               <span className="text-xs text-text-muted mr-3">Grand Total Paid:</span>
               <span className="text-xl font-extrabold text-foreground font-mono">₹{data.amount_paid}</span>
@@ -451,6 +476,8 @@ function ReceiptDetails() {
             shift_type: data.shift_type,
             has_sheet: data.has_sheet,
             amount_paid: data.amount_paid,
+            expected_amount: data.expected_amount ?? null,
+            fee_note: data.fee_note ?? null,
             payment_mode: data.payment_mode || "cash",
             start_date: data.start_date,
             end_date: data.end_date,

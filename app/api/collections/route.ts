@@ -56,6 +56,8 @@ export async function GET(req: Request) {
         shift_type,
         has_sheet,
         amount_paid,
+        expected_amount,
+        fee_note,
         payment_mode,
         start_date,
         end_date,
@@ -77,7 +79,7 @@ export async function GET(req: Request) {
     let { data: receipts, error: receiptsError } = await query;
 
     // Fallback if payment_mode column does not exist on DB yet
-    if (receiptsError && (receiptsError.code === "42703" || receiptsError.message?.includes("payment_mode"))) {
+    if (receiptsError && (receiptsError.code === "42703" || receiptsError.message?.includes("payment_mode") || receiptsError.message?.includes("expected_amount") || receiptsError.message?.includes("fee_note"))) {
       let retryQuery = supabase
         .from("receipts")
         .select(`
@@ -219,6 +221,8 @@ export async function GET(req: Request) {
         shift_type: r.shift_type,
         has_sheet: r.has_sheet,
         amount_paid: amount,
+        expected_amount: (r as any).expected_amount ?? null,
+        fee_note: (r as any).fee_note ?? null,
         payment_mode: mode,
         start_date: r.start_date,
         end_date: r.end_date,

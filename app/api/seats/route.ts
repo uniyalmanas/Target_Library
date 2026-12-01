@@ -46,7 +46,7 @@ export async function GET(req: Request) {
       supabase
         .from("receipts")
         .select(
-          "receipt_no, student_id, seat_id, subscription_type, shift_type, has_sheet, amount_paid, start_date, end_date, is_vacated, members(student_id, name, phone)"
+          "receipt_no, student_id, seat_id, subscription_type, shift_type, has_sheet, amount_paid, expected_amount, fee_note, start_date, end_date, is_vacated, members(student_id, name, phone)"
         )
         .eq("library_id", libraryId)
         .gte("end_date", cutoffDate),
@@ -219,6 +219,8 @@ export async function GET(req: Request) {
             shift_type: r.shift_type,
             has_sheet: r.has_sheet,
             amount_paid: r.amount_paid,
+            expected_amount: r.expected_amount ?? null,
+            fee_note: r.fee_note ?? null,
             start_date: r.start_date,
             end_date: r.end_date,
             is_vacated: !!r.is_vacated,

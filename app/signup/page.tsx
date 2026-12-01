@@ -30,6 +30,8 @@ function SignupContent() {
   const [upiName, setUpiName] = useState("");
   const [ownerPassword, setOwnerPassword] = useState("");
   const [staffPassword, setStaffPassword] = useState("");
+  const [showOwnerPassword, setShowOwnerPassword] = useState(false);
+  const [showStaffPassword, setShowStaffPassword] = useState(false);
 
   useEffect(() => {
     if (paramName && !name) {
@@ -373,14 +375,25 @@ function SignupContent() {
                   <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider block mb-1">
                     👑 Owner Master Password *
                   </label>
-                  <input
-                    type="password"
-                    required
-                    placeholder="Owner secret passcode"
-                    value={ownerPassword}
-                    onChange={(e) => setOwnerPassword(e.target.value)}
-                    className="w-full bg-background border border-panel-border rounded-xl px-3.5 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-sky-500"
-                  />
+                  <div className="relative">
+                    <input
+                      type={showOwnerPassword ? "text" : "password"}
+                      required
+                      placeholder="Owner secret passcode"
+                      value={ownerPassword}
+                      onChange={(e) => setOwnerPassword(e.target.value)}
+                      className="w-full bg-background border border-panel-border rounded-xl pl-3.5 pr-10 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-sky-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowOwnerPassword((prev) => !prev)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-text-muted hover:text-text-main px-1 py-0.5 cursor-pointer"
+                      aria-label={showOwnerPassword ? "Hide owner password" : "Show owner password"}
+                      title={showOwnerPassword ? "Hide password" : "Show password"}
+                    >
+                      {showOwnerPassword ? "🙈" : "👁️"}
+                    </button>
+                  </div>
                   <p className="text-[10px] text-text-muted mt-1">
                     For editing seats, pricing, and resetting staff passwords.
                   </p>
@@ -389,14 +402,25 @@ function SignupContent() {
                   <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider block mb-1">
                     👨‍💼 Reception Staff Password *
                   </label>
-                  <input
-                    type="password"
-                    required
-                    placeholder="Desk staff passcode"
-                    value={staffPassword}
-                    onChange={(e) => setStaffPassword(e.target.value)}
-                    className="w-full bg-background border border-panel-border rounded-xl px-3.5 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-rose-500"
-                  />
+                  <div className="relative">
+                    <input
+                      type={showStaffPassword ? "text" : "password"}
+                      required
+                      placeholder="Desk staff passcode"
+                      value={staffPassword}
+                      onChange={(e) => setStaffPassword(e.target.value)}
+                      className="w-full bg-background border border-panel-border rounded-xl pl-3.5 pr-10 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-rose-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowStaffPassword((prev) => !prev)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-text-muted hover:text-text-main px-1 py-0.5 cursor-pointer"
+                      aria-label={showStaffPassword ? "Hide staff password" : "Show staff password"}
+                      title={showStaffPassword ? "Hide password" : "Show password"}
+                    >
+                      {showStaffPassword ? "🙈" : "👁️"}
+                    </button>
+                  </div>
                   <p className="text-[10px] text-text-muted mt-1">
                     Passcode given to your desk staff for daily seat booking.
                   </p>

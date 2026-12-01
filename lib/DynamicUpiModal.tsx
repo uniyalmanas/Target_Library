@@ -50,7 +50,7 @@ export default function DynamicUpiModal({
 
   if (!isOpen) return null;
 
-  const upiId = library.upi_id || "targetlibrary@upi";
+  const upiId = library.upi_id || (library.slug === "target-library" ? "targetlibrary@upi" : "library@upi");
   const payeeName = library.upi_name || library.name;
   const amount = candidate.amount_paid;
   const cleanPhone = candidate.student_phone

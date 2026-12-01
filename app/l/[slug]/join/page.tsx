@@ -417,7 +417,7 @@ export default function StudentEntranceQRJoinPage({
                 alt="UPI Payment QR Code"
                 className="w-48 h-48 mx-auto rounded-xl border border-neutral-300 dark:border-neutral-700 shadow-sm mb-2"
               />
-              <div className="text-xs font-bold text-text-main">{library.upi_id || "targetlibrary@upi"}</div>
+              <div className="text-xs font-bold text-text-main">{library.upi_id || (slug === "target-library" ? "targetlibrary@upi" : "library@upi")}</div>
               <p className="text-[10px] text-text-muted mt-0.5">
                 Scan using Google Pay, PhonePe, Paytm, or BHIM
               </p>

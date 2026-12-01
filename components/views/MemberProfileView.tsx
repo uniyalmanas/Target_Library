@@ -8,6 +8,7 @@ import Link from "next/link";
 import { getShiftDisplayLabel, sortShiftsChronologically } from "@/lib/shifts";
 import { DEFAULT_SHIFTS } from "@/lib/tenant";
 import VacateConfirmModal from "@/lib/VacateConfirmModal";
+import { computeFeeVariance } from "@/lib/feeVariance";
 
 export function MemberProfileContent({
   tenantSlug,
@@ -250,6 +251,30 @@ export function MemberProfileContent({
               </div>
               <div className="text-right flex flex-col items-end">
                 <span className="font-mono font-extrabold text-foreground text-base">₹{r.amount_paid}</span>
+                {(() => {
+                  const variance = computeFeeVariance(r.amount_paid, r.expected_amount);
+                  if (!variance.hasVariance && !r.fee_note) return null;
+                  return (
+                    <div className="flex flex-col items-end gap-0.5 mt-0.5">
+                      {variance.hasVariance && (
+                        <span
+                          className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded ${
+                            variance.type === "less"
+                              ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                              : "bg-sky-500/15 text-sky-700 dark:text-sky-300"
+                          }`}
+                        >
+                          {variance.label}
+                        </span>
+                      )}
+                      {r.fee_note && (
+                        <span className="text-[10px] text-text-muted italic max-w-[200px] truncate" title={r.fee_note}>
+                          {r.fee_note}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
                 <div className="flex gap-3 items-center mt-1">
                   <Link
                     href={`/receipts/${r.receipt_no}`}
