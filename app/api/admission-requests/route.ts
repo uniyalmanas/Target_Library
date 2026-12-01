@@ -5,6 +5,7 @@ import { getLibraryBySlug, getLibrarySettings, DEFAULT_LIBRARY_ID, DEFAULT_SHIFT
 import { getDemoAdmissionRequests } from "@/lib/demoData";
 import { doShiftsClash, getShiftDisplayLabel } from "@/lib/shifts";
 import { requireStaff } from "@/lib/serverAuth";
+import { insertWithSequenceRecovery } from "@/lib/supabaseSequence";
 
 export const dynamic = "force-dynamic";
 
@@ -243,19 +244,20 @@ export async function PUT(req: Request) {
       if (existingMember) {
         studentId = existingMember.student_id;
       } else {
-        const { data: newMem, error: memErr } = await supabase
-          .from("members")
-          .insert({
+        const { data: newMem, error: memErr } = await insertWithSequenceRecovery<{ student_id: number }>(
+          "members",
+          "student_id",
+          {
             name: request.student_name,
             phone: request.student_phone,
             aadhar_no: request.aadhar_no,
             date_of_joining: getTodayIST(),
             library_id: request.library_id,
-          })
-          .select("student_id")
-          .single();
+          },
+          "student_id"
+        );
 
-        if (memErr) throw memErr;
+        if (memErr || !newMem) throw memErr || new Error("Failed to create member");
         studentId = newMem.student_id;
       }
 
@@ -321,9 +323,10 @@ export async function PUT(req: Request) {
 
       // 3. Generate Receipt
 
-      const { data: receipt, error: recErr } = await supabase
-        .from("receipts")
-        .insert({
+      const { data: receipt, error: recErr } = await insertWithSequenceRecovery<{ receipt_no: number }>(
+        "receipts",
+        "receipt_no",
+        {
           student_id: studentId,
           seat_id: Number(seat_id),
           subscription_type: request.subscription_type,
@@ -335,11 +338,11 @@ export async function PUT(req: Request) {
           start_date: sDate,
           end_date: eDate,
           library_id: request.library_id,
-        })
-        .select("receipt_no")
-        .single();
+        },
+        "receipt_no"
+      );
 
-      if (recErr) throw recErr;
+      if (recErr || !receipt) throw recErr || new Error("Failed to generate receipt");
 
       // 3. Mark request as approved
       await supabase

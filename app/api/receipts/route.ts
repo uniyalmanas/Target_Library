@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { getLibraryBySlug, getLibrarySettings, DEFAULT_LIBRARY_ID, DEFAULT_SHIFTS } from "@/lib/tenant";
 import { doShiftsClash, getShiftDisplayLabel } from "@/lib/shifts";
 import { requireStaff, requireOwner } from "@/lib/serverAuth";
+import { insertWithSequenceRecovery } from "@/lib/supabaseSequence";
 
 // GET /api/receipts?student_id=1287  -> full history for a member
 // GET /api/receipts?seat_id=12        -> history for a seat
@@ -366,16 +367,16 @@ export async function POST(req: Request) {
     };
     if (aadhar_no) memberData.aadhar_no = aadhar_no.trim();
 
-    let { data: newMember, error: memberError } = await supabase
-      .from("members")
-      .insert(memberData)
-      .select()
-      .single();
+    let { data: newMember, error: memberError } = await insertWithSequenceRecovery(
+      "members",
+      "student_id",
+      memberData
+    );
 
     // Safe fallback if column does not exist yet on DB
     if (memberError && (memberError.code === "42703" || memberError.message?.includes("aadhar_no"))) {
       delete memberData.aadhar_no;
-      const retry = await supabase.from("members").insert(memberData).select().single();
+      const retry = await insertWithSequenceRecovery("members", "student_id", memberData);
       newMember = retry.data;
       memberError = retry.error;
     }
@@ -406,11 +407,11 @@ export async function POST(req: Request) {
     receiptInsertData.fee_note = String(fee_note).trim();
   }
 
-  let { data: receipt, error: receiptError } = await supabase
-    .from("receipts")
-    .insert(receiptInsertData)
-    .select()
-    .single();
+  let { data: receipt, error: receiptError } = await insertWithSequenceRecovery(
+    "receipts",
+    "receipt_no",
+    receiptInsertData
+  );
 
   // Safe fallback if optional columns do not exist on DB yet
   if (
@@ -424,7 +425,7 @@ export async function POST(req: Request) {
   ) {
     delete receiptInsertData.expected_amount;
     delete receiptInsertData.fee_note;
-    let retry = await supabase.from("receipts").insert(receiptInsertData).select().single();
+    let retry = await insertWithSequenceRecovery("receipts", "receipt_no", receiptInsertData);
     if (
       retry.error &&
       (retry.error.code === "42703" ||
@@ -435,39 +436,10 @@ export async function POST(req: Request) {
       delete receiptInsertData.payment_mode;
       delete receiptInsertData.library_id;
       delete receiptInsertData.utr_number;
-      retry = await supabase.from("receipts").insert(receiptInsertData).select().single();
+      retry = await insertWithSequenceRecovery("receipts", "receipt_no", receiptInsertData);
     }
     receipt = retry.data;
     receiptError = retry.error;
-  }
-
-  // Auto-recover if PostgreSQL receipts_pkey sequence fell out of sync with MAX(receipt_no)
-  if (
-    receiptError &&
-    (receiptError.code === "23505" || receiptError.message?.includes("receipts_pkey"))
-  ) {
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const { data: maxRow } = await supabase
-        .from("receipts")
-        .select("receipt_no")
-        .order("receipt_no", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-
-      const nextReceiptNo = (Number(maxRow?.receipt_no) || 0) + 1 + attempt;
-      const seqRetry = await supabase
-        .from("receipts")
-        .insert({ ...receiptInsertData, receipt_no: nextReceiptNo })
-        .select()
-        .single();
-
-      receipt = seqRetry.data;
-      receiptError = seqRetry.error;
-      if (!receiptError) break;
-      if (receiptError.code !== "23505" && !receiptError.message?.includes("receipts_pkey")) {
-        break;
-      }
-    }
   }
 
   if (receiptError) {
