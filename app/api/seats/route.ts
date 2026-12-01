@@ -95,17 +95,30 @@ export async function GET(req: Request) {
     let relevantReceipts: any[] | null = receiptsRes.data;
     let receiptsError: any = receiptsRes.error;
 
-    if (receiptsError) {
-      // Fallback query without aadhar_no or is_vacated
+    if (receiptsError && (receiptsError.message?.includes("expected_amount") || receiptsError.message?.includes("fee_note"))) {
+      // Fallback query without optional fee variance columns, preserving is_vacated!
       const resFallback = await supabase
+        .from("receipts")
+        .select(
+          "receipt_no, student_id, seat_id, subscription_type, shift_type, has_sheet, amount_paid, start_date, end_date, is_vacated, members(student_id, name, phone)"
+        )
+        .eq("library_id", libraryId)
+        .gte("end_date", cutoffDate);
+      relevantReceipts = resFallback.data;
+      receiptsError = resFallback.error;
+    }
+
+    if (receiptsError) {
+      // Legacy fallback query if is_vacated column does not exist
+      const resLegacy = await supabase
         .from("receipts")
         .select(
           "receipt_no, student_id, seat_id, subscription_type, shift_type, has_sheet, amount_paid, start_date, end_date, members(student_id, name, phone)"
         )
         .eq("library_id", libraryId)
         .gte("end_date", cutoffDate);
-      relevantReceipts = resFallback.data;
-      receiptsError = resFallback.error;
+      relevantReceipts = resLegacy.data;
+      receiptsError = resLegacy.error;
     }
 
     if (receiptsError) {
