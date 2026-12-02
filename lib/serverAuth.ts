@@ -13,15 +13,12 @@ export interface SessionPayload {
 // 7 days expiration
 const SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
 
-// Deterministic production signing secret fallback to guarantee cross-lambda session persistence on Vercel
-const DEFAULT_SESSION_SECRET = "e74f8812c8b846e9df528cbba3c14a2f913d7d42cf38a4fa1492b952a127f804";
-
 function getSecretKey(): string {
   const envSecret = process.env.SESSION_SECRET || process.env.JWT_SECRET;
   if (envSecret && envSecret.length >= 16) {
     return envSecret;
   }
-  return DEFAULT_SESSION_SECRET;
+  throw new Error("SESSION_SECRET environment variable is missing or shorter than 16 characters.");
 }
 
 function safeCompare(a?: string | null, b?: string | null): boolean {
@@ -128,12 +125,18 @@ export function requireStaff(
 ): { authorized: boolean; error?: string; status?: number; session?: SessionPayload } {
   const session = getSession(req);
 
-  // Fallback for owner/staff password in header during transition (backward compatibility)
+  // Fallback for owner/staff password in header during transition (scoped to target-library only)
   const legacyOwnerHeader = req.headers.get("x-owner-auth");
-  const ownerPass = process.env.OWNER_PASSWORD || process.env.NEXT_PUBLIC_OWNER_PASSWORD || "TargetOwner2026";
-  const staffPass = process.env.ADMIN_PASSWORD || process.env.NEXT_PUBLIC_ADMIN_PASSWORD || "Target2026";
+  const isDefaultTenant = !targetSlug || targetSlug.toLowerCase() === "target-library";
+  const ownerPass = process.env.OWNER_PASSWORD;
+  const staffPass = process.env.ADMIN_PASSWORD;
 
-  if (legacyOwnerHeader && ((ownerPass && safeCompare(legacyOwnerHeader, ownerPass)) || (staffPass && safeCompare(legacyOwnerHeader, staffPass)))) {
+  if (
+    isDefaultTenant &&
+    legacyOwnerHeader &&
+    ((ownerPass && safeCompare(legacyOwnerHeader, ownerPass)) ||
+      (staffPass && safeCompare(legacyOwnerHeader, staffPass)))
+  ) {
     return {
       authorized: true,
       session: {
@@ -175,11 +178,12 @@ export function requireOwner(
 ): { authorized: boolean; error?: string; status?: number; session?: SessionPayload } {
   const session = getSession(req);
 
-  // Fallback for legacy owner password in header during transition
+  // Fallback for legacy owner password in header during transition (scoped to target-library only)
   const legacyOwnerHeader = req.headers.get("x-owner-auth");
-  const ownerPass = process.env.OWNER_PASSWORD || process.env.NEXT_PUBLIC_OWNER_PASSWORD || "TargetOwner2026";
+  const isDefaultTenant = !targetSlug || targetSlug.toLowerCase() === "target-library";
+  const ownerPass = process.env.OWNER_PASSWORD;
 
-  if (legacyOwnerHeader && ownerPass && safeCompare(legacyOwnerHeader, ownerPass)) {
+  if (isDefaultTenant && legacyOwnerHeader && ownerPass && safeCompare(legacyOwnerHeader, ownerPass)) {
     return {
       authorized: true,
       session: {
@@ -220,7 +224,7 @@ export function requireSuperAdmin(
 
   // Check legacy header if founder master password matches
   const legacyOwnerHeader = req.headers.get("x-owner-auth");
-  const founderPass = process.env.FOUNDER_MASTER_PASSWORD || process.env.NEXT_PUBLIC_FOUNDER_PASSWORD;
+  const founderPass = process.env.FOUNDER_MASTER_PASSWORD;
 
   if (legacyOwnerHeader && founderPass && safeCompare(legacyOwnerHeader, founderPass)) {
     return {

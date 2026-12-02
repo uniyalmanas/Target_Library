@@ -14,6 +14,7 @@ import { ShiftConfig } from "@/lib/types";
 import { getShiftDisplayLabel, sortShiftsChronologically, getShiftNameWithTiming } from "@/lib/shifts";
 import { DEFAULT_SHIFTS } from "@/lib/tenant";
 import { fetchLibrarySettingsCached } from "@/lib/clientTenantCache";
+import StickyNotesBoard from "@/components/StickyNotesBoard";
 
 interface DueCandidate {
   receipt_no: number;
@@ -487,9 +488,15 @@ export function DueFeesContent({ tenantSlug }: { tenantSlug?: string }) {
                     <tr key={c.receipt_no} className="hover:bg-neutral-500/5 transition-colors group">
                       {/* Seat Number */}
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        <span className="inline-flex items-center justify-center font-mono font-black text-sm bg-blue-100 text-blue-950 border border-blue-400 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/30 w-10 h-10 rounded-lg shadow-2xs">
-                          {c.seat_number}
-                        </span>
+                        {c.seat_number === 9999 || c.shift_type === "floating" ? (
+                          <span className="inline-flex items-center justify-center font-mono font-black text-[10px] uppercase bg-sky-100 text-sky-900 border border-sky-400 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/30 px-2 h-10 rounded-lg shadow-2xs">
+                            Floating
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center justify-center font-mono font-black text-sm bg-blue-100 text-blue-950 border border-blue-400 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/30 w-10 h-10 rounded-lg shadow-2xs">
+                            {c.seat_number}
+                          </span>
+                        )}
                       </td>
 
                       {/* Candidate Name */}
@@ -659,6 +666,7 @@ export function DueFeesContent({ tenantSlug }: { tenantSlug?: string }) {
           shiftLabel={shiftLabel(selectedUpiCandidate.shift_type, selectedUpiCandidate.subscription_type)}
         />
       )}
+      <StickyNotesBoard slug={slug} />
     </div>
   );
 }

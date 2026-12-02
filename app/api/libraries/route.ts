@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { FALLBACK_TARGET_LIBRARY, DEFAULT_LIBRARY_SLUG, DEFAULT_SHIFTS } from "@/lib/tenant";
 import { requireSuperAdmin, createSessionToken } from "@/lib/serverAuth";
 import { getClientIp, checkRateLimit } from "@/lib/rateLimit";
+import { verifyVerifiedEmailToken } from "@/lib/otpAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -99,6 +100,7 @@ export async function POST(req: Request) {
       upi_name,
       owner_email,
       google_access_token,
+      verified_email_token,
       owner_password = "OwnerPass2026",
       staff_password = "StaffPass2026",
     } = body;
@@ -125,8 +127,20 @@ export async function POST(req: Request) {
         null;
     }
 
+    let verifiedOtpEmail: string | null = null;
+    if (verified_email_token) {
+      verifiedOtpEmail = verifyVerifiedEmailToken(verified_email_token);
+      if (!verifiedOtpEmail) {
+        return NextResponse.json(
+          { error: "Email verification expired or invalid. Please verify your email OTP again." },
+          { status: 401 }
+        );
+      }
+    }
+
     const effectiveOwnerEmail =
       verifiedGoogleEmail ||
+      verifiedOtpEmail ||
       (typeof owner_email === "string" && owner_email.trim()
         ? owner_email.toLowerCase().trim()
         : null);

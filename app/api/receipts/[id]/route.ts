@@ -1,0 +1,121 @@
+import { NextResponse } from "next/server";
+import { supabase } from "@/lib/supabase";
+import { requireStaff } from "@/lib/serverAuth";
+import { sortShiftsChronologically } from "@/lib/shifts";
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
+export async function GET(
+  req: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params;
+    const receiptNo = Number(id);
+    if (!id || Number.isNaN(receiptNo)) {
+      return NextResponse.json({ error: "Invalid receipt number" }, { status: 400 });
+    }
+
+    let { data: receipt, error } = await supabase
+      .from("receipts")
+      .select(`
+        receipt_no,
+        subscription_type,
+        shift_type,
+        has_sheet,
+        amount_paid,
+        payment_mode,
+        start_date,
+        end_date,
+        created_at,
+        student_id,
+        library_id,
+        members (student_id, name, phone, aadhar_no),
+        seats (seat_number)
+      `)
+      .eq("receipt_no", receiptNo)
+      .single();
+
+    if (
+      error &&
+      (error.code === "42703" ||
+        error.message?.includes("aadhar_no") ||
+        error.message?.includes("payment_mode") ||
+        error.message?.includes("library_id"))
+    ) {
+      const retry = await supabase
+        .from("receipts")
+        .select(`
+          receipt_no,
+          subscription_type,
+          shift_type,
+          has_sheet,
+          amount_paid,
+          start_date,
+          end_date,
+          created_at,
+          student_id,
+          members (student_id, name, phone),
+          seats (seat_number)
+        `)
+        .eq("receipt_no", receiptNo)
+        .single();
+      receipt = retry.data as typeof receipt;
+      error = retry.error;
+    }
+
+    if (error || !receipt) {
+      return NextResponse.json({ error: "Receipt not found" }, { status: 404 });
+    }
+
+    let library: {
+      name: string;
+      city: string;
+      slug: string;
+      logo_url?: string | null;
+      upi_id?: string | null;
+      upi_name?: string | null;
+    } | null = null;
+    let shiftsConfig = null;
+
+    const libId = (receipt as { library_id?: string | null }).library_id;
+    if (libId) {
+      const { data: libData } = await supabase
+        .from("libraries")
+        .select("name, city, slug, logo_url, upi_id, upi_name")
+        .eq("id", libId)
+        .maybeSingle();
+      if (libData) {
+        library = libData;
+      }
+
+      const { data: settsData } = await supabase
+        .from("library_settings")
+        .select("shifts_config")
+        .eq("library_id", libId)
+        .maybeSingle();
+      if (settsData?.shifts_config && Array.isArray(settsData.shifts_config)) {
+        shiftsConfig = sortShiftsChronologically(settsData.shifts_config);
+      }
+    }
+
+    // Only expose sensitive PII (aadhar_no) to authenticated staff/owner of this library
+    const auth = requireStaff(req, library?.slug);
+    const memberObj = (receipt as { members?: { aadhar_no?: string | null } | null }).members;
+    if (!auth.authorized && memberObj && "aadhar_no" in memberObj) {
+      memberObj.aadhar_no = null;
+    }
+
+    return NextResponse.json({
+      receipt,
+      library,
+      shiftsConfig,
+    });
+  } catch (err: unknown) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Failed to load receipt" },
+      { status: 500 }
+    );
+  }
+}

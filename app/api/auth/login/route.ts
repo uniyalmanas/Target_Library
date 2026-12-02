@@ -4,6 +4,8 @@ import { supabase } from "@/lib/supabase";
 import { getLibraryBySlug, DEFAULT_LIBRARY_SLUG, FALLBACK_TARGET_LIBRARY } from "@/lib/tenant";
 import { createSessionToken } from "@/lib/serverAuth";
 import { checkRateLimit, recordFailedAttempt, resetRateLimit, getClientIp } from "@/lib/rateLimit";
+import { isEmailProviderConfigured, sendOtpEmail } from "@/lib/mailer";
+import { createOtpChallengeToken, generateOtpCode, isTrustedDevice, maskEmail } from "@/lib/otpAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +39,51 @@ function respondWithSession(user: any, rateLimitKey?: string) {
   return response;
 }
 
+async function completeLoginOrChallenge(
+  req: Request,
+  library: { id: string; slug: string; name: string; owner_email?: string | null },
+  user: any,
+  rateLimitKey?: string
+) {
+  const ownerEmail = library.owner_email?.toLowerCase().trim();
+  if (
+    user.role === "owner" &&
+    ownerEmail &&
+    isEmailProviderConfigured() &&
+    !isTrustedDevice(req, { email: ownerEmail, slug: library.slug, role: "owner" })
+  ) {
+    if (rateLimitKey) {
+      resetRateLimit(rateLimitKey);
+    }
+    const otp = generateOtpCode();
+    const otpChallengeToken = createOtpChallengeToken({
+      email: ownerEmail,
+      purpose: "login",
+      otp,
+      slug: library.slug,
+      role: "owner",
+      libraryId: library.id,
+      username: user.username,
+      fullName: user.fullName,
+    });
+    await sendOtpEmail({
+      to: ownerEmail,
+      otp,
+      purpose: "login",
+      libraryName: library.name,
+    });
+    return NextResponse.json({
+      requiresOtp: true,
+      otpChallengeToken,
+      maskedEmail: maskEmail(ownerEmail),
+      librarySlug: library.slug,
+      libraryName: library.name,
+    });
+  }
+
+  return respondWithSession(user, rateLimitKey);
+}
+
 /**
  * POST /api/auth/login
  * Body: { slug, role, password }
@@ -68,7 +115,7 @@ export async function POST(req: Request) {
     }
 
     // 1. SuperAdmin (Founder) Master Passcode Detection
-    const founderPass = process.env.FOUNDER_MASTER_PASSWORD || process.env.NEXT_PUBLIC_FOUNDER_PASSWORD || "Manas@12";
+    const founderPass = process.env.FOUNDER_MASTER_PASSWORD;
     const isFounderMasterPass = founderPass ? cleanPassword === founderPass : false;
 
     // SuperAdmin portal login
@@ -156,28 +203,12 @@ export async function POST(req: Request) {
         return true;
       }
 
-      // Matching against configured environment credentials
-      const envOwnerPass = process.env.OWNER_PASSWORD || process.env.NEXT_PUBLIC_OWNER_PASSWORD || "TargetOwner2026";
-      const envStaffPass = process.env.ADMIN_PASSWORD || process.env.NEXT_PUBLIC_ADMIN_PASSWORD || "Target2026";
-
-      const isDefaultFallback =
-        expectedRole === "owner"
-          ? (envOwnerPass && cleanPassword === envOwnerPass)
-          : (envStaffPass && cleanPassword === envStaffPass);
-
-      if (isDefaultFallback) {
-        bcrypt.hash(cleanPassword, 10).then((hashed) => {
-          supabase.from("library_users").update({ password_hash: hashed }).eq("id", userRecord.id).then();
-        }).catch(() => {});
-        return true;
-      }
-
       return false;
     };
 
     // 1. Check Owner user in database (grants Owner role regardless of frontend toggle)
     if (ownerUser && (await checkPassword(ownerUser, "owner"))) {
-      return respondWithSession({
+      return await completeLoginOrChallenge(req, library, {
         role: "owner",
         username: ownerUser.username,
         fullName: ownerUser.full_name || `${library.name} Owner`,
@@ -199,11 +230,11 @@ export async function POST(req: Request) {
       }, rateLimitKey);
     }
 
-    // 3. Fallback defaults ONLY for target-library during legacy migration
+    // 3. Optional env-var fallback ONLY for target-library if explicitly configured
     const isTargetLibrary = slug === DEFAULT_LIBRARY_SLUG;
     if (isTargetLibrary) {
-      const defaultOwnerPass = process.env.OWNER_PASSWORD || process.env.NEXT_PUBLIC_OWNER_PASSWORD || "TargetOwner2026";
-      const defaultStaffPass = process.env.ADMIN_PASSWORD || process.env.NEXT_PUBLIC_ADMIN_PASSWORD || "Target2026";
+      const defaultOwnerPass = process.env.OWNER_PASSWORD;
+      const defaultStaffPass = process.env.ADMIN_PASSWORD;
 
       if (defaultOwnerPass && cleanPassword === defaultOwnerPass) {
         if (ownerUser) {

@@ -169,11 +169,12 @@ In Vercel &rarr; **Settings &rarr; Environment Variables**, add each of the foll
 
 | Key (Name) | Value | Purpose |
 | :--- | :--- | :--- |
-| `SESSION_SECRET` | `e74f8812c8b846e9df528cbba3c14a2f913d7d42cf38a4fa1492b952a127f804` | HMAC-SHA256 session signature key |
-| `FOUNDER_MASTER_PASSWORD` | `Manas@12` | Platform SuperAdmin master passcode |
-| `OWNER_PASSWORD` | `TargetOwner2026` | Target Library owner passcode |
-| `ADMIN_PASSWORD` | `Target2026` | Target Library desk staff passcode |
-| `CRON_SECRET` | `backup_cron_secret_7719280a8f7c9e12` | Secret key for automated scheduled backup jobs |
+| `SUPABASE_SERVICE_ROLE_KEY` | `<from Supabase Dashboard -> Settings -> API>` | Server-only DB key (bypasses RLS for verified API routes) |
+| `SESSION_SECRET` | `<64-char random hex secret>` | HMAC-SHA256 session signature key |
+| `FOUNDER_MASTER_PASSWORD` | `<REDACTED - set in Vercel / .env.local>` | Platform SuperAdmin master passcode |
+| `OWNER_PASSWORD` | `<REDACTED - set in Vercel / .env.local>` | Target Library owner passcode |
+| `ADMIN_PASSWORD` | `<REDACTED - set in Vercel / .env.local>` | Target Library desk staff passcode |
+| `CRON_SECRET` | `<REDACTED - set in Vercel / .env.local>` | Secret key for automated scheduled backup jobs |
 
 ---
 

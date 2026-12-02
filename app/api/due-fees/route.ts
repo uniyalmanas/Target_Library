@@ -129,12 +129,17 @@ export async function GET(req: Request) {
       if (studentHasActive) continue;
 
       // If seat has an active receipt for the same shift or full day, seat is re-allocated
-      const seatHasConflict = validActive.some((a) => {
-        if (a.seat_id !== r.seat_id) return false;
-        if (a.subscription_type === "full_day" || r.subscription_type === "full_day") return true;
-        if (a.shift_type && r.shift_type && a.shift_type === r.shift_type) return true;
-        return false;
-      });
+      // Floating seat students share virtual seat #9999, so other active floating students must NOT hide overdue ones
+      const isFloating =
+        r.shift_type === "floating" || (r.seats as any)?.seat_number === 9999;
+      const seatHasConflict =
+        !isFloating &&
+        validActive.some((a) => {
+          if (a.seat_id !== r.seat_id) return false;
+          if (a.subscription_type === "full_day" || r.subscription_type === "full_day") return true;
+          if (a.shift_type && r.shift_type && a.shift_type === r.shift_type) return true;
+          return false;
+        });
       if (seatHasConflict) continue;
 
       const endDateTime = new Date(`${r.end_date}T00:00:00`).getTime();

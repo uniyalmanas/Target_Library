@@ -39,6 +39,15 @@ function SignupContent() {
   const [googleAccessToken, setGoogleAccessToken] = useState<string | null>(null);
   const [googleLoading, setGoogleLoading] = useState(false);
 
+  // Email OTP Verification State
+  const [emailOtpChallengeToken, setEmailOtpChallengeToken] = useState<string | null>(null);
+  const [emailOtpCode, setEmailOtpCode] = useState("");
+  const [sendingEmailOtp, setSendingEmailOtp] = useState(false);
+  const [verifyingEmailOtp, setVerifyingEmailOtp] = useState(false);
+  const [verifiedEmailToken, setVerifiedEmailToken] = useState<string | null>(null);
+  const [verifiedOtpEmail, setVerifiedOtpEmail] = useState<string | null>(null);
+  const [emailOtpFeedback, setEmailOtpFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
+
   useEffect(() => {
     if (paramName && !name) {
       setName(paramName);
@@ -191,6 +200,72 @@ function SignupContent() {
     }
   };
 
+  const handleSendSignupOtp = async () => {
+    const cleanEmail = ownerEmail.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setEmailOtpFeedback({ type: "error", message: "Enter a valid Gmail or email address first." });
+      return;
+    }
+    setSendingEmailOtp(true);
+    setEmailOtpFeedback(null);
+    try {
+      const res = await fetch("/api/auth/send-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: cleanEmail, purpose: "signup" }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to send OTP");
+      setEmailOtpChallengeToken(data.otpChallengeToken);
+      setEmailOtpCode("");
+      setEmailOtpFeedback({
+        type: "success",
+        message: `6-digit code sent to ${data.maskedEmail}.`,
+      });
+    } catch (err: unknown) {
+      setEmailOtpFeedback({
+        type: "error",
+        message: err instanceof Error ? err.message : "Failed to send OTP",
+      });
+    } finally {
+      setSendingEmailOtp(false);
+    }
+  };
+
+  const handleVerifySignupOtp = async () => {
+    if (!emailOtpChallengeToken || !/^\d{6}$/.test(emailOtpCode.trim())) {
+      setEmailOtpFeedback({ type: "error", message: "Enter the 6-digit verification code." });
+      return;
+    }
+    setVerifyingEmailOtp(true);
+    setEmailOtpFeedback(null);
+    try {
+      const res = await fetch("/api/auth/verify-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          otpChallengeToken: emailOtpChallengeToken,
+          otp: emailOtpCode.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Invalid OTP code");
+      setVerifiedEmailToken(data.verifiedEmailToken);
+      setVerifiedOtpEmail(data.email);
+      setOwnerEmail(data.email);
+      setEmailOtpChallengeToken(null);
+      setEmailOtpCode("");
+      setEmailOtpFeedback(null);
+    } catch (err: unknown) {
+      setEmailOtpFeedback({
+        type: "error",
+        message: err instanceof Error ? err.message : "OTP verification failed",
+      });
+    } finally {
+      setVerifyingEmailOtp(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !slug.trim()) {
@@ -218,8 +293,9 @@ function SignupContent() {
           total_seats: Number(totalSeats),
           upi_id: upiId.trim() || null,
           upi_name: upiName.trim() || name.trim(),
-          owner_email: (googleEmail || ownerEmail).trim() || null,
+          owner_email: (googleEmail || verifiedOtpEmail || ownerEmail).trim() || null,
           google_access_token: googleAccessToken || undefined,
+          verified_email_token: verifiedEmailToken || undefined,
           owner_password: ownerPassword.trim(),
           staff_password: staffPassword.trim(),
           monthly_fee: 600,
@@ -415,13 +491,78 @@ function SignupContent() {
                     </svg>
                     {googleLoading ? "Connecting to Google..." : "Continue with Google (Verify Owner)"}
                   </button>
-                  <input
-                    type="email"
-                    placeholder="Or enter Owner Google Email (optional, e.g. owner@gmail.com)"
-                    value={ownerEmail}
-                    onChange={(e) => setOwnerEmail(e.target.value)}
-                    className="w-full bg-background border border-panel-border rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500"
-                  />
+                  {verifiedOtpEmail ? (
+                    <div className="flex items-center justify-between bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-3.5 py-2.5">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-emerald-600 font-bold text-sm">✓</span>
+                        <span className="text-xs font-bold text-text-main truncate">
+                          Verified via Email OTP: {verifiedOtpEmail}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setVerifiedOtpEmail(null);
+                          setVerifiedEmailToken(null);
+                        }}
+                        className="text-[11px] font-bold text-text-muted hover:text-rose-500 cursor-pointer shrink-0 ml-2"
+                      >
+                        Change
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <div className="flex gap-2">
+                        <input
+                          type="email"
+                          placeholder="Or enter Owner Gmail (e.g. owner@gmail.com)"
+                          value={ownerEmail}
+                          onChange={(e) => {
+                            setOwnerEmail(e.target.value);
+                            setEmailOtpChallengeToken(null);
+                            setEmailOtpFeedback(null);
+                          }}
+                          className="flex-1 bg-background border border-panel-border rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleSendSignupOtp}
+                          disabled={sendingEmailOtp || !ownerEmail.trim()}
+                          className="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold transition disabled:opacity-50 cursor-pointer shrink-0"
+                        >
+                          {sendingEmailOtp ? "Sending..." : emailOtpChallengeToken ? "Resend OTP" : "Verify Email (OTP)"}
+                        </button>
+                      </div>
+
+                      {emailOtpChallengeToken && (
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={6}
+                            placeholder="Enter 6-digit OTP"
+                            value={emailOtpCode}
+                            onChange={(e) => setEmailOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                            className="flex-1 bg-background border border-sky-500/40 rounded-xl px-3.5 py-2 text-xs font-mono font-bold tracking-widest focus:outline-none focus:ring-2 focus:ring-sky-500"
+                          />
+                          <button
+                            type="button"
+                            onClick={handleVerifySignupOtp}
+                            disabled={verifyingEmailOtp || emailOtpCode.length !== 6}
+                            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition disabled:opacity-50 cursor-pointer shrink-0"
+                          >
+                            {verifyingEmailOtp ? "Checking..." : "Confirm OTP"}
+                          </button>
+                        </div>
+                      )}
+
+                      {emailOtpFeedback && (
+                        <p className={`text-[11px] font-semibold ${emailOtpFeedback.type === "error" ? "text-rose-500" : "text-emerald-600"}`}>
+                          {emailOtpFeedback.message}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
             </div>

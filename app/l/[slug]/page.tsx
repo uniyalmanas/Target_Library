@@ -17,6 +17,7 @@ import { generateDueFeeWhatsAppMessage } from "@/lib/upi";
 import { getAvailableShiftsForSeat, getShiftDisplayLabel, sortShiftsChronologically, getShiftNameWithTiming, formatShiftTiming } from "@/lib/shifts";
 import SubscriptionPaymentModal from "@/lib/SubscriptionPaymentModal";
 import VacateConfirmModal, { VacateCandidateInfo } from "@/lib/VacateConfirmModal";
+import StickyNotesBoard from "@/components/StickyNotesBoard";
 
 interface MemberData {
   student_id: number;
@@ -2058,6 +2059,7 @@ export default function TenantDeskPage({
           }
         }}
       />
+      <StickyNotesBoard slug={slug} />
     </div>
   );
 }

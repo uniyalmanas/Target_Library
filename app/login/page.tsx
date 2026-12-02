@@ -29,6 +29,12 @@ function LoginContent() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [showForgotModal, setShowForgotModal] = useState(false);
 
+  // New-Device Email OTP Challenge State
+  const [otpChallengeToken, setOtpChallengeToken] = useState<string | null>(null);
+  const [otpMaskedEmail, setOtpMaskedEmail] = useState<string | null>(null);
+  const [otpCode, setOtpCode] = useState("");
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
+
   const handleGoogleSignIn = async () => {
     setGoogleLoading(true);
     setAuthError(null);
@@ -178,6 +184,55 @@ function LoginContent() {
     router.replace("/login");
   };
 
+  const completeLoginSession = (data: any, cleanSlug: string) => {
+    const isSuper = data.user.role === "superadmin" || Boolean(data.user.isMaster);
+
+    setStoredSession({
+      role: data.user.role,
+      libraryId: data.user.libraryId || library?.id || "",
+      librarySlug: data.user.slug || cleanSlug,
+      username: data.user.username,
+      fullName: data.user.fullName,
+      isMaster: Boolean(data.user.isMaster),
+      token: data.token,
+    });
+
+    const targetSlug = (data.user.slug || cleanSlug).toLowerCase().trim();
+
+    sessionStorage.setItem("target_lib_auth", "true");
+    if (typeof window !== "undefined") {
+      localStorage.setItem("target_lib_auth", "true");
+      localStorage.setItem("library_last_slug", targetSlug);
+      localStorage.setItem("library_last_role", data.user.role === "owner" ? "owner" : "staff");
+    }
+
+    if (data.user.role === "staff") {
+      setSuperAdminMasterSession(false);
+      sessionStorage.removeItem("target_lib_owner_auth");
+      localStorage.removeItem("target_lib_owner_auth");
+      sessionStorage.removeItem("target_lib_admin_override");
+      localStorage.removeItem("target_lib_admin_override");
+      sessionStorage.removeItem("libraryos_superadmin_auth");
+      localStorage.removeItem("libraryos_superadmin_master");
+    } else if (data.user.role === "owner" || data.user.role === "superadmin" || isSuper) {
+      if (isSuper) {
+        setSuperAdminMasterSession(true);
+      }
+      sessionStorage.setItem("target_lib_owner_auth", "true");
+      localStorage.setItem("target_lib_owner_auth", "true");
+    } else {
+      sessionStorage.removeItem("target_lib_owner_auth");
+      localStorage.removeItem("target_lib_owner_auth");
+    }
+
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("auth-changed"));
+      window.location.href = `/l/${targetSlug}`;
+    } else {
+      router.push(`/l/${targetSlug}`);
+    }
+  };
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanSlug = (activeSlug || slugInput)
@@ -216,56 +271,53 @@ function LoginContent() {
         throw new Error(data.error || "Authentication failed");
       }
 
-      const isSuper = data.user.role === "superadmin" || Boolean(data.user.isMaster);
-
-      setStoredSession({
-        role: data.user.role,
-        libraryId: data.user.libraryId || library?.id || "",
-        librarySlug: data.user.slug || cleanSlug,
-        username: data.user.username,
-        fullName: data.user.fullName,
-        isMaster: Boolean(data.user.isMaster),
-        token: data.token,
-      });
-
-      const targetSlug = (data.user.slug || cleanSlug).toLowerCase().trim();
-
-      sessionStorage.setItem("target_lib_auth", "true");
-      if (typeof window !== "undefined") {
-        localStorage.setItem("target_lib_auth", "true");
-        localStorage.setItem("library_last_slug", targetSlug);
-        localStorage.setItem("library_last_role", data.user.role === "owner" ? "owner" : "staff");
+      if (data.requiresOtp && data.otpChallengeToken) {
+        setOtpChallengeToken(data.otpChallengeToken);
+        setOtpMaskedEmail(data.maskedEmail || "your registered email");
+        setOtpCode("");
+        setLoggingIn(false);
+        return;
       }
 
-      if (data.user.role === "staff") {
-        // Staff login: strictly clear all owner & master privileges
-        setSuperAdminMasterSession(false);
-        sessionStorage.removeItem("target_lib_owner_auth");
-        localStorage.removeItem("target_lib_owner_auth");
-        sessionStorage.removeItem("target_lib_admin_override");
-        localStorage.removeItem("target_lib_admin_override");
-        sessionStorage.removeItem("libraryos_superadmin_auth");
-        localStorage.removeItem("libraryos_superadmin_master");
-      } else if (data.user.role === "owner" || data.user.role === "superadmin" || isSuper) {
-        if (isSuper) {
-          setSuperAdminMasterSession(true);
-        }
-        sessionStorage.setItem("target_lib_owner_auth", "true");
-        localStorage.setItem("target_lib_owner_auth", "true");
-      } else {
-        sessionStorage.removeItem("target_lib_owner_auth");
-        localStorage.removeItem("target_lib_owner_auth");
-      }
-
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(new Event("auth-changed"));
-        window.location.href = `/l/${targetSlug}`;
-      } else {
-        router.push(`/l/${targetSlug}`);
-      }
+      completeLoginSession(data, cleanSlug);
     } catch (err: unknown) {
       setAuthError(err instanceof Error ? err.message : "Authentication failed");
       setLoggingIn(false);
+    }
+  };
+
+  const handleVerifyLoginOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!otpChallengeToken || !/^\d{6}$/.test(otpCode.trim())) {
+      setAuthError("Please enter the 6-digit verification code sent to your email.");
+      return;
+    }
+
+    setVerifyingOtp(true);
+    setAuthError(null);
+    try {
+      const res = await fetch("/api/auth/verify-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          otpChallengeToken,
+          otp: otpCode.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Invalid verification code");
+      }
+
+      const cleanSlug = (activeSlug || slugInput)
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9-]/g, "-")
+        .replace(/-+/g, "-");
+      completeLoginSession(data, cleanSlug);
+    } catch (err: unknown) {
+      setAuthError(err instanceof Error ? err.message : "OTP verification failed");
+      setVerifyingOtp(false);
     }
   };
 
@@ -335,6 +387,54 @@ function LoginContent() {
             </div>
           )}
 
+          {otpChallengeToken ? (
+            <form onSubmit={handleVerifyLoginOtp} className="space-y-4">
+              <div className="p-3.5 rounded-2xl bg-sky-500/10 border border-sky-500/30 space-y-1">
+                <div className="text-xs font-extrabold text-sky-700 dark:text-sky-300 flex items-center gap-1.5">
+                  <span>🛡️</span> New Device Verification
+                </div>
+                <p className="text-[11px] text-text-muted leading-relaxed">
+                  Enter the 6-digit security code sent to <strong className="text-text-main">{otpMaskedEmail}</strong> to trust this device for 30 days.
+                </p>
+              </div>
+              <div>
+                <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider block mb-1.5">
+                  6-Digit Verification Code
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  required
+                  autoFocus
+                  placeholder="000000"
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  className="w-full bg-background border border-panel-border rounded-xl px-3.5 py-3 text-center text-lg font-mono font-extrabold tracking-[0.4em] text-text-main focus:outline-none focus:ring-2 focus:ring-sky-500"
+                />
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOtpChallengeToken(null);
+                    setOtpCode("");
+                    setAuthError(null);
+                  }}
+                  className="px-4 py-3 rounded-xl bg-background border border-panel-border text-xs font-bold text-text-muted hover:text-text-main cursor-pointer"
+                >
+                  &larr; Back
+                </button>
+                <button
+                  type="submit"
+                  disabled={verifyingOtp || otpCode.length !== 6}
+                  className="flex-1 py-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 cursor-pointer"
+                >
+                  {verifyingOtp ? "Verifying Code..." : "Verify & Sign In →"}
+                </button>
+              </div>
+            </form>
+          ) : (
           <form onSubmit={handleLogin} className="space-y-4">
             {/* Workspace Identifier */}
             <div>
@@ -342,15 +442,6 @@ function LoginContent() {
                 <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider block">
                   Library Workspace
                 </label>
-                {library && (
-                  <button
-                    type="button"
-                    onClick={() => setShowDirectoryModal(true)}
-                    className="text-[11px] font-extrabold text-rose-600 dark:text-rose-400 hover:underline flex items-center gap-1 cursor-pointer"
-                  >
-                    <span>🔄</span> Switch Library
-                  </button>
-                )}
               </div>
 
               {library ? (
@@ -593,6 +684,7 @@ function LoginContent() {
               )}
             </button>
           </form>
+          )}
 
           {/* Google OAuth Sign-In for Library Owners & Founder */}
           <div className="space-y-3">

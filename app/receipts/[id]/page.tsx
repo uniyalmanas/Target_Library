@@ -4,7 +4,6 @@ import { getTodayIST } from "@/lib/dates";
 import { useEffect, useState, Suspense } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { supabase } from "@/lib/supabase";
 import EditReceiptModal from "@/lib/EditReceiptModal";
 import LibraryLogo from "@/lib/LibraryLogo";
 import { generateUpiIntentUrl, generateUpiQrCodeUrl } from "@/lib/upi";
@@ -32,74 +31,29 @@ function ReceiptDetails() {
 
   useEffect(() => {
     async function fetchReceipt() {
-      let { data: receipt, error } = await supabase
-        .from("receipts")
-        .select(`
-          receipt_no,
-          subscription_type,
-          shift_type,
-          has_sheet,
-          amount_paid,
-          payment_mode,
-          start_date,
-          end_date,
-          created_at,
-          student_id,
-          library_id,
-          members (student_id, name, phone, aadhar_no),
-          seats (seat_number)
-        `)
-        .eq("receipt_no", id)
-        .single();
-
-      // Safe fallback if aadhar_no, payment_mode, or library_id column does not exist on DB yet
-      if (error && (error.code === "42703" || error.message?.includes("aadhar_no") || error.message?.includes("payment_mode") || error.message?.includes("library_id"))) {
-        const retry = await supabase
-          .from("receipts")
-          .select(`
-            receipt_no,
-            subscription_type,
-            shift_type,
-            has_sheet,
-            amount_paid,
-            start_date,
-            end_date,
-            created_at,
-            student_id,
-            members (student_id, name, phone),
-            seats (seat_number)
-          `)
-          .eq("receipt_no", id)
-          .single();
-        receipt = retry.data as any;
-        error = retry.error;
-      }
-
-      if (error) {
-        console.error("Error fetching receipt:", error);
-      } else {
-        setData(receipt);
-        if (receipt?.library_id) {
-          const { data: libData } = await supabase
-            .from("libraries")
-            .select("name, city, slug, logo_url, upi_id, upi_name")
-            .eq("id", receipt.library_id)
-            .maybeSingle();
-          if (libData) {
-            setLibrary(libData);
-          }
-
-          const { data: settsData } = await supabase
-            .from("library_settings")
-            .select("shifts_config")
-            .eq("library_id", receipt.library_id)
-            .maybeSingle();
-          if (settsData?.shifts_config && Array.isArray(settsData.shifts_config)) {
-            setShiftsConfig(sortShiftsChronologically(settsData.shifts_config));
-          }
+      try {
+        const res = await fetch(`/api/receipts/${encodeURIComponent(id)}`, {
+          cache: "no-store",
+        });
+        if (!res.ok) {
+          setLoading(false);
+          return;
         }
+        const json = await res.json();
+        if (json.receipt) {
+          setData(json.receipt);
+        }
+        if (json.library) {
+          setLibrary(json.library);
+        }
+        if (Array.isArray(json.shiftsConfig)) {
+          setShiftsConfig(sortShiftsChronologically(json.shiftsConfig));
+        }
+      } catch (err) {
+        console.error("Error fetching receipt:", err);
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     }
     fetchReceipt();
   }, [id]);

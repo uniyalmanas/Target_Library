@@ -25,8 +25,16 @@ if (fs.existsSync(envPath)) {
   }
 }
 
-const supabaseUrl = env.NEXT_PUBLIC_SUPABASE_URL || "https://yokxobybxdhmqijnipyx.supabase.co";
-const supabaseKey = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || "sb_publishable_eFb_J4TDzQqY6UTjUsX5og_UKrcJqa3";
+const supabaseUrl = env.NEXT_PUBLIC_SUPABASE_URL || env.SUPABASE_URL || "https://yokxobybxdhmqijnipyx.supabase.co";
+const supabaseKey =
+  env.SUPABASE_SERVICE_ROLE_KEY ||
+  env.SUPABASE_SECRET_KEY ||
+  env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+  env.SUPABASE_PUBLISHABLE_KEY;
+
+if (!supabaseKey) {
+  throw new Error("Missing SUPABASE_SERVICE_ROLE_KEY / SUPABASE_SECRET_KEY in .env.local");
+}
 
 const supabase = createClient(supabaseUrl, supabaseKey);
 

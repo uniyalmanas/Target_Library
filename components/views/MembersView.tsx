@@ -542,7 +542,11 @@ export function MembersContent({ tenantSlug }: { tenantSlug?: string }) {
                           </p>
                         </div>
                         <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-lg bg-neutral-500/10 text-text-muted border border-panel-border shrink-0">
-                          {seatNumber ? `Seat #${seatNumber}` : "No Seat"}
+                          {seatNumber === 9999 || record.shift_type === "floating"
+                            ? "Floating"
+                            : seatNumber
+                            ? `Seat #${seatNumber}`
+                            : "No Seat"}
                         </span>
                       </div>
 
