@@ -24,4 +24,6 @@ if (!supabaseUrl || !supabaseKey) {
   );
 }
 
+export const hasServiceRoleKey = Boolean(serviceKey);
+
 export const supabase = createClient(supabaseUrl, supabaseKey);

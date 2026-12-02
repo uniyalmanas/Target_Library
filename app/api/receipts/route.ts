@@ -1,6 +1,6 @@
 import { computeEndDate, getTodayIST, computeCalendarMonthEnd, computeCustomDaysEnd } from "@/lib/dates";
 import { NextResponse } from "next/server";
-import { supabase } from "@/lib/supabase";
+import { supabase, hasServiceRoleKey } from "@/lib/supabase";
 import { getLibraryBySlug, getLibrarySettings, DEFAULT_LIBRARY_ID, DEFAULT_SHIFTS } from "@/lib/tenant";
 import { doShiftsClash, getShiftDisplayLabel } from "@/lib/shifts";
 import { requireStaff, requireOwner } from "@/lib/serverAuth";
@@ -493,9 +493,14 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: auth.error || "Staff authorization required to vacate seat." }, { status: auth.status || 401 });
   }
 
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
-  const yesterdayStr = yesterday.toISOString().split("T")[0];
+  const yesterdayStr = computeEndDate(getTodayIST(), -1);
+
+  if (!hasServiceRoleKey) {
+    return NextResponse.json(
+      { error: "Server database write key (SUPABASE_SERVICE_ROLE_KEY / SUPABASE_SECRET_KEY) is not configured." },
+      { status: 500 }
+    );
+  }
 
   // 2. Mark target receipt as vacated
   let { data, error } = await supabase
@@ -521,18 +526,20 @@ export async function PATCH(req: Request) {
   }
 
   // 3. Cascade Vacate: Also mark all other prior/active receipts for this student on this seat as vacated!
-  // This permanently cures the bug where older renewal receipts resurrected as "38 days overdue".
+  // Uses .neq("is_vacated", true) so legacy rows with is_vacated IS NULL are also vacated.
   if (targetReceipt?.student_id && targetReceipt?.seat_id) {
-    try {
-      await supabase
-        .from("receipts")
-        .update({ is_vacated: true, end_date: yesterdayStr })
-        .eq("student_id", targetReceipt.student_id)
-        .eq("seat_id", targetReceipt.seat_id)
-        .neq("receipt_no", receipt_no)
-        .eq("is_vacated", false);
-    } catch (cascadeErr) {
-      console.warn("Cascade vacate warning:", cascadeErr);
+    const { error: cascadeErr } = await supabase
+      .from("receipts")
+      .update({ is_vacated: true, end_date: yesterdayStr })
+      .eq("student_id", targetReceipt.student_id)
+      .eq("seat_id", targetReceipt.seat_id)
+      .neq("receipt_no", receipt_no)
+      .neq("is_vacated", true);
+    if (cascadeErr) {
+      return NextResponse.json(
+        { error: `Seat vacated, but failed to clear older receipts: ${cascadeErr.message}` },
+        { status: 500 }
+      );
     }
   }
 
@@ -781,9 +788,7 @@ export async function PUT(req: Request) {
     const isSeatChanged = oldSeatId && targetSeatId && Number(oldSeatId) !== Number(targetSeatId);
 
     if (isSeatChanged) {
-      const yesterday = new Date();
-      yesterday.setDate(yesterday.getDate() - 1);
-      const yesterdayStr = yesterday.toISOString().split("T")[0];
+      const yesterdayStr = computeEndDate(getTodayIST(), -1);
 
       try {
         // Query seat_number of the previous seat to safely support legacy records
@@ -801,7 +806,7 @@ export async function PUT(req: Request) {
           .eq("student_id", existingReceipt.student_id)
           .or(`seat_id.eq.${oldSeatId},seat_id.eq.${oldSeatNum}`)
           .neq("receipt_no", receipt_no)
-          .eq("is_vacated", false);
+          .neq("is_vacated", true);
 
         // 2. Check if any OTHER student currently has an active subscription on the old seat
         const todayStr = getTodayIST();
@@ -810,7 +815,7 @@ export async function PUT(req: Request) {
           .select("receipt_no")
           .or(`seat_id.eq.${oldSeatId},seat_id.eq.${oldSeatNum}`)
           .gte("end_date", todayStr)
-          .eq("is_vacated", false)
+          .neq("is_vacated", true)
           .limit(1);
 
         // If no other student is actively occupying the old seat,
@@ -821,7 +826,7 @@ export async function PUT(req: Request) {
             .update({ is_vacated: true, end_date: yesterdayStr })
             .or(`seat_id.eq.${oldSeatId},seat_id.eq.${oldSeatNum}`)
             .lt("end_date", todayStr)
-            .eq("is_vacated", false);
+            .neq("is_vacated", true);
         }
       } catch (switchErr) {
         console.warn("Seat switch auto-vacate warning:", switchErr);
@@ -872,9 +877,14 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: auth.error || "Staff or owner authorization required to cancel/delete receipts." }, { status: auth.status || 401 });
     }
 
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    const yesterdayStr = yesterday.toISOString().split("T")[0];
+    const yesterdayStr = computeEndDate(getTodayIST(), -1);
+
+    if (!hasServiceRoleKey) {
+      return NextResponse.json(
+        { error: "Server database write key (SUPABASE_SERVICE_ROLE_KEY / SUPABASE_SECRET_KEY) is not configured." },
+        { status: 500 }
+      );
+    }
 
     // Under Supabase Row Level Security (AIRTIGHT_DATABASE_SECURITY.sql),
     // public DELETE operations are strictly rejected to prevent ransomware wipes.
@@ -919,16 +929,18 @@ export async function DELETE(req: Request) {
 
     // Cascade Vacate: Also mark any prior unvacated receipts for this student on this seat as vacated
     if (updated.student_id && updated.seat_id) {
-      try {
-        await supabase
-          .from("receipts")
-          .update({ is_vacated: true, end_date: yesterdayStr })
-          .eq("student_id", updated.student_id)
-          .eq("seat_id", updated.seat_id)
-          .neq("receipt_no", receipt_no)
-          .eq("is_vacated", false);
-      } catch (cascadeErr) {
-        console.warn("Cascade vacate on delete warning:", cascadeErr);
+      const { error: cascadeErr } = await supabase
+        .from("receipts")
+        .update({ is_vacated: true, end_date: yesterdayStr })
+        .eq("student_id", updated.student_id)
+        .eq("seat_id", updated.seat_id)
+        .neq("receipt_no", receipt_no)
+        .neq("is_vacated", true);
+      if (cascadeErr) {
+        return NextResponse.json(
+          { error: `Receipt #${receipt_no} cancelled, but failed to clear older receipts: ${cascadeErr.message}` },
+          { status: 500 }
+        );
       }
     }
 

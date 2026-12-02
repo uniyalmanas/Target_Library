@@ -125,11 +125,11 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: receiptsError.message }, { status: 500 });
     }
 
-    // Sort all relevant receipts by end_date desc, created_at desc
+    // Sort all relevant receipts by end_date desc, receipt_no desc (deterministic)
     const sortedReceipts = [...(relevantReceipts ?? [])].sort((a: any, b: any) => {
       const endCmp = (b.end_date || "").localeCompare(a.end_date || "");
       if (endCmp !== 0) return endCmp;
-      return (b.created_at || "").localeCompare(a.created_at || "");
+      return (Number(b.receipt_no) || 0) - (Number(a.receipt_no) || 0);
     });
 
     // Pass 1: Identify students whose latest receipt on a seat is vacated
