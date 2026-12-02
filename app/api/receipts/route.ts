@@ -910,10 +910,32 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: deleteError.message }, { status: 500 });
     }
 
+    if (!updated) {
+      return NextResponse.json(
+        { error: `Receipt #${receipt_no} was not found or could not be updated.` },
+        { status: 404 }
+      );
+    }
+
+    // Cascade Vacate: Also mark any prior unvacated receipts for this student on this seat as vacated
+    if (updated.student_id && updated.seat_id) {
+      try {
+        await supabase
+          .from("receipts")
+          .update({ is_vacated: true, end_date: yesterdayStr })
+          .eq("student_id", updated.student_id)
+          .eq("seat_id", updated.seat_id)
+          .neq("receipt_no", receipt_no)
+          .eq("is_vacated", false);
+      } catch (cascadeErr) {
+        console.warn("Cascade vacate on delete warning:", cascadeErr);
+      }
+    }
+
     return NextResponse.json({
       ok: true,
       message: `Receipt #${receipt_no} has been cancelled and vacated. Seat is now available.`,
-      receipt: updated || { receipt_no, is_vacated: true, is_cancelled: true, end_date: yesterdayStr },
+      receipt: updated,
     });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "Internal server error";
