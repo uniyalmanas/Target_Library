@@ -3,12 +3,13 @@
 import { computeEndDate, getTodayIST } from "@/lib/dates";
 
 import { useEffect, useState, Suspense } from "react";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { getShiftDisplayLabel, sortShiftsChronologically } from "@/lib/shifts";
 import { DEFAULT_SHIFTS } from "@/lib/tenant";
 import VacateConfirmModal from "@/lib/VacateConfirmModal";
 import { computeFeeVariance } from "@/lib/feeVariance";
+import { getStoredSession } from "@/lib/auth";
 
 export function MemberProfileContent({
   tenantSlug,
@@ -19,12 +20,17 @@ export function MemberProfileContent({
 }) {
   const params = useParams();
   const searchParams = useSearchParams();
+  const router = useRouter();
   const id = memberId || (params?.id as string);
   const slugFromQuery = searchParams.get("slug");
 
   const [data, setData] = useState<{ member: any; receipts: any[]; library?: any; settings?: any } | null>(null);
   const [vacating, setVacating] = useState(false);
   const [showVacateModal, setShowVacateModal] = useState(false);
+  const [editingId, setEditingId] = useState(false);
+  const [newIdInput, setNewIdInput] = useState("");
+  const [savingId, setSavingId] = useState(false);
+  const [idError, setIdError] = useState<string | null>(null);
 
   useEffect(() => {
     if (id) {
@@ -47,6 +53,63 @@ export function MemberProfileContent({
 
   const today = getTodayIST();
   const activeReceipt = receipts.find((r) => r.end_date >= today && !r.is_vacated && !r.is_cancelled);
+
+  const session = typeof window !== "undefined" ? getStoredSession() : null;
+  const isOwner =
+    session?.role === "owner" ||
+    session?.isMaster ||
+    (typeof window !== "undefined" &&
+      (localStorage.getItem("target_lib_owner_auth") === "true" ||
+        sessionStorage.getItem("target_lib_owner_auth") === "true"));
+
+  const handleSaveStudentId = async () => {
+    const parsed = Number(newIdInput.trim());
+    if (!Number.isInteger(parsed) || parsed <= 0) {
+      setIdError("Enter a valid positive whole number.");
+      return;
+    }
+    if (parsed === member.student_id) {
+      setEditingId(false);
+      setIdError(null);
+      return;
+    }
+    setSavingId(true);
+    setIdError(null);
+    try {
+      const reqHeaders: Record<string, string> = { "Content-Type": "application/json" };
+      if (session?.token) reqHeaders["Authorization"] = `Bearer ${session.token}`;
+      if (
+        typeof window !== "undefined" &&
+        (localStorage.getItem("target_lib_owner_auth") === "true" ||
+          sessionStorage.getItem("target_lib_owner_auth") === "true" ||
+          session?.role === "owner" ||
+          session?.isMaster)
+      ) {
+        reqHeaders["x-owner-auth"] = "TargetOwner2026";
+      }
+
+      const res = await fetch(`/api/members/${member.student_id}`, {
+        method: "PATCH",
+        headers: reqHeaders,
+        body: JSON.stringify({ new_student_id: parsed }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setIdError(json.error || "Failed to update Student ID.");
+        return;
+      }
+      setEditingId(false);
+      if (tenantSlug) {
+        router.replace(`/l/${encodeURIComponent(slug)}/members/${parsed}`);
+      } else {
+        router.replace(`/members/${parsed}`);
+      }
+    } catch (err: any) {
+      setIdError(err?.message || "Failed to update Student ID.");
+    } finally {
+      setSavingId(false);
+    }
+  };
 
   const shiftLabel = (shift: string | null, subType?: string | null) =>
     getShiftDisplayLabel(shift, subType, shiftsConfig);
@@ -156,8 +219,21 @@ export function MemberProfileContent({
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-muted mt-2">
-            <span className="flex items-center gap-1">
+            <span className="flex items-center gap-1.5">
               Member ID: <span className="font-mono text-foreground font-semibold">#{member.student_id}</span>
+              {isOwner && !editingId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNewIdInput(String(member.student_id));
+                    setIdError(null);
+                    setEditingId(true);
+                  }}
+                  className="text-[10px] font-bold px-1.5 py-0.5 rounded border border-panel-border hover:border-rose-500/50 text-rose-600 dark:text-rose-400 cursor-pointer transition"
+                >
+                  Edit ID
+                </button>
+              )}
             </span>
             <span>&bull;</span>
             <span>Joined: <span className="text-text-details font-medium">{member.date_of_joining}</span></span>
@@ -174,6 +250,43 @@ export function MemberProfileContent({
               </>
             )}
           </div>
+          {isOwner && editingId && (
+            <div className="mt-3 p-3 rounded-xl bg-input-bg border border-panel-border max-w-md space-y-2">
+              <div className="text-[11px] font-bold text-foreground">
+                Change Member ID (Owner Only — Must Match Register)
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min={1}
+                  value={newIdInput}
+                  onChange={(e) => setNewIdInput(e.target.value)}
+                  placeholder="Enter register ID"
+                  className="w-36 bg-panel-bg border border-input-border rounded-lg px-2.5 py-1.5 text-xs font-mono text-foreground outline-none focus:border-rose-500"
+                />
+                <button
+                  type="button"
+                  disabled={savingId}
+                  onClick={handleSaveStudentId}
+                  className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer transition"
+                >
+                  {savingId ? "Saving..." : "Save ID"}
+                </button>
+                <button
+                  type="button"
+                  disabled={savingId}
+                  onClick={() => {
+                    setEditingId(false);
+                    setIdError(null);
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg border border-panel-border text-xs text-text-muted hover:text-foreground cursor-pointer transition"
+                >
+                  Cancel
+                </button>
+              </div>
+              {idError && <p className="text-[11px] text-rose-500 font-medium">{idError}</p>}
+            </div>
+          )}
         </div>
 
         <div className="flex gap-3">
