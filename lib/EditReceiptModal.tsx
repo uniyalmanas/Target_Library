@@ -327,7 +327,7 @@ export default function EditReceiptModal({
       onClick={onClose}
     >
       <div
-        className="my-auto bg-card-bg border border-panel-border rounded-3xl w-full max-w-lg shadow-2xl overflow-hidden flex flex-col max-h-[calc(100vh-2rem)] sm:max-h-[88vh]"
+        className="my-auto bg-card-bg border border-panel-border rounded-3xl w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[calc(100vh-2rem)] sm:max-h-[88vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header: shrink-0 pinned at top */}
@@ -335,10 +335,10 @@ export default function EditReceiptModal({
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="text-xl shrink-0">✏️</span>
             <div className="min-w-0">
-              <h2 className="text-base font-extrabold text-text-main truncate">
+              <h2 className="text-base font-extrabold text-text-main break-words">
                 Edit Receipt #{receipt.receipt_no}
               </h2>
-              <p className="text-[11px] text-text-muted truncate">
+              <p className="text-[11px] text-text-muted break-words">
                 Owner Control &bull; Candidate #{receipt.student_id} &bull; Seat {receipt.seat_number}
               </p>
             </div>
