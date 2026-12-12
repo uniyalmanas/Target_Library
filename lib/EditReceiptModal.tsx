@@ -88,6 +88,8 @@ export default function EditReceiptModal({
 
   // Edit form state
   const [studentIdInput, setStudentIdInput] = useState(String(receipt.student_id));
+  const [idConflict, setIdConflict] = useState<{ student_id: number; name: string } | null>(null);
+  const [idAvailable, setIdAvailable] = useState(false);
   const [name, setName] = useState(receipt.student_name || "");
   const [phone, setPhone] = useState(receipt.student_phone || "");
   const [aadharNo, setAadharNo] = useState(receipt.aadhar_no || "");
@@ -112,6 +114,39 @@ export default function EditReceiptModal({
   const [deleting, setDeleting] = useState(false);
   const [vacating, setVacating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Instant live check as owner types a new Candidate ID
+  useEffect(() => {
+    const trimmed = studentIdInput.trim();
+    const parsed = Number(trimmed);
+    if (!trimmed || !Number.isInteger(parsed) || parsed <= 0 || parsed === receipt.student_id) {
+      setIdConflict(null);
+      setIdAvailable(false);
+      return;
+    }
+    const timer = setTimeout(() => {
+      const session = getStoredSession();
+      const headers: Record<string, string> = {};
+      if (session?.token) headers["Authorization"] = `Bearer ${session.token}`;
+      fetch(`/api/members/${parsed}`, { headers })
+        .then(async (r) => {
+          if (r.ok) {
+            const d = await r.json();
+            if (d?.member) {
+              setIdConflict({ student_id: parsed, name: d.member.name });
+              setIdAvailable(false);
+              return;
+            }
+          }
+          if (r.status === 404) {
+            setIdConflict(null);
+            setIdAvailable(true);
+          }
+        })
+        .catch(() => {});
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [studentIdInput, receipt.student_id]);
 
   if (!isOpen) return null;
 
@@ -492,9 +527,25 @@ export default function EditReceiptModal({
                 id="edit_student_id"
                 value={studentIdInput}
                 onChange={(e) => setStudentIdInput(e.target.value)}
-                className="w-full px-3 py-2 bg-background border border-panel-border rounded-xl text-xs font-mono font-semibold text-text-main focus:outline-none focus:ring-2 focus:ring-rose-500"
+                className={`w-full px-3 py-2 bg-background border rounded-xl text-xs font-mono font-semibold text-text-main focus:outline-none focus:ring-2 ${
+                  idConflict
+                    ? "border-rose-500 focus:ring-rose-500"
+                    : idAvailable
+                    ? "border-emerald-500 focus:ring-emerald-500"
+                    : "border-panel-border focus:ring-rose-500"
+                }`}
                 required
               />
+              {idConflict && (
+                <p className="text-[11px] text-rose-500 font-semibold mt-1">
+                  ⚠️ ID #{idConflict.student_id} is already assigned to {idConflict.name}. No two IDs can match.
+                </p>
+              )}
+              {idAvailable && !idConflict && (
+                <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold mt-1">
+                  ✓ ID #{studentIdInput.trim()} is available
+                </p>
+              )}
             </div>
 
             {/* Candidate Name & Phone */}
@@ -844,7 +895,7 @@ export default function EditReceiptModal({
 
                 <button
                   type="submit"
-                  disabled={saving || deleting || vacating}
+                  disabled={saving || deleting || vacating || Boolean(idConflict)}
                   className="px-5 py-2 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white transition cursor-pointer disabled:opacity-50 shadow-sm"
                 >
                   {saving ? "Saving Changes..." : "💾 Save Changes & Update Income"}

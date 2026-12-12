@@ -31,6 +31,45 @@ export function MemberProfileContent({
   const [newIdInput, setNewIdInput] = useState("");
   const [savingId, setSavingId] = useState(false);
   const [idError, setIdError] = useState<string | null>(null);
+  const [idConflict, setIdConflict] = useState<{ student_id: number; name: string } | null>(null);
+  const [idAvailable, setIdAvailable] = useState(false);
+
+  useEffect(() => {
+    if (!editingId || !data?.member) {
+      setIdConflict(null);
+      setIdAvailable(false);
+      return;
+    }
+    const trimmed = newIdInput.trim();
+    const parsed = Number(trimmed);
+    if (!trimmed || !Number.isInteger(parsed) || parsed <= 0 || parsed === data.member.student_id) {
+      setIdConflict(null);
+      setIdAvailable(false);
+      return;
+    }
+    const timer = setTimeout(() => {
+      const s = getStoredSession();
+      const headers: Record<string, string> = {};
+      if (s?.token) headers["Authorization"] = `Bearer ${s.token}`;
+      fetch(`/api/members/${parsed}`, { headers })
+        .then(async (r) => {
+          if (r.ok) {
+            const d = await r.json();
+            if (d?.member) {
+              setIdConflict({ student_id: parsed, name: d.member.name });
+              setIdAvailable(false);
+              return;
+            }
+          }
+          if (r.status === 404) {
+            setIdConflict(null);
+            setIdAvailable(true);
+          }
+        })
+        .catch(() => {});
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [newIdInput, editingId, data?.member]);
 
   useEffect(() => {
     if (id) {
@@ -262,11 +301,17 @@ export function MemberProfileContent({
                   value={newIdInput}
                   onChange={(e) => setNewIdInput(e.target.value)}
                   placeholder="Enter register ID"
-                  className="w-36 bg-panel-bg border border-input-border rounded-lg px-2.5 py-1.5 text-xs font-mono text-foreground outline-none focus:border-rose-500"
+                  className={`w-36 bg-panel-bg border rounded-lg px-2.5 py-1.5 text-xs font-mono text-foreground outline-none ${
+                    idConflict
+                      ? "border-rose-500"
+                      : idAvailable
+                      ? "border-emerald-500"
+                      : "border-input-border focus:border-rose-500"
+                  }`}
                 />
                 <button
                   type="button"
-                  disabled={savingId}
+                  disabled={savingId || Boolean(idConflict)}
                   onClick={handleSaveStudentId}
                   className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer transition"
                 >
@@ -284,6 +329,16 @@ export function MemberProfileContent({
                   Cancel
                 </button>
               </div>
+              {idConflict && (
+                <p className="text-[11px] text-rose-500 font-semibold">
+                  ⚠️ ID #{idConflict.student_id} is already assigned to {idConflict.name}. No two IDs can match.
+                </p>
+              )}
+              {idAvailable && !idConflict && (
+                <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
+                  ✓ ID #{newIdInput.trim()} is available
+                </p>
+              )}
               {idError && <p className="text-[11px] text-rose-500 font-medium">{idError}</p>}
             </div>
           )}
