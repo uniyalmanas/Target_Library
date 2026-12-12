@@ -6,6 +6,7 @@ import { doShiftsClash, getShiftDisplayLabel } from "@/lib/shifts";
 import { requireStaff, requireOwner } from "@/lib/serverAuth";
 import { insertWithSequenceRecovery } from "@/lib/supabaseSequence";
 import { normalizePhone10, findMemberByPhone, findMembersByPhone, namesMatch } from "@/lib/phone";
+import { logAuditEvent } from "@/lib/auditLog";
 
 // GET /api/receipts?student_id=1287  -> full history for a member
 // GET /api/receipts?seat_id=12        -> history for a seat
@@ -515,6 +516,23 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: receiptError.message }, { status: 500 });
   }
 
+  await logAuditEvent(supabase, {
+    libraryId,
+    actorRole: auth.session?.role || "staff",
+    action: "RECEIPT_CREATED",
+    entityType: "receipt",
+    entityId: receipt?.receipt_no,
+    summary: `Issued Receipt #${receipt?.receipt_no} for ${name || `ID #${resolvedStudentId}`} (ID #${resolvedStudentId}, Seat ${targetSeatNum || "Floating"}, ₹${amount_paid})`,
+    afterData: {
+      receipt_no: receipt?.receipt_no,
+      student_id: resolvedStudentId,
+      seat_number: targetSeatNum || null,
+      amount_paid,
+      start_date,
+      end_date: resolvedEndDate,
+    },
+  });
+
   return NextResponse.json({ receipt, student_id: resolvedStudentId });
 }
 
@@ -605,6 +623,19 @@ export async function PATCH(req: Request) {
         { status: 500 }
       );
     }
+  }
+
+  if (targetReceipt.library_id) {
+    await logAuditEvent(supabase, {
+      libraryId: targetReceipt.library_id,
+      actorRole: auth.session?.role || "staff",
+      action: "RECEIPT_VACATED",
+      entityType: "receipt",
+      entityId: receipt_no,
+      summary: `Vacated seat early on Receipt #${receipt_no} (Student #${targetReceipt.student_id})`,
+      beforeData: { end_date: targetReceipt.end_date },
+      afterData: { is_vacated: true, end_date: data?.end_date },
+    });
   }
 
   return NextResponse.json({ ok: true, receipt: data });
@@ -917,6 +948,31 @@ export async function PUT(req: Request) {
       }
     }
 
+    await logAuditEvent(supabase, {
+      libraryId: existingReceipt.library_id || DEFAULT_LIBRARY_ID,
+      actorRole: auth.session?.role || "owner",
+      action: "RECEIPT_EDITED",
+      entityType: "receipt",
+      entityId: receipt_no,
+      summary: `Edited Receipt #${receipt_no} (Student #${existingReceipt.student_id}, Seat ${seat_number || targetSeatId}, ₹${targetAmount})`,
+      beforeData: {
+        seat_id: existingReceipt.seat_id,
+        amount_paid: existingReceipt.amount_paid,
+        start_date: existingReceipt.start_date,
+        end_date: existingReceipt.end_date,
+        subscription_type: existingReceipt.subscription_type,
+        shift_type: existingReceipt.shift_type,
+      },
+      afterData: {
+        seat_id: targetSeatId,
+        amount_paid: targetAmount,
+        start_date: targetStartDate,
+        end_date: targetEndDate,
+        subscription_type: targetSubType,
+        shift_type: targetShift,
+      },
+    });
+
     return NextResponse.json({ ok: true, receipt: updatedReceipt });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "Internal server error";
@@ -1026,6 +1082,23 @@ export async function DELETE(req: Request) {
           { status: 500 }
         );
       }
+    }
+
+    if (updated.library_id) {
+      await logAuditEvent(supabase, {
+        libraryId: updated.library_id,
+        actorRole: auth.session?.role || "owner",
+        action: "RECEIPT_DELETED",
+        entityType: "receipt",
+        entityId: receipt_no,
+        summary: `Cancelled & deleted Receipt #${receipt_no} (Student #${updated.student_id}, ₹${updated.amount_paid})`,
+        beforeData: {
+          receipt_no,
+          student_id: updated.student_id,
+          seat_id: updated.seat_id,
+          amount_paid: updated.amount_paid,
+        },
+      });
     }
 
     return NextResponse.json({

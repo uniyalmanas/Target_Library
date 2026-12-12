@@ -7,6 +7,7 @@ import { doShiftsClash, getShiftDisplayLabel } from "@/lib/shifts";
 import { requireStaff } from "@/lib/serverAuth";
 import { insertWithSequenceRecovery } from "@/lib/supabaseSequence";
 import { normalizePhone10, findMemberByPhone, namesMatch } from "@/lib/phone";
+import { logAuditEvent } from "@/lib/auditLog";
 
 export const dynamic = "force-dynamic";
 
@@ -226,6 +227,17 @@ export async function PUT(req: Request) {
         .update({ status: "rejected", reviewed_at: new Date().toISOString() })
         .eq("id", id);
 
+      if (request.library_id) {
+        await logAuditEvent(supabase, {
+          libraryId: request.library_id,
+          actorRole: auth.session?.role || "staff",
+          action: "ADMISSION_REJECTED",
+          entityType: "admission",
+          entityId: id,
+          summary: `Rejected QR admission request from ${request.student_name} (${request.student_phone})`,
+        });
+      }
+
       return NextResponse.json({ success: true, status: "rejected" });
     }
 
@@ -355,6 +367,16 @@ export async function PUT(req: Request) {
           reviewed_at: new Date().toISOString(),
         })
         .eq("id", id);
+
+      await logAuditEvent(supabase, {
+        libraryId: request.library_id,
+        actorRole: auth.session?.role || "staff",
+        action: "ADMISSION_APPROVED",
+        entityType: "admission",
+        entityId: receipt.receipt_no,
+        summary: `Approved QR admission for ${request.student_name} (ID #${studentId}, Receipt #${receipt.receipt_no}, ₹${request.amount_paid})`,
+        afterData: { student_id: studentId, receipt_no: receipt.receipt_no, seat_id: Number(seat_id) },
+      });
 
       return NextResponse.json({
         success: true,

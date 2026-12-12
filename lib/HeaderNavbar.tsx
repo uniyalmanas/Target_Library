@@ -178,6 +178,7 @@ function HeaderNavbarContent() {
   const isExpensesActive = pathname.startsWith(`/l/${activeSlug}/expenses`) || pathname.startsWith("/expenses");
   const isPrintActive = pathname.startsWith(`/l/${activeSlug}/print`);
   const isDashboardActive = pathname.startsWith(`/l/${activeSlug}/dashboard`) || pathname.startsWith("/dashboard");
+  const isLogsActive = pathname.startsWith(`/l/${activeSlug}/logs`);
   const isSettingsActive = pathname.startsWith(`/l/${activeSlug}/settings`);
   const isNewReceiptActive = pathname.startsWith(`/l/${activeSlug}/new-receipt`) || pathname.startsWith("/new-receipt");
 
@@ -336,6 +337,18 @@ function HeaderNavbarContent() {
                   }`}
                 >
                   <span>📊</span> Dashboard
+                </Link>
+
+                <Link
+                  href={`/l/${activeSlug}/logs`}
+                  className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 whitespace-nowrap shrink-0 ${
+                    isLogsActive
+                      ? "bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-extrabold shadow-2xs"
+                      : "text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10"
+                  }`}
+                  title="Owner Audit Logs & Live Database Health Check"
+                >
+                  <span>🛡️</span> Logs
                 </Link>
 
                 <Link

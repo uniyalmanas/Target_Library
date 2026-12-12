@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { requireStaff, requireOwner } from "@/lib/serverAuth";
+import { logAuditEvent } from "@/lib/auditLog";
 
 export const dynamic = "force-dynamic";
 
@@ -179,6 +180,19 @@ export async function PATCH(
       if (phErr) {
         return NextResponse.json({ error: phErr.message }, { status: 500 });
       }
+    }
+
+    if (oldMember.library_id) {
+      await logAuditEvent(supabase, {
+        libraryId: oldMember.library_id,
+        actorRole: auth.session?.role || "owner",
+        action: "MEMBER_ID_CHANGED",
+        entityType: "member",
+        entityId: newId,
+        summary: `Changed Student ID for ${oldMember.name}: #${oldId} → #${newId}`,
+        beforeData: { student_id: oldId, name: oldMember.name, phone: savedPhone },
+        afterData: { student_id: newId, name: oldMember.name, phone: savedPhone },
+      });
     }
 
     return NextResponse.json({
