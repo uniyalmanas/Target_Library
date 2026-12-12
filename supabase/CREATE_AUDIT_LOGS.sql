@@ -1,4 +1,7 @@
 -- Immutable (append-only) Audit Logs table for Library Owners
+-- Protected with Row Level Security: only the server (service_role) can read/insert,
+-- blocking direct public anon/authenticated PostgREST access.
+
 CREATE TABLE IF NOT EXISTS audit_logs (
   id BIGSERIAL PRIMARY KEY,
   library_id UUID NOT NULL REFERENCES libraries(id) ON DELETE CASCADE,
@@ -18,7 +21,7 @@ ON audit_logs (library_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_library_action
 ON audit_logs (library_id, action);
 
--- Append-only permissions for Next.js server (anon/authenticated)
-ALTER TABLE audit_logs DISABLE ROW LEVEL SECURITY;
-GRANT SELECT, INSERT ON audit_logs TO anon, authenticated;
-GRANT USAGE, SELECT ON SEQUENCE audit_logs_id_seq TO anon, authenticated;
+ALTER TABLE audit_logs ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON audit_logs FROM anon, authenticated;
+GRANT ALL ON audit_logs TO service_role;
+GRANT USAGE, SELECT ON SEQUENCE audit_logs_id_seq TO service_role;
