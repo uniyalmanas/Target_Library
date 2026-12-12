@@ -6,6 +6,7 @@ import { getDemoAdmissionRequests } from "@/lib/demoData";
 import { doShiftsClash, getShiftDisplayLabel } from "@/lib/shifts";
 import { requireStaff } from "@/lib/serverAuth";
 import { insertWithSequenceRecovery } from "@/lib/supabaseSequence";
+import { normalizePhone10, findMemberByPhone, namesMatch } from "@/lib/phone";
 
 export const dynamic = "force-dynamic";
 
@@ -124,8 +125,8 @@ export async function POST(req: Request) {
       );
     }
 
-    const cleanPhone = student_phone.trim().replace(/[^0-9]/g, "");
-    if (cleanPhone.length < 10 || cleanPhone.length > 15) {
+    const normalizedPhone = normalizePhone10(student_phone);
+    if (!normalizedPhone || normalizedPhone.length !== 10) {
       return NextResponse.json(
         { error: "Please enter a valid 10-digit mobile phone number" },
         { status: 400 }
@@ -139,7 +140,7 @@ export async function POST(req: Request) {
       .insert({
         library_id: library.id,
         student_name: student_name.trim(),
-        student_phone: student_phone.trim(),
+        student_phone: normalizedPhone,
         aadhar_no: aadhar_no?.trim() || null,
         subscription_type,
         shift_type: subscription_type === "half_day" ? shift_type : null,
@@ -233,15 +234,15 @@ export async function PUT(req: Request) {
         return NextResponse.json({ error: "Please allocate a seat to approve" }, { status: 400 });
       }
 
-      // 1. Find or create member
+      // 1. Find or create member: reuse existing ID only if same phone AND same name;
+      // family members with different names get their own unique student_id.
+      const normalizedReqPhone = normalizePhone10(request.student_phone);
       let studentId: number;
-      const { data: existingMember } = await supabase
-        .from("members")
-        .select("student_id")
-        .eq("phone", request.student_phone)
-        .maybeSingle();
+      const existingMember = normalizedReqPhone
+        ? await findMemberByPhone(supabase, request.library_id, normalizedReqPhone, undefined, request.student_name)
+        : null;
 
-      if (existingMember) {
+      if (existingMember && namesMatch(existingMember.name, request.student_name)) {
         studentId = existingMember.student_id;
       } else {
         const { data: newMem, error: memErr } = await insertWithSequenceRecovery<{ student_id: number }>(
@@ -249,7 +250,7 @@ export async function PUT(req: Request) {
           "student_id",
           {
             name: request.student_name,
-            phone: request.student_phone,
+            phone: normalizedReqPhone,
             aadhar_no: request.aadhar_no,
             date_of_joining: getTodayIST(),
             library_id: request.library_id,

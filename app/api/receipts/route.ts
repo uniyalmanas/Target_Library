@@ -5,6 +5,7 @@ import { getLibraryBySlug, getLibrarySettings, DEFAULT_LIBRARY_ID, DEFAULT_SHIFT
 import { doShiftsClash, getShiftDisplayLabel } from "@/lib/shifts";
 import { requireStaff, requireOwner } from "@/lib/serverAuth";
 import { insertWithSequenceRecovery } from "@/lib/supabaseSequence";
+import { normalizePhone10, findMemberByPhone, findMembersByPhone, namesMatch } from "@/lib/phone";
 
 // GET /api/receipts?student_id=1287  -> full history for a member
 // GET /api/receipts?seat_id=12        -> history for a seat
@@ -90,6 +91,7 @@ export async function POST(req: Request) {
     end_date: customEndDate,
     duration_days,
     is_floating,
+    allow_family_phone = false,
   } = body;
 
   const isFloating = Boolean(
@@ -267,11 +269,12 @@ export async function POST(req: Request) {
   }
 
   // Resolve member: use existing student_id, or create a new member
+  const normalizedPhone = normalizePhone10(phone);
   let resolvedStudentId = student_id;
   if (resolvedStudentId) {
     const { data: existingMember, error: checkError } = await supabase
       .from("members")
-      .select("student_id")
+      .select("student_id, name")
       .eq("student_id", resolvedStudentId)
       .maybeSingle();
 
@@ -280,11 +283,32 @@ export async function POST(req: Request) {
     }
     if (!existingMember) {
       if (name) {
+        if (normalizedPhone) {
+          const phoneMatches = await findMembersByPhone(supabase, libraryId, normalizedPhone);
+          const samePerson = phoneMatches.find((m) => namesMatch(m.name, name));
+          if (samePerson) {
+            return NextResponse.json(
+              {
+                error: `${samePerson.name} with phone ${normalizedPhone} already has Member ID #${samePerson.student_id}. One person = one unique ID.`,
+              },
+              { status: 409 }
+            );
+          }
+          if (phoneMatches.length > 0 && !allow_family_phone) {
+            const listStr = phoneMatches.map((m) => `#${m.student_id} (${m.name})`).join(", ");
+            return NextResponse.json(
+              {
+                error: `Phone ${normalizedPhone} is already used by ${listStr}. Confirm "New Family Member (Same Phone)" to create a separate ID for ${name}.`,
+              },
+              { status: 409 }
+            );
+          }
+        }
         // Create new member with custom ID
         const memberData: Record<string, any> = {
           student_id: resolvedStudentId,
           name,
-          phone: phone || null,
+          phone: normalizedPhone,
           library_id: libraryId,
         };
         if (aadhar_no) memberData.aadhar_no = aadhar_no.trim();
@@ -327,8 +351,28 @@ export async function POST(req: Request) {
       if (aadhar_no && typeof aadhar_no === "string" && aadhar_no.trim()) {
         updateData.aadhar_no = aadhar_no.trim();
       }
-      if (phone && typeof phone === "string" && phone.trim()) {
-        updateData.phone = phone.trim();
+      if (normalizedPhone) {
+        const phoneMatches = await findMembersByPhone(supabase, libraryId, normalizedPhone, resolvedStudentId);
+        const targetName = name || existingMember.name;
+        const samePerson = phoneMatches.find((m) => namesMatch(m.name, targetName));
+        if (samePerson) {
+          return NextResponse.json(
+            {
+              error: `${samePerson.name} with phone ${normalizedPhone} already has Member ID #${samePerson.student_id}. One person = one unique ID.`,
+            },
+            { status: 409 }
+          );
+        }
+        if (phoneMatches.length > 0 && !allow_family_phone) {
+          const listStr = phoneMatches.map((m) => `#${m.student_id} (${m.name})`).join(", ");
+          return NextResponse.json(
+            {
+              error: `Phone ${normalizedPhone} is already used by ${listStr}. Confirm family phone sharing to assign it to #${resolvedStudentId}.`,
+            },
+            { status: 409 }
+          );
+        }
+        updateData.phone = normalizedPhone;
       }
       if (name && typeof name === "string" && name.trim()) {
         updateData.name = name.trim();
@@ -360,31 +404,51 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
-    const memberData: Record<string, any> = {
-      name,
-      phone: phone || null,
-      library_id: libraryId,
-    };
-    if (aadhar_no) memberData.aadhar_no = aadhar_no.trim();
 
-    let { data: newMember, error: memberError } = await insertWithSequenceRecovery(
-      "members",
-      "student_id",
-      memberData
-    );
-
-    // Safe fallback if column does not exist yet on DB
-    if (memberError && (memberError.code === "42703" || memberError.message?.includes("aadhar_no"))) {
-      delete memberData.aadhar_no;
-      const retry = await insertWithSequenceRecovery("members", "student_id", memberData);
-      newMember = retry.data;
-      memberError = retry.error;
+    // Enforce unique Student ID per person while allowing family members (different names) to share a phone when confirmed
+    if (normalizedPhone) {
+      const phoneMatches = await findMembersByPhone(supabase, libraryId, normalizedPhone);
+      const samePerson = phoneMatches.find((m) => namesMatch(m.name, name));
+      if (samePerson) {
+        resolvedStudentId = samePerson.student_id;
+      } else if (phoneMatches.length > 0 && !allow_family_phone) {
+        const listStr = phoneMatches.map((m) => `#${m.student_id} (${m.name})`).join(", ");
+        return NextResponse.json(
+          {
+            error: `Phone ${normalizedPhone} is already registered to ${listStr}. Select an existing member or click "+ New Family Member (Same Phone)" to create a separate ID for ${name}.`,
+          },
+          { status: 409 }
+        );
+      }
     }
 
-    if (memberError) {
-      return NextResponse.json({ error: memberError.message }, { status: 500 });
+    if (!resolvedStudentId) {
+      const memberData: Record<string, any> = {
+        name,
+        phone: normalizedPhone,
+        library_id: libraryId,
+      };
+      if (aadhar_no) memberData.aadhar_no = aadhar_no.trim();
+
+      let { data: newMember, error: memberError } = await insertWithSequenceRecovery(
+        "members",
+        "student_id",
+        memberData
+      );
+
+      // Safe fallback if column does not exist yet on DB
+      if (memberError && (memberError.code === "42703" || memberError.message?.includes("aadhar_no"))) {
+        delete memberData.aadhar_no;
+        const retry = await insertWithSequenceRecovery("members", "student_id", memberData);
+        newMember = retry.data;
+        memberError = retry.error;
+      }
+
+      if (memberError) {
+        return NextResponse.json({ error: memberError.message }, { status: 500 });
+      }
+      resolvedStudentId = newMember.student_id;
     }
-    resolvedStudentId = newMember.student_id;
   }
 
   const receiptInsertData: Record<string, any> = {
@@ -699,7 +763,27 @@ export async function PUT(req: Request) {
     if ((name || phone !== undefined || aadhar_no !== undefined) && existingReceipt.student_id) {
       const memberUpdates: Record<string, string | null> = {};
       if (name) memberUpdates.name = name;
-      if (phone !== undefined) memberUpdates.phone = phone || null;
+      if (phone !== undefined) {
+        const normalizedPutPhone = normalizePhone10(phone);
+        if (normalizedPutPhone) {
+          const phoneMatches = await findMembersByPhone(
+            supabase,
+            existingReceipt.library_id || DEFAULT_LIBRARY_ID,
+            normalizedPutPhone,
+            existingReceipt.student_id
+          );
+          const samePerson = name ? phoneMatches.find((m) => namesMatch(m.name, name)) : null;
+          if (samePerson) {
+            return NextResponse.json(
+              {
+                error: `${samePerson.name} with phone ${normalizedPutPhone} already has Member ID #${samePerson.student_id}. One person = one unique ID.`,
+              },
+              { status: 409 }
+            );
+          }
+        }
+        memberUpdates.phone = normalizedPutPhone;
+      }
       if (aadhar_no !== undefined) memberUpdates.aadhar_no = aadhar_no ? aadhar_no.trim() : null;
 
       try {

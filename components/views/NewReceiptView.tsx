@@ -29,6 +29,8 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
   const [existingStudentId, setExistingStudentId] = useState(presetStudentId);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [phoneMatches, setPhoneMatches] = useState<{ student_id: number; name: string; phone?: string | null }[]>([]);
+  const [allowFamilyPhone, setAllowFamilyPhone] = useState(false);
   const [aadharNo, setAadharNo] = useState("");
   const [seatNumber, setSeatNumber] = useState(presetSeat);
   const [shiftsConfig, setShiftsConfig] = useState<ShiftConfig[]>(DEFAULT_SHIFTS);
@@ -133,6 +135,32 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
     setExpectedAmount(calculatedRate);
     setAmount(calculatedRate);
   }, [subscriptionType, shiftType, hasSheet, tenureMode, durationDays, shiftsConfig, allocationMode]);
+
+  // Auto-detect existing member(s) / family members when a 10-digit phone number is entered
+  useEffect(() => {
+    if (phone.length !== 10) {
+      setPhoneMatches([]);
+      setAllowFamilyPhone(false);
+      return;
+    }
+    const timer = setTimeout(() => {
+      fetch(`/api/members?slug=${encodeURIComponent(slug)}&q=${encodeURIComponent(phone)}`)
+        .then((r) => (r.ok ? r.json() : []))
+        .then((list) => {
+          if (!Array.isArray(list)) return;
+          const matches = list.filter(
+            (m: { phone?: string | null }) =>
+              (m.phone || "").replace(/\D/g, "").slice(-10) === phone
+          );
+          setPhoneMatches(matches);
+          if (matches.length === 1 && !existingStudentId && !allowFamilyPhone) {
+            setExistingStudentId(String(matches[0].student_id));
+          }
+        })
+        .catch(() => {});
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [phone, existingStudentId, allowFamilyPhone, slug]);
 
   // Fetch member preview when existing student ID is typed/passed
   useEffect(() => {
@@ -250,6 +278,7 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
       name: trimmedName,
       phone: cleanPhone || null,
       aadhar_no: (aadharNo || memberPreview?.aadhar_no || "").trim() || null,
+      allow_family_phone: allowFamilyPhone,
     };
 
     if (!isFloating) {
@@ -376,6 +405,8 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
     setExistingStudentId("");
     setSeatNumber("");
     setMemberPreview(null);
+    setPhoneMatches([]);
+    setAllowFamilyPhone(false);
   }
 
   return (
@@ -505,10 +536,59 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
                   onChange={(e) => {
                     const digits = e.target.value.replace(/\D/g, "").slice(0, 10);
                     setPhone(digits);
+                    setAllowFamilyPhone(false);
                   }}
                   className="w-full bg-input-bg border border-input-border focus:border-rose-500/80 focus:ring-1 focus:ring-rose-500/30 rounded-lg pl-12 pr-3.5 py-2.5 text-sm font-mono text-foreground placeholder-text-muted transition-all duration-200 outline-none"
                 />
               </div>
+              {phoneMatches.length > 0 && (
+                <div className="mt-2 p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/25 text-xs space-y-1.5">
+                  <div className="font-semibold text-amber-700 dark:text-amber-300">
+                    {phoneMatches.length === 1
+                      ? `Phone linked to #${phoneMatches[0].student_id} (${phoneMatches[0].name})`
+                      : `${phoneMatches.length} family members share this phone:`}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {phoneMatches.map((m) => {
+                      const isSelected = existingStudentId === String(m.student_id) && !allowFamilyPhone;
+                      return (
+                        <button
+                          key={m.student_id}
+                          type="button"
+                          onClick={() => {
+                            setAllowFamilyPhone(false);
+                            setExistingStudentId(String(m.student_id));
+                          }}
+                          className={`px-2 py-1 rounded text-[11px] font-medium cursor-pointer transition border ${
+                            isSelected
+                              ? "bg-emerald-500/20 border-emerald-500/50 text-emerald-700 dark:text-emerald-300"
+                              : "bg-panel-bg border-panel-border text-foreground hover:border-amber-500/50"
+                          }`}
+                        >
+                          #{m.student_id} {m.name}
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExistingStudentId("");
+                        setMemberPreview(null);
+                        setName("");
+                        setAadharNo("");
+                        setAllowFamilyPhone(true);
+                      }}
+                      className={`px-2 py-1 rounded text-[11px] font-semibold cursor-pointer transition border ${
+                        allowFamilyPhone
+                          ? "bg-rose-500/20 border-rose-500/50 text-rose-600 dark:text-rose-300"
+                          : "bg-panel-bg border-dashed border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10"
+                      }`}
+                    >
+                      + New Family Member (Same Phone)
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="sm:col-span-2">
