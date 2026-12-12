@@ -1,6 +1,7 @@
 "use client";
 import { computeEndDate, computeDaysBetween, getTodayIST, computeCustomDaysEnd, computeCalendarMonthEnd } from "@/lib/dates";
 import { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { getStoredSession, setStoredSession, isSuperAdminAuthenticated } from "@/lib/auth";
 import { ShiftConfig } from "@/lib/types";
 import { DEFAULT_SHIFTS } from "@/lib/tenant";
@@ -86,6 +87,7 @@ export default function EditReceiptModal({
   }, [shiftsConfig, slug]);
 
   // Edit form state
+  const [studentIdInput, setStudentIdInput] = useState(String(receipt.student_id));
   const [name, setName] = useState(receipt.student_name || "");
   const [phone, setPhone] = useState(receipt.student_phone || "");
   const [aadharNo, setAadharNo] = useState(receipt.aadhar_no || "");
@@ -225,6 +227,31 @@ export default function EditReceiptModal({
 
 
     try {
+      const parsedNewId = Number(studentIdInput.trim());
+      if (!Number.isInteger(parsedNewId) || parsedNewId <= 0) {
+        throw new Error("Candidate ID must be a positive whole number.");
+      }
+
+      if (parsedNewId !== receipt.student_id) {
+        const session = getStoredSession();
+        const idHeaders: Record<string, string> = {
+          "Content-Type": "application/json",
+          "x-owner-auth": OWNER_PASSWORD,
+        };
+        if (session?.token) {
+          idHeaders["Authorization"] = `Bearer ${session.token}`;
+        }
+        const idRes = await fetch(`/api/members/${receipt.student_id}`, {
+          method: "PATCH",
+          headers: idHeaders,
+          body: JSON.stringify({ new_student_id: parsedNewId }),
+        });
+        const idData = await idRes.json();
+        if (!idRes.ok) {
+          throw new Error(idData.error || "Failed to update Candidate ID");
+        }
+      }
+
       const res = await fetch("/api/receipts", {
         method: "PUT",
         headers: {
@@ -272,6 +299,31 @@ export default function EditReceiptModal({
     setVacating(true);
     setError(null);
     try {
+      const parsedNewId = Number(studentIdInput.trim());
+      if (!Number.isInteger(parsedNewId) || parsedNewId <= 0) {
+        throw new Error("Candidate ID must be a positive whole number.");
+      }
+
+      if (parsedNewId !== receipt.student_id) {
+        const session = getStoredSession();
+        const idHeaders: Record<string, string> = {
+          "Content-Type": "application/json",
+          "x-owner-auth": OWNER_PASSWORD,
+        };
+        if (session?.token) {
+          idHeaders["Authorization"] = `Bearer ${session.token}`;
+        }
+        const idRes = await fetch(`/api/members/${receipt.student_id}`, {
+          method: "PATCH",
+          headers: idHeaders,
+          body: JSON.stringify({ new_student_id: parsedNewId }),
+        });
+        const idData = await idRes.json();
+        if (!idRes.ok) {
+          throw new Error(idData.error || "Failed to update Candidate ID");
+        }
+      }
+
       const res = await fetch("/api/receipts", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -321,13 +373,13 @@ export default function EditReceiptModal({
   const daysCount = computeDaysBetween(startDate, endDate);
   const amountDiff = Number(amount) - Number(receipt.amount_paid);
 
-  return (
+  const modalContent = (
     <div
-      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 md:p-6 bg-black/75 backdrop-blur-sm animate-fade-in overflow-y-auto"
+      className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 md:p-6 bg-black/75 backdrop-blur-sm animate-fade-in overflow-y-auto"
       onClick={onClose}
     >
       <div
-        className="my-auto bg-card-bg border border-panel-border rounded-3xl w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[calc(100vh-2rem)] sm:max-h-[88vh]"
+        className="my-auto bg-card-bg border border-panel-border rounded-3xl w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header: shrink-0 pinned at top */}
@@ -426,6 +478,24 @@ export default function EditReceiptModal({
                 {error}
               </div>
             )}
+
+            {/* Candidate ID (Owner Register Sync) */}
+            <div>
+              <label className="block text-[11px] font-semibold text-text-muted mb-1 flex items-center justify-between">
+                <span>Candidate ID (Register ID)</span>
+                <span className="text-[10px] text-text-muted font-normal">Unique per student</span>
+              </label>
+              <input
+                type="number"
+                min={1}
+                name="student_id"
+                id="edit_student_id"
+                value={studentIdInput}
+                onChange={(e) => setStudentIdInput(e.target.value)}
+                className="w-full px-3 py-2 bg-background border border-panel-border rounded-xl text-xs font-mono font-semibold text-text-main focus:outline-none focus:ring-2 focus:ring-rose-500"
+                required
+              />
+            </div>
 
             {/* Candidate Name & Phone */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -809,4 +879,9 @@ export default function EditReceiptModal({
       </div>
     </div>
   );
+
+  if (typeof document !== "undefined") {
+    return createPortal(modalContent, document.body);
+  }
+  return modalContent;
 }
