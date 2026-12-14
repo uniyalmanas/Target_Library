@@ -2,7 +2,8 @@ import PublicLibrarySite from "@/components/PublicLibrarySite";
 import { getLibraryBySlug, getLibrarySettings, DEFAULT_SHIFTS } from "@/lib/tenant";
 import { sortShiftsChronologically } from "@/lib/shifts";
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 export default async function LibraryPublicWebsitePage({
   params,

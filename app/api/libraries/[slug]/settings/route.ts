@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { supabase } from "@/lib/supabase";
 import { getLibraryBySlug, getLibrarySettings, FALLBACK_SETTINGS, getLibraryAccessStatus, invalidateTenantCache } from "@/lib/tenant";
 import { sortShiftsChronologically } from "@/lib/shifts";
@@ -195,6 +196,9 @@ export async function PUT(
 
     // Invalidate cached config so changes reflect immediately across all routes
     invalidateTenantCache(slug, library.id);
+    try {
+      revalidatePath(`/l/${slug}/site`);
+    } catch {}
 
     return NextResponse.json({
       success: true,
