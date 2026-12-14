@@ -29,16 +29,26 @@ export default function TenantAccessBarrier({
   const [saasPayeeName, setSaasPayeeName] = useState(process.env.NEXT_PUBLIC_SAAS_UPI_NAME || "Manas Uniyal");
   const [saasPhone, setSaasPhone] = useState("8535035757");
 
-  // Plan Selection State
+  // Plan Selection State: Up to 100 seats = ₹299/mo, 100+ seats = ₹599/mo
   const totalSeats = (library as any).library_settings?.total_seats || 60;
-  const seatPlanRate = Math.max(300, totalSeats * 6);
-  const flatPlanRate = 599;
+  const seatPlanRate = Math.max(299, totalSeats * 6);
+  const flatPlanRate = totalSeats <= 100 ? 299 : 599;
+  const branchBundleRate = 199;
 
-  const [selectedPlan, setSelectedPlan] = useState<"flat" | "seat">("flat");
-  const payAmount = selectedPlan === "flat" ? flatPlanRate : seatPlanRate;
+  const [selectedPlan, setSelectedPlan] = useState<"flat" | "seat" | "branch">("flat");
+  const payAmount =
+    selectedPlan === "flat"
+      ? flatPlanRate
+      : selectedPlan === "branch"
+      ? branchBundleRate
+      : seatPlanRate;
   const planName =
     selectedPlan === "flat"
-      ? "Flat Monthly Pro (₹599)"
+      ? totalSeats <= 100
+        ? "Starter Monthly (Up to 100 seats • ₹299)"
+        : "Pro Monthly (100+ seats • ₹599)"
+      : selectedPlan === "branch"
+      ? "Multi-Branch Add-On (Extra Branch • ₹199)"
       : `Pay-As-You-Grow (₹6 × ${totalSeats} seats = ₹${seatPlanRate})`;
 
   // Screenshot Upload State
@@ -495,6 +505,32 @@ export default function TenantAccessBarrier({
                   <div className="flex items-baseline gap-1">
                     <span className="text-2xl font-black font-mono text-foreground">₹{seatPlanRate}</span>
                     <span className="text-xs text-text-muted font-semibold">/ month</span>
+                  </div>
+                </button>
+
+                {/* Option 3: Extra Branch Bundle */}
+                <button
+                  type="button"
+                  onClick={() => setSelectedPlan("branch")}
+                  className={`sm:col-span-2 p-4 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between gap-3 ${
+                    selectedPlan === "branch"
+                      ? "border-emerald-500 bg-emerald-500/10 shadow-md ring-2 ring-emerald-500/20"
+                      : "border-panel-border bg-card-bg hover:border-neutral-400 dark:hover:border-neutral-600"
+                  }`}
+                >
+                  <div>
+                    <div className="font-black text-sm text-text-main flex items-center gap-1.5">
+                      <span>🏢</span> Multi-Branch Bundle (2nd+ Branch)
+                    </div>
+                    <p className="text-[11px] text-text-muted mt-0.5">
+                      66% off when renewing an additional branch under the same owner
+                    </p>
+                  </div>
+                  <div className="flex items-baseline gap-1 shrink-0">
+                    <span className="text-2xl font-black font-mono text-emerald-600 dark:text-emerald-400">
+                      ₹{branchBundleRate}
+                    </span>
+                    <span className="text-xs text-text-muted font-semibold">/ mo</span>
                   </div>
                 </button>
               </div>

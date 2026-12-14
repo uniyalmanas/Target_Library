@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { triggerPWAInstall } from "@/lib/PWAInstallPrompt";
+import LibraryDirectorySection from "@/components/LibraryDirectorySection";
 
 // Mini 24-seat interactive demo data for prospective library owners to test
 interface DemoSeat {
@@ -74,6 +75,7 @@ export default function SaaSMarketingLandingPage() {
 
           {/* Center Nav Links */}
           <nav className="hidden md:flex items-center gap-6 text-xs font-semibold text-text-muted">
+            <a href="#directory" className="hover:text-text-main transition">Find Libraries</a>
             <a href="#features" className="hover:text-text-main transition">Features</a>
             <Link href="/l/demo-library" className="hover:text-text-main text-rose-600 dark:text-rose-400 font-bold transition flex items-center gap-1">
               <span>✨</span> Live Demo
@@ -378,8 +380,11 @@ export default function SaaSMarketingLandingPage() {
         </div>
       </section>
 
+      {/* 5b. City-wise Public Library Directory */}
+      <LibraryDirectorySection />
+
       {/* 6. Transparent Pricing */}
-      <section id="pricing" className="py-20 px-4 md:px-8 max-w-5xl mx-auto space-y-12">
+      <section id="pricing" className="py-20 px-4 md:px-8 max-w-6xl mx-auto space-y-12">
         <div className="text-center space-y-2 max-w-xl mx-auto">
           <div className="text-xs font-extrabold uppercase tracking-wider text-rose-600 dark:text-rose-400">
             Simple, Honest Pricing
@@ -388,13 +393,50 @@ export default function SaaSMarketingLandingPage() {
             Costs Less Than 1 Student Fee
           </h2>
           <p className="text-xs text-text-muted">
-            If you charge students ₹900/month, our software pays for itself on day 1.
+            Start with a 21-day free trial. No credit card required.
           </p>
         </div>
 
         {/* Pricing Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-3xl mx-auto">
-          {/* Card 1: Flat Unlimited */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto">
+          {/* Card 1: Starter (Up to 100 seats) */}
+          <div className="bg-card-bg border border-panel-border rounded-3xl p-7 shadow-sm space-y-6 flex flex-col justify-between">
+            <div className="space-y-4">
+              <div>
+                <h3 className="font-black text-lg text-text-main">Starter Library</h3>
+                <p className="text-xs text-text-muted mt-0.5">Up to 100 seats • Full Desk &amp; Portal.</p>
+              </div>
+
+              <div className="flex items-baseline gap-1">
+                <span className="text-3xl sm:text-4xl font-black font-mono">₹299</span>
+                <span className="text-xs text-text-muted font-semibold">/ month</span>
+              </div>
+
+              <ul className="space-y-2.5 text-xs text-text-muted">
+                <li className="flex items-center gap-2 text-text-main font-medium">
+                  <span className="text-emerald-500 font-bold">✓</span> Up to 100 Study Seats
+                </li>
+                <li className="flex items-center gap-2 text-text-main font-medium">
+                  <span className="text-emerald-500 font-bold">✓</span> Public Library Website + Subdomain
+                </li>
+                <li className="flex items-center gap-2 text-text-main font-medium">
+                  <span className="text-emerald-500 font-bold">✓</span> Door QR Admissions &amp; Fee Verification
+                </li>
+                <li className="flex items-center gap-2 text-text-main font-medium">
+                  <span className="text-emerald-500 font-bold">✓</span> Free WhatsApp Alerts &amp; ID Cards
+                </li>
+              </ul>
+            </div>
+
+            <Link
+              href="/signup"
+              className="w-full py-3.5 rounded-2xl border border-panel-border bg-card-bg hover:bg-neutral-500/10 text-xs font-bold transition text-center block"
+            >
+              Start 21-Day Free Trial →
+            </Link>
+          </div>
+
+          {/* Card 2: Pro (100+ seats) */}
           <div className="bg-card-bg border-2 border-rose-500/50 rounded-3xl p-7 shadow-xl space-y-6 relative flex flex-col justify-between">
             <div className="absolute -top-3.5 right-6 px-3 py-1 rounded-full bg-rose-600 text-white text-[10px] font-black uppercase tracking-wider shadow-sm">
               Most Popular
@@ -402,8 +444,8 @@ export default function SaaSMarketingLandingPage() {
 
             <div className="space-y-4">
               <div>
-                <h3 className="font-black text-lg text-text-main">Flat Monthly Pro</h3>
-                <p className="text-xs text-text-muted mt-0.5">For libraries with 50 to 500+ seats.</p>
+                <h3 className="font-black text-lg text-text-main">Growth Pro</h3>
+                <p className="text-xs text-text-muted mt-0.5">For large libraries with 100+ seats.</p>
               </div>
 
               <div className="flex items-baseline gap-1">
@@ -413,19 +455,16 @@ export default function SaaSMarketingLandingPage() {
 
               <ul className="space-y-2.5 text-xs text-text-muted">
                 <li className="flex items-center gap-2 text-text-main font-medium">
-                  <span className="text-emerald-500 font-bold">✓</span> Unlimited Seats (up to 500)
+                  <span className="text-emerald-500 font-bold">✓</span> Unlimited Seats (100 to 500+)
                 </li>
                 <li className="flex items-center gap-2 text-text-main font-medium">
-                  <span className="text-emerald-500 font-bold">✓</span> 0% Fee Soundbox UPI Gateway
+                  <span className="text-emerald-500 font-bold">✓</span> Custom Branded Domain Support
                 </li>
                 <li className="flex items-center gap-2 text-text-main font-medium">
-                  <span className="text-emerald-500 font-bold">✓</span> Door QR Self-Admission System
+                  <span className="text-emerald-500 font-bold">✓</span> Owner &amp; Staff Audit Logs + P&amp;L
                 </li>
                 <li className="flex items-center gap-2 text-text-main font-medium">
-                  <span className="text-emerald-500 font-bold">✓</span> Owner &amp; Staff Password Separation
-                </li>
-                <li className="flex items-center gap-2 text-text-main font-medium">
-                  <span className="text-emerald-500 font-bold">✓</span> Real-Time Cash &amp; UPI Ledger
+                  <span className="text-emerald-500 font-bold">✓</span> Priority Onboarding &amp; Backups
                 </li>
               </ul>
             </div>
@@ -434,44 +473,48 @@ export default function SaaSMarketingLandingPage() {
               href="/signup"
               className="w-full py-3.5 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs shadow-md transition active:scale-95 text-center block"
             >
-              Start 7-Day Free Trial →
+              Start 21-Day Free Trial →
             </Link>
           </div>
 
-          {/* Card 2: Pay Per Seat */}
-          <div className="bg-card-bg border border-panel-border rounded-3xl p-7 shadow-sm space-y-6 flex flex-col justify-between">
+          {/* Card 3: Extra Branch Bundle */}
+          <div className="bg-card-bg border border-emerald-500/30 rounded-3xl p-7 shadow-sm space-y-6 relative flex flex-col justify-between">
+            <div className="absolute -top-3.5 right-6 px-3 py-1 rounded-full bg-emerald-600 text-white text-[10px] font-black uppercase tracking-wider shadow-sm">
+              66% Off Add-On
+            </div>
+
             <div className="space-y-4">
               <div>
-                <h3 className="font-black text-lg text-text-main">Pay-As-You-Grow</h3>
-                <p className="text-xs text-text-muted mt-0.5">Ideal for boutique rooms with under 80 seats.</p>
+                <h3 className="font-black text-lg text-text-main">Multi-Branch Bundle</h3>
+                <p className="text-xs text-text-muted mt-0.5">For 2nd, 3rd+ branches of the same owner.</p>
               </div>
 
               <div className="flex items-baseline gap-1">
-                <span className="text-3xl sm:text-4xl font-black font-mono">₹6</span>
-                <span className="text-xs text-text-muted font-semibold">/ seat / month</span>
+                <span className="text-3xl sm:text-4xl font-black font-mono">+₹199</span>
+                <span className="text-xs text-text-muted font-semibold">/ extra branch / mo</span>
               </div>
 
               <ul className="space-y-2.5 text-xs text-text-muted">
                 <li className="flex items-center gap-2 text-text-main font-medium">
-                  <span className="text-emerald-500 font-bold">✓</span> Pay only for active seats
+                  <span className="text-emerald-500 font-bold">✓</span> Isolated Desk, Seats &amp; Staff
                 </li>
                 <li className="flex items-center gap-2 text-text-main font-medium">
-                  <span className="text-emerald-500 font-bold">✓</span> 0% Fee Soundbox UPI Gateway
+                  <span className="text-emerald-500 font-bold">✓</span> Dedicated Subdomain &amp; Website
                 </li>
                 <li className="flex items-center gap-2 text-text-main font-medium">
-                  <span className="text-emerald-500 font-bold">✓</span> Door QR Self-Admission System
+                  <span className="text-emerald-500 font-bold">✓</span> Independent UPI &amp; Fee Ledger
                 </li>
                 <li className="flex items-center gap-2 text-text-main font-medium">
-                  <span className="text-emerald-500 font-bold">✓</span> Digital Passes &amp; Tax Invoices
+                  <span className="text-emerald-500 font-bold">✓</span> 21-Day Free Trial Included
                 </li>
               </ul>
             </div>
 
             <Link
               href="/signup"
-              className="w-full py-3.5 rounded-2xl border border-panel-border bg-card-bg hover:bg-neutral-500/10 text-xs font-bold transition text-center block"
+              className="w-full py-3.5 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-bold transition text-center block"
             >
-              Start Free Trial →
+              Add Branch Free (21 Days) →
             </Link>
           </div>
         </div>

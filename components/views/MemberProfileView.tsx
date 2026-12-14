@@ -8,6 +8,7 @@ import Link from "next/link";
 import { getShiftDisplayLabel, sortShiftsChronologically } from "@/lib/shifts";
 import { DEFAULT_SHIFTS } from "@/lib/tenant";
 import VacateConfirmModal from "@/lib/VacateConfirmModal";
+import StudentIdCardModal from "@/components/StudentIdCardModal";
 import { computeFeeVariance } from "@/lib/feeVariance";
 import { getStoredSession } from "@/lib/auth";
 
@@ -27,6 +28,7 @@ export function MemberProfileContent({
   const [data, setData] = useState<{ member: any; receipts: any[]; library?: any; settings?: any } | null>(null);
   const [vacating, setVacating] = useState(false);
   const [showVacateModal, setShowVacateModal] = useState(false);
+  const [showIdCardModal, setShowIdCardModal] = useState(false);
   const [editingId, setEditingId] = useState(false);
   const [newIdInput, setNewIdInput] = useState("");
   const [savingId, setSavingId] = useState(false);
@@ -220,11 +222,20 @@ export function MemberProfileContent({
             <span>&larr;</span> Back to Member Directory
           </Link>
         </div>
-        {slug !== "target-library" && (
-          <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
-            Workspace: {slug}
-          </span>
-        )}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowIdCardModal(true)}
+            className="text-xs font-bold px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white shadow-xs transition cursor-pointer"
+          >
+            🪪 Print ID Card
+          </button>
+          {slug !== "target-library" && (
+            <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
+              Workspace: {slug}
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Profile Header Card */}
@@ -451,6 +462,15 @@ export function MemberProfileContent({
           )}
         </div>
       </div>
+
+      <StudentIdCardModal
+        isOpen={showIdCardModal}
+        onClose={() => setShowIdCardModal(false)}
+        library={data.library ? { ...data.library, slug } : { name: "Study Library", slug }}
+        member={member}
+        activeReceipt={activeReceipt}
+        shiftsConfig={shiftsConfig}
+      />
 
       {/* Vacate Final Warning Confirmation Modal */}
       {activeReceipt && (

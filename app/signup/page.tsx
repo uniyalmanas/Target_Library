@@ -298,7 +298,7 @@ function SignupContent() {
           verified_email_token: verifiedEmailToken || undefined,
           owner_password: ownerPassword.trim(),
           staff_password: staffPassword.trim(),
-          monthly_fee: 600,
+          monthly_fee: Number(totalSeats) <= 100 ? 299 : 599,
         }),
       });
 
