@@ -115,13 +115,19 @@ export type WebsiteTemplateId =
 export interface WebsiteConfig {
   enabled?: boolean;
   template_id?: WebsiteTemplateId;
+  target_students?: string;
+  selling_point?: string;
+  primary_cta?: string;
   tagline?: string;
   about?: string;
   timings?: string;
+  landmark?: string;
   amenities?: string[];
   photos?: string[];
   google_maps_url?: string;
   whatsapp_number?: string;
+  latitude?: number | null;
+  longitude?: number | null;
   show_shift_pricing?: boolean;
 }
 

@@ -15,6 +15,9 @@ interface DirectoryLibrary {
 export default function LibraryDirectorySection() {
   const [search, setSearch] = useState("");
   const [selectedCity, setSelectedCity] = useState<string>("all");
+  const [locating, setLocating] = useState(false);
+  const [detectedCity, setDetectedCity] = useState<string | null>(null);
+  const [geoMessage, setGeoMessage] = useState<string | null>(null);
 
   const { data, isLoading } = useSWR<{ libraries?: DirectoryLibrary[] }>(
     "/api/libraries?all=true"
@@ -57,6 +60,57 @@ export default function LibraryDirectorySection() {
     });
   }, [libraries, search, selectedCity]);
 
+  const handleNearMe = () => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setGeoMessage("Location not supported on this browser.");
+      return;
+    }
+    setLocating(true);
+    setGeoMessage(null);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`
+          );
+          const json = await res.json();
+          const city =
+            json?.address?.city ||
+            json?.address?.town ||
+            json?.address?.state_district ||
+            json?.address?.county ||
+            "";
+          if (city) {
+            setDetectedCity(city);
+            const matched = cities.find(
+              (c) =>
+                c.toLowerCase().includes(city.toLowerCase()) ||
+                city.toLowerCase().includes(c.toLowerCase())
+            );
+            if (matched) {
+              setSelectedCity(matched);
+              setGeoMessage(`Showing libraries near ${matched}`);
+            } else {
+              setSearch(city);
+              setGeoMessage(`Detected ${city} — filtering matching libraries`);
+            }
+          } else {
+            setGeoMessage("Could not detect your city name.");
+          }
+        } catch {
+          setGeoMessage("Could not look up city from coordinates.");
+        } finally {
+          setLocating(false);
+        }
+      },
+      () => {
+        setLocating(false);
+        setGeoMessage("Location permission denied.");
+      },
+      { timeout: 8000 }
+    );
+  };
+
   return (
     <section id="directory" className="py-16 px-4 md:px-8 max-w-6xl mx-auto space-y-8">
       <div className="text-center space-y-2 max-w-2xl mx-auto">
@@ -89,6 +143,14 @@ export default function LibraryDirectorySection() {
         <div className="flex items-center gap-1.5 flex-wrap w-full sm:w-auto">
           <button
             type="button"
+            onClick={handleNearMe}
+            disabled={locating}
+            className="px-3 py-1.5 rounded-xl text-xs font-bold border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 transition cursor-pointer disabled:opacity-50"
+          >
+            {locating ? "Locating..." : detectedCity ? `📍 Near ${detectedCity}` : "📍 Near Me"}
+          </button>
+          <button
+            type="button"
             onClick={() => setSelectedCity("all")}
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
               selectedCity === "all"
@@ -114,6 +176,12 @@ export default function LibraryDirectorySection() {
           ))}
         </div>
       </div>
+
+      {geoMessage && (
+        <div className="text-center text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+          {geoMessage}
+        </div>
+      )}
 
       {/* Library Cards */}
       {isLoading ? (
