@@ -45,15 +45,6 @@ export default function LogsView({ tenantSlug }: { tenantSlug: string }) {
     const session = getStoredSession();
     const headers: Record<string, string> = {};
     if (session?.token) headers["Authorization"] = `Bearer ${session.token}`;
-    if (
-      typeof window !== "undefined" &&
-      (localStorage.getItem("target_lib_owner_auth") === "true" ||
-        sessionStorage.getItem("target_lib_owner_auth") === "true" ||
-        session?.role === "owner" ||
-        session?.isMaster)
-    ) {
-      headers["x-owner-auth"] = "TargetOwner2026";
-    }
     return headers;
   };
 

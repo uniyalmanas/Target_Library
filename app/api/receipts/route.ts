@@ -1,7 +1,7 @@
 import { computeEndDate, getTodayIST, computeCalendarMonthEnd, computeCustomDaysEnd } from "@/lib/dates";
 import { NextResponse } from "next/server";
 import { supabase, hasServiceRoleKey } from "@/lib/supabase";
-import { getLibraryBySlug, getLibrarySettings, DEFAULT_LIBRARY_ID, DEFAULT_SHIFTS } from "@/lib/tenant";
+import { getLibraryBySlug, resolveLibraryId, getLibrarySettings, DEFAULT_LIBRARY_ID, DEFAULT_SHIFTS } from "@/lib/tenant";
 import { doShiftsClash, getShiftDisplayLabel } from "@/lib/shifts";
 import { requireStaff, requireOwner } from "@/lib/serverAuth";
 import { insertWithSequenceRecovery } from "@/lib/supabaseSequence";
@@ -19,12 +19,10 @@ export async function GET(req: Request) {
   const shiftType = searchParams.get("shift_type");
   const activeOnly = searchParams.get("active_only");
 
-  // If this is an administrative query (not a specific student lookup), require staff auth
-  if (!studentId) {
-    const auth = requireStaff(req, slug || undefined);
-    if (!auth.authorized) {
-      return NextResponse.json({ error: auth.error || "Staff authorization required." }, { status: auth.status || 401 });
-    }
+  // Always require staff authentication for receipt queries
+  const auth = requireStaff(req, slug || undefined);
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error || "Staff authorization required." }, { status: auth.status || 401 });
   }
 
   let query = supabase
@@ -41,10 +39,10 @@ export async function GET(req: Request) {
   }
   if (slug) {
     try {
-      const lib = await getLibraryBySlug(slug);
-      query = query.eq("library_id", lib.id);
+      const libId = await resolveLibraryId(slug, auth.session);
+      query = query.eq("library_id", libId);
     } catch {
-      // ignore
+      return NextResponse.json({ error: "Library not found" }, { status: 404 });
     }
   }
 
@@ -102,10 +100,9 @@ export async function POST(req: Request) {
   let libraryId = DEFAULT_LIBRARY_ID;
   if (slug) {
     try {
-      const lib = await getLibraryBySlug(slug);
-      libraryId = lib.id;
+      libraryId = await resolveLibraryId(slug, auth.session);
     } catch {
-      // fallback
+      return NextResponse.json({ error: "Library not found" }, { status: 404 });
     }
   }
 

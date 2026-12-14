@@ -45,6 +45,7 @@ export async function GET(
     }
 
     const cleanPhone = rawPhone.replace(/\D/g, ""); // digits only
+    const safeRawPhone = rawPhone.replace(/[^a-zA-Z0-9+\-\s]/g, "");
 
     // 1. Search in members table by phone
     const { data: members, error: memErr } = await supabase
@@ -60,13 +61,13 @@ export async function GET(
 
     let member = members && members.length > 0 ? members[0] : null;
 
-    // 2. If member not found by cleanPhone, check by rawPhone or aadhar_no
-    if (!member) {
+    // 2. If member not found by cleanPhone, check by sanitized rawPhone or aadhar_no
+    if (!member && safeRawPhone) {
       const { data: fallbackMembers } = await supabase
         .from("members")
         .select("*, receipts(*, seats(seat_number))")
         .eq("library_id", library.id)
-        .or(`phone.ilike.%${rawPhone}%,aadhar_no.eq.${cleanPhone}`)
+        .or(`phone.ilike.%${safeRawPhone}%,aadhar_no.eq.${cleanPhone}`)
         .limit(1);
 
       if (fallbackMembers && fallbackMembers.length > 0) {

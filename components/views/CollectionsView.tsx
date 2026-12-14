@@ -3,6 +3,7 @@
 import { computeEndDate, getTodayIST } from "@/lib/dates";
 
 import { Suspense, useEffect, useState, useMemo } from "react";
+import useSWR from "swr";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import EditReceiptModal, { EditableReceipt } from "@/lib/EditReceiptModal";
@@ -27,6 +28,10 @@ interface DailyPayment {
   expected_amount?: number | null;
   fee_note?: string | null;
   payment_mode?: "cash" | "online";
+  verification_status?: "pending" | "verified" | "flagged";
+  verified_at?: string | null;
+  verified_by?: string | null;
+  verification_note?: string | null;
   start_date: string;
   end_date: string;
   created_at: string;
@@ -45,6 +50,12 @@ interface DailySummary {
   new_admissions_count?: number;
   renewals_count?: number;
   with_sheet_count?: number;
+  verified_collected?: number;
+  pending_verification_collected?: number;
+  flagged_collected?: number;
+  verified_count?: number;
+  pending_verification_count?: number;
+  flagged_count?: number;
   full_day_count: number;
   shift_1_count: number;
   shift_2_count: number;
@@ -134,7 +145,11 @@ export function CollectionsContent({ tenantSlug }: { tenantSlug?: string }) {
     };
   }, [selectedDate, slug]);
 
-  // Filters
+  // Filters & Sub-tabs
+  const [activeTab, setActiveTab] = useState<"ledger" | "verification">("ledger");
+  const [verificationFilter, setVerificationFilter] = useState<"pending" | "online" | "verified" | "flagged" | "all">("pending");
+  const [verifyingReceiptNo, setVerifyingReceiptNo] = useState<number | null>(null);
+  const [verifyFeedback, setVerifyFeedback] = useState<{ type: "error" | "success"; message: string } | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<"all" | "new" | "renewal">("all");
   const [shiftFilter, setShiftFilter] = useState<string>("all");
@@ -143,20 +158,19 @@ export function CollectionsContent({ tenantSlug }: { tenantSlug?: string }) {
   const todayIST = getTodayIST();
   const isToday = selectedDate === todayIST;
 
-  const fetchCollections = async (date: string, isManualRefresh = false) => {
-    if (isManualRefresh) setRefreshing(true);
-    else setLoading(true);
-    setError(null);
+  const {
+    data: collectionsData,
+    error: collectionsError,
+    isLoading: swrLoading,
+    isValidating: swrValidating,
+    mutate: mutateCollections,
+  } = useSWR(`/api/collections?date=${selectedDate}&slug=${encodeURIComponent(slug)}`);
 
-    try {
-      const res = await fetch(`/api/collections?date=${date}&slug=${encodeURIComponent(slug)}`);
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.error || "Failed to load daily collections");
-      }
-      const data = await res.json();
-      setSummary(data.summary);
-      setPayments(data.payments || []);
+  useEffect(() => {
+    if (collectionsData) {
+      setSummary(collectionsData.summary);
+      setPayments(collectionsData.payments || []);
+      setError(null);
       setLastUpdated(
         new Intl.DateTimeFormat("en-IN", {
           timeZone: "Asia/Kolkata",
@@ -168,14 +182,20 @@ export function CollectionsContent({ tenantSlug }: { tenantSlug?: string }) {
       );
       if (typeof window !== "undefined") {
         try {
-          localStorage.setItem(`libraryos_cached_collections_${slug}_${date}`, JSON.stringify(data));
+          localStorage.setItem(
+            `libraryos_cached_collections_${slug}_${selectedDate}`,
+            JSON.stringify(collectionsData)
+          );
         } catch {}
       }
-    } catch (err: unknown) {
+      setLoading(false);
+    } else if (collectionsError) {
       let restoredFromCache = false;
       if (typeof window !== "undefined") {
         try {
-          const cached = localStorage.getItem(`libraryos_cached_collections_${slug}_${date}`);
+          const cached = localStorage.getItem(
+            `libraryos_cached_collections_${slug}_${selectedDate}`
+          );
           if (cached) {
             const parsed = JSON.parse(cached);
             if (parsed && parsed.summary) {
@@ -187,17 +207,20 @@ export function CollectionsContent({ tenantSlug }: { tenantSlug?: string }) {
         } catch {}
       }
       if (!restoredFromCache) {
-        setError(err instanceof Error ? err.message : "Error fetching data");
+        setError(collectionsError instanceof Error ? collectionsError.message : "Error fetching data");
       }
-    } finally {
       setLoading(false);
-      setRefreshing(false);
+    } else if (swrLoading) {
+      setLoading(true);
     }
-  };
+    setRefreshing(swrValidating && !swrLoading);
+  }, [collectionsData, collectionsError, swrLoading, swrValidating, slug, selectedDate]);
 
-  useEffect(() => {
-    fetchCollections(selectedDate);
-  }, [slug, selectedDate]);
+  const fetchCollections = async (_date: string, isManualRefresh = false) => {
+    if (isManualRefresh) setRefreshing(true);
+    await mutateCollections();
+    setRefreshing(false);
+  };
 
   // Date Navigation Helpers
   const handlePrevDay = () => {
@@ -253,6 +276,55 @@ export function CollectionsContent({ tenantSlug }: { tenantSlug?: string }) {
       return true;
     });
   }, [payments, searchQuery, typeFilter, shiftFilter, modeFilter]);
+
+  const verificationPayments = useMemo(() => {
+    return payments.filter((p) => {
+      const status = p.verification_status || "pending";
+      if (verificationFilter === "pending") return status === "pending";
+      if (verificationFilter === "online") return (p.payment_mode || "cash") === "online";
+      if (verificationFilter === "verified") return status === "verified";
+      if (verificationFilter === "flagged") return status === "flagged";
+      return true;
+    });
+  }, [payments, verificationFilter]);
+
+  const handleVerifyReceipt = async (
+    receiptNo: number,
+    status: "pending" | "verified" | "flagged",
+    verificationNote?: string
+  ) => {
+    setVerifyingReceiptNo(receiptNo);
+    setVerifyFeedback(null);
+    try {
+      const res = await fetch("/api/collections", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          slug,
+          receipt_no: receiptNo,
+          status,
+          verification_note: verificationNote,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to update verification status");
+      }
+      setVerifyFeedback({
+        type: "success",
+        message: `Receipt #${receiptNo} marked as ${status.toUpperCase()}.`,
+      });
+      await mutateCollections();
+    } catch (err: unknown) {
+      setVerifyFeedback({
+        type: "error",
+        message: err instanceof Error ? err.message : "Failed to verify payment",
+      });
+    } finally {
+      setVerifyingReceiptNo(null);
+    }
+  };
 
   // Export CSV
   const handleExportCSV = () => {
@@ -459,6 +531,265 @@ export function CollectionsContent({ tenantSlug }: { tenantSlug?: string }) {
           </div>
         </div>
       </div>
+
+      {/* Sub-Tab Switcher: Daily Ledger vs Fee Verification */}
+      <div className="flex items-center gap-2 mb-6 print:hidden border-b border-panel-border pb-3">
+        <button
+          onClick={() => setActiveTab("ledger")}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-2 ${
+            activeTab === "ledger"
+              ? "bg-rose-600 text-white shadow-sm"
+              : "bg-card-bg border border-panel-border text-text-muted hover:text-text-main"
+          }`}
+        >
+          <span>📋</span>
+          <span>Daily Ledger</span>
+          <span className="px-1.5 py-0.5 rounded-md bg-black/15 text-[10px]">
+            {payments.length}
+          </span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab("verification")}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-2 ${
+            activeTab === "verification"
+              ? "bg-emerald-600 text-white shadow-sm"
+              : "bg-card-bg border border-panel-border text-text-muted hover:text-text-main"
+          }`}
+        >
+          <span>✅</span>
+          <span>Fee Verification</span>
+          {(summary?.pending_verification_count ?? 0) > 0 && (
+            <span
+              className={`px-1.5 py-0.5 rounded-md text-[10px] font-black ${
+                activeTab === "verification"
+                  ? "bg-white/20 text-white"
+                  : "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+              }`}
+            >
+              {summary?.pending_verification_count} pending
+            </span>
+          )}
+        </button>
+      </div>
+
+      {activeTab === "verification" ? (
+        <div className="space-y-6 print:hidden">
+          {/* Verification Summary Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="bg-card-bg border border-emerald-500/20 bg-emerald-500/5 rounded-2xl p-4 shadow-sm">
+              <div className="text-xs font-medium text-emerald-600 dark:text-emerald-400 uppercase tracking-wider flex items-center justify-between">
+                <span>Verified Received</span>
+                <span>✓</span>
+              </div>
+              <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">
+                ₹{(summary?.verified_collected || 0).toLocaleString("en-IN")}
+              </div>
+              <div className="text-[11px] text-emerald-600/80 dark:text-emerald-400/80 mt-1">
+                {summary?.verified_count || 0} receipts verified
+              </div>
+            </div>
+
+            <div className="bg-card-bg border border-amber-500/20 bg-amber-500/5 rounded-2xl p-4 shadow-sm">
+              <div className="text-xs font-medium text-amber-600 dark:text-amber-400 uppercase tracking-wider flex items-center justify-between">
+                <span>Pending Verification</span>
+                <span>⏳</span>
+              </div>
+              <div className="text-2xl font-black text-amber-600 dark:text-amber-400 mt-1">
+                ₹{(summary?.pending_verification_collected || 0).toLocaleString("en-IN")}
+              </div>
+              <div className="text-[11px] text-amber-600/80 dark:text-amber-400/80 mt-1">
+                {summary?.pending_verification_count || 0} awaiting staff check
+              </div>
+            </div>
+
+            <div className="bg-card-bg border border-rose-500/20 bg-rose-500/5 rounded-2xl p-4 shadow-sm">
+              <div className="text-xs font-medium text-rose-600 dark:text-rose-400 uppercase tracking-wider flex items-center justify-between">
+                <span>Flagged Mismatch</span>
+                <span>⚠</span>
+              </div>
+              <div className="text-2xl font-black text-rose-600 dark:text-rose-400 mt-1">
+                ₹{(summary?.flagged_collected || 0).toLocaleString("en-IN")}
+              </div>
+              <div className="text-[11px] text-rose-600/80 dark:text-rose-400/80 mt-1">
+                {summary?.flagged_count || 0} flagged for follow-up
+              </div>
+            </div>
+          </div>
+
+          {verifyFeedback && (
+            <div
+              className={`rounded-xl px-4 py-3 text-xs font-semibold border ${
+                verifyFeedback.type === "error"
+                  ? "bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-400"
+                  : "bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
+              }`}
+            >
+              {verifyFeedback.message}
+            </div>
+          )}
+
+          {/* Verification Filter Pills */}
+          <div className="flex flex-wrap items-center gap-2">
+            {(
+              [
+                { id: "pending", label: `⏳ Pending (${summary?.pending_verification_count || 0})` },
+                { id: "online", label: `📱 Online / UPI (${summary?.online_count || 0})` },
+                { id: "verified", label: `✓ Verified (${summary?.verified_count || 0})` },
+                { id: "flagged", label: `⚠ Flagged (${summary?.flagged_count || 0})` },
+                { id: "all", label: `All (${payments.length})` },
+              ] as const
+            ).map((pill) => (
+              <button
+                key={pill.id}
+                onClick={() => setVerificationFilter(pill.id)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                  verificationFilter === pill.id
+                    ? "bg-text-main text-background border-text-main"
+                    : "bg-card-bg border-panel-border text-text-muted hover:text-text-main"
+                }`}
+              >
+                {pill.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Verification Table */}
+          <div className="bg-card-bg border border-panel-border rounded-2xl overflow-hidden shadow-sm">
+            {verificationPayments.length === 0 ? (
+              <div className="p-10 text-center text-sm text-text-muted">
+                No payments match this verification filter on {displayDateText}.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-panel-border bg-neutral-500/5 text-text-muted uppercase tracking-wider text-[10px]">
+                      <th className="py-3 px-4">Receipt & Time</th>
+                      <th className="py-3 px-4">Student</th>
+                      <th className="py-3 px-4">Seat</th>
+                      <th className="py-3 px-4">Mode</th>
+                      <th className="py-3 px-4">Amount</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4 text-right">Verify Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-panel-border">
+                    {verificationPayments.map((p) => {
+                      const status = p.verification_status || "pending";
+                      const isBusy = verifyingReceiptNo === p.receipt_no;
+                      return (
+                        <tr key={p.receipt_no} className="hover:bg-neutral-500/5 transition">
+                          <td className="py-3 px-4 font-mono font-semibold text-text-main">
+                            #{p.receipt_no}
+                            <div className="text-[10px] text-text-muted font-sans font-normal">
+                              {p.payment_time || "—"}
+                            </div>
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="font-semibold text-text-main">{p.student_name}</div>
+                            {p.student_phone && (
+                              <div className="text-[10px] text-text-muted">{p.student_phone}</div>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 font-semibold">
+                            {p.seat_number === 9999 ? "Floating" : `#${p.seat_number}`}
+                          </td>
+                          <td className="py-3 px-4">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                p.payment_mode === "online"
+                                  ? "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400"
+                                  : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                              }`}
+                            >
+                              {p.payment_mode === "online" ? "📱 Online" : "💵 Cash"}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 font-extrabold text-text-main">
+                            ₹{p.amount_paid.toLocaleString("en-IN")}
+                          </td>
+                          <td className="py-3 px-4">
+                            {status === "verified" && (
+                              <div>
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                                  ✓ Verified
+                                </span>
+                                {p.verified_by && (
+                                  <div className="text-[10px] text-text-muted mt-0.5">
+                                    by {p.verified_by}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                            {status === "flagged" && (
+                              <div>
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400">
+                                  ⚠ Flagged
+                                </span>
+                                {p.verification_note && (
+                                  <div className="text-[10px] text-rose-500 mt-0.5">
+                                    {p.verification_note}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                            {status === "pending" && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                                ⏳ Pending
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-right">
+                            <div className="flex items-center justify-end gap-1.5">
+                              {status !== "verified" && (
+                                <button
+                                  onClick={() => handleVerifyReceipt(p.receipt_no, "verified")}
+                                  disabled={isBusy}
+                                  className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition cursor-pointer disabled:opacity-50"
+                                >
+                                  {isBusy ? "..." : "✓ Verify"}
+                                </button>
+                              )}
+                              {status !== "flagged" && (
+                                <button
+                                  onClick={() => {
+                                    const note = window.prompt(
+                                      `Optional reason for flagging Receipt #${p.receipt_no}:`,
+                                      "UTR / bank credit mismatch"
+                                    );
+                                    if (note !== null) {
+                                      handleVerifyReceipt(p.receipt_no, "flagged", note);
+                                    }
+                                  }}
+                                  disabled={isBusy}
+                                  className="px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 text-[11px] font-bold transition cursor-pointer disabled:opacity-50"
+                                >
+                                  ⚠ Flag
+                                </button>
+                              )}
+                              {status !== "pending" && (
+                                <button
+                                  onClick={() => handleVerifyReceipt(p.receipt_no, "pending")}
+                                  disabled={isBusy}
+                                  className="px-2 py-1 rounded-lg bg-card-bg border border-panel-border text-text-muted hover:text-text-main text-[11px] font-semibold transition cursor-pointer disabled:opacity-50"
+                                >
+                                  ↺ Reset
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+        <>
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5 mb-6">
@@ -918,6 +1249,8 @@ export function CollectionsContent({ tenantSlug }: { tenantSlug?: string }) {
             </div>
           </div>
         </div>
+      )}
+        </>
       )}
 
       {/* Owner Edit Receipt Modal */}

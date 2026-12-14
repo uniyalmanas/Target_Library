@@ -236,6 +236,24 @@ export async function getLibraryBySlug(slug: string = DEFAULT_LIBRARY_SLUG): Pro
  * - For Target Library: defaults to "/lib-logo.png" if not explicitly changed.
  * - For any new/isolated library: returns custom logo_url, or null (NEVER "/lib-logo.png").
  */
+export async function resolveLibraryId(
+  slug?: string | null,
+  session?: { libraryId?: string; slug?: string } | null
+): Promise<string> {
+  if (!slug) {
+    return session?.libraryId || DEFAULT_LIBRARY_ID;
+  }
+  if (
+    session?.libraryId &&
+    session?.slug &&
+    session.slug.toLowerCase() === slug.toLowerCase()
+  ) {
+    return session.libraryId;
+  }
+  const lib = await getLibraryBySlug(slug);
+  return lib.id;
+}
+
 export function getEffectiveLogo(slug?: string | null, logoUrl?: string | null): string | null {
   if (isDemoSlug(slug)) {
     return null;

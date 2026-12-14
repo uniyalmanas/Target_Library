@@ -1,7 +1,7 @@
 import { getTodayIST, computeEndDate } from "@/lib/dates";
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
-import { getLibraryBySlug, DEFAULT_LIBRARY_ID, isDemoSlug } from "@/lib/tenant";
+import { resolveLibraryId, isDemoSlug } from "@/lib/tenant";
 import { getDemoDueFees } from "@/lib/demoData";
 import { requireStaff } from "@/lib/serverAuth";
 
@@ -19,14 +19,11 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: auth.error || "Staff authorization required." }, { status: auth.status || 401 });
     }
 
-    let libraryId = DEFAULT_LIBRARY_ID;
-    if (slug) {
-      try {
-        const lib = await getLibraryBySlug(slug);
-        libraryId = lib.id;
-      } catch {
-        // ignore
-      }
+    let libraryId: string;
+    try {
+      libraryId = await resolveLibraryId(slug, auth.session);
+    } catch {
+      return NextResponse.json({ error: "Library not found" }, { status: 404 });
     }
 
     const today = getTodayIST();
@@ -35,7 +32,7 @@ export async function GET(req: Request) {
     // 45-day cutoff window to ignore legacy archived receipts
     const cutoffDate = computeEndDate(today, -45);
 
-    // Fetch active receipts (to exclude renewed students or re-allocated seats)
+    // Fetch active & overdue receipts in parallel
     let activeQuery = supabase
       .from("receipts")
       .select("receipt_no, student_id, seat_id, subscription_type, shift_type, is_vacated, end_date")
@@ -43,27 +40,6 @@ export async function GET(req: Request) {
       .neq("is_vacated", true)
       .eq("library_id", libraryId);
 
-    let { data: activeReceipts, error: activeError } = await activeQuery;
-
-    if (activeError && (activeError.code === "42703" || activeError.message?.includes("is_vacated"))) {
-      let fallbackQuery = supabase
-        .from("receipts")
-        .select("receipt_no, student_id, seat_id, subscription_type, shift_type, end_date")
-        .gte("end_date", today)
-        .eq("library_id", libraryId);
-
-      const fallback = await fallbackQuery;
-      activeReceipts = fallback.data as any;
-      activeError = fallback.error;
-    }
-
-    if (activeError) {
-      return NextResponse.json({ error: activeError.message }, { status: 500 });
-    }
-
-    const validActive = (activeReceipts ?? []).filter((r) => (r as any).is_vacated !== true);
-
-    // Fetch overdue receipts within the 45-day window
     let overdueQuery = supabase
       .from("receipts")
       .select(
@@ -75,7 +51,25 @@ export async function GET(req: Request) {
       .eq("library_id", libraryId)
       .order("end_date", { ascending: false });
 
-    let overdueRes: any = await overdueQuery;
+    let [activeRes, overdueRes]: [any, any] = await Promise.all([activeQuery, overdueQuery]);
+    let activeReceipts = activeRes.data;
+    let activeError = activeRes.error;
+
+    if (activeError && (activeError.code === "42703" || activeError.message?.includes("is_vacated"))) {
+      const fallback = await supabase
+        .from("receipts")
+        .select("receipt_no, student_id, seat_id, subscription_type, shift_type, end_date")
+        .gte("end_date", today)
+        .eq("library_id", libraryId);
+      activeReceipts = fallback.data as any;
+      activeError = fallback.error;
+    }
+
+    if (activeError) {
+      return NextResponse.json({ error: activeError.message }, { status: 500 });
+    }
+
+    const validActive: any[] = (activeReceipts ?? []).filter((r: any) => r.is_vacated !== true);
 
     if (overdueRes.error && (overdueRes.error.code === "42703" || overdueRes.error.message?.includes("is_vacated"))) {
       overdueRes = await supabase

@@ -1,7 +1,7 @@
 import { getTodayIST } from "@/lib/dates";
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
-import { getLibraryBySlug, DEFAULT_LIBRARY_ID, isDemoSlug } from "@/lib/tenant";
+import { getLibraryBySlug, resolveLibraryId, DEFAULT_LIBRARY_ID, isDemoSlug } from "@/lib/tenant";
 import { getDemoExpenses } from "@/lib/demoData";
 import {
   getPersistentExpenses,
@@ -33,18 +33,36 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: auth.error || "Owner authorization required to view expenses." }, { status: auth.status || 401 });
     }
 
-    let libraryId = DEFAULT_LIBRARY_ID;
-    if (slug) {
-      try {
-        const lib = await getLibraryBySlug(slug);
-        libraryId = lib.id;
-      } catch {
-        // fallback
-      }
+    let libraryId: string;
+    try {
+      libraryId = await resolveLibraryId(slug, auth.session);
+    } catch {
+      return NextResponse.json({ error: "Library not found" }, { status: 404 });
     }
 
-    // 1. Fetch persistent expenses from cloud
-    const allExpenses = await getPersistentExpenses(slug, libraryId);
+    // Build Gross Collections query so it can run in parallel with expenses fetch
+    let receiptsQuery = supabase
+      .from("receipts")
+      .select("amount_paid, payment_mode, start_date, is_vacated")
+      .eq("library_id", libraryId);
+
+    if (month && month !== "all") {
+      const startOfMonth = `${month}-01`;
+      const [year, m] = month.split("-").map(Number);
+      const lastDay = new Date(year, m, 0).getDate();
+      const endOfMonth = `${month}-${String(lastDay).padStart(2, "0")}`;
+
+      receiptsQuery = receiptsQuery
+        .gte("start_date", startOfMonth)
+        .lte("start_date", endOfMonth);
+    }
+
+    // Run expenses and gross collections queries in parallel
+    const [allExpenses, receiptsRes] = await Promise.all([
+      getPersistentExpenses(slug, libraryId),
+      receiptsQuery,
+    ]);
+    const { data: receiptsData, error: receiptsError } = receiptsRes;
 
     // Filter by category
     let expenses = allExpenses;
@@ -73,25 +91,6 @@ export async function GET(req: Request) {
       const cat = e.category || "misc";
       by_category[cat] = (by_category[cat] || 0) + Number(e.amount || 0);
     }
-
-    // 2. Fetch Gross Collections from Receipts for the same period
-    let receiptsQuery = supabase
-      .from("receipts")
-      .select("amount_paid, payment_mode, start_date, is_vacated")
-      .eq("library_id", libraryId);
-
-    if (month && month !== "all") {
-      const startOfMonth = `${month}-01`;
-      const [year, m] = month.split("-").map(Number);
-      const lastDay = new Date(year, m, 0).getDate();
-      const endOfMonth = `${month}-${String(lastDay).padStart(2, "0")}`;
-
-      receiptsQuery = receiptsQuery
-        .gte("start_date", startOfMonth)
-        .lte("start_date", endOfMonth);
-    }
-
-    const { data: receiptsData, error: receiptsError } = await receiptsQuery;
 
     let gross_collections = 0;
     let cash_collections = 0;

@@ -30,7 +30,7 @@ export async function GET(req: Request) {
           configuredTotalSeats = librarySettings.total_seats;
         }
       } catch {
-        // ignore
+        return NextResponse.json({ error: "Library not found" }, { status: 404 });
       }
     } else {
       librarySettings = await getLibrarySettings(libraryId);

@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
-import { getLibraryBySlug, DEFAULT_LIBRARY_ID, isDemoSlug } from "@/lib/tenant";
+import { resolveLibraryId, isDemoSlug } from "@/lib/tenant";
 import { getDemoCollections } from "@/lib/demoData";
 import { requireStaff } from "@/lib/serverAuth";
+import { logAuditEvent } from "@/lib/auditLog";
 
 export async function GET(req: Request) {
   try {
@@ -35,14 +36,11 @@ export async function GET(req: Request) {
     const startUTC = new Date(`${targetDate}T00:00:00+05:30`).toISOString();
     const endUTC = new Date(`${targetDate}T23:59:59.999+05:30`).toISOString();
 
-    let libraryId = DEFAULT_LIBRARY_ID;
-    if (slug) {
-      try {
-        const lib = await getLibraryBySlug(slug);
-        libraryId = lib.id;
-      } catch {
-        // ignore
-      }
+    let libraryId: string;
+    try {
+      libraryId = await resolveLibraryId(slug, auth.session);
+    } catch {
+      return NextResponse.json({ error: "Library not found" }, { status: 404 });
     }
 
     // Query receipts on this day
@@ -59,6 +57,10 @@ export async function GET(req: Request) {
         expected_amount,
         fee_note,
         payment_mode,
+        verification_status,
+        verified_at,
+        verified_by,
+        verification_note,
         start_date,
         end_date,
         created_at,
@@ -78,8 +80,15 @@ export async function GET(req: Request) {
 
     let { data: receipts, error: receiptsError } = await query;
 
-    // Fallback if payment_mode column does not exist on DB yet
-    if (receiptsError && (receiptsError.code === "42703" || receiptsError.message?.includes("payment_mode") || receiptsError.message?.includes("expected_amount") || receiptsError.message?.includes("fee_note"))) {
+    // Fallback if payment_mode or verification_status columns do not exist on DB yet
+    if (
+      receiptsError &&
+      (receiptsError.code === "42703" ||
+        receiptsError.message?.includes("payment_mode") ||
+        receiptsError.message?.includes("expected_amount") ||
+        receiptsError.message?.includes("fee_note") ||
+        receiptsError.message?.includes("verification_status"))
+    ) {
       let retryQuery = supabase
         .from("receipts")
         .select(`
@@ -147,6 +156,12 @@ export async function GET(req: Request) {
     let newAdmissionsCount = 0;
     let renewalsCount = 0;
     let withSheetCount = 0;
+    let verifiedCollected = 0;
+    let pendingVerificationCollected = 0;
+    let flaggedCollected = 0;
+    let verifiedCount = 0;
+    let pendingVerificationCount = 0;
+    let flaggedCount = 0;
 
     const shiftCounts: Record<string, number> = {
       full_day: 0,
@@ -160,6 +175,20 @@ export async function GET(req: Request) {
       totalCollected += amount;
 
       const mode = (r as any).payment_mode === "online" ? "online" : "cash";
+      const rawStatus = (r as any).verification_status;
+      const verificationStatus: "pending" | "verified" | "flagged" =
+        rawStatus === "verified" || rawStatus === "flagged" ? rawStatus : "pending";
+
+      if (verificationStatus === "verified") {
+        verifiedCollected += amount;
+        verifiedCount++;
+      } else if (verificationStatus === "flagged") {
+        flaggedCollected += amount;
+        flaggedCount++;
+      } else {
+        pendingVerificationCollected += amount;
+        pendingVerificationCount++;
+      }
       if (mode === "online") {
         onlineCollected += amount;
         onlineCount++;
@@ -224,6 +253,10 @@ export async function GET(req: Request) {
         expected_amount: (r as any).expected_amount ?? null,
         fee_note: (r as any).fee_note ?? null,
         payment_mode: mode,
+        verification_status: verificationStatus,
+        verified_at: (r as any).verified_at ?? null,
+        verified_by: (r as any).verified_by ?? null,
+        verification_note: (r as any).verification_note ?? null,
         start_date: r.start_date,
         end_date: r.end_date,
         created_at: r.created_at,
@@ -245,10 +278,95 @@ export async function GET(req: Request) {
         new_admissions_count: newAdmissionsCount,
         renewals_count: renewalsCount,
         with_sheet_count: withSheetCount,
+        verified_collected: verifiedCollected,
+        pending_verification_collected: pendingVerificationCollected,
+        flagged_collected: flaggedCollected,
+        verified_count: verifiedCount,
+        pending_verification_count: pendingVerificationCount,
+        flagged_count: flaggedCount,
         shift_counts: shiftCounts,
       },
       payments: formattedList,
     });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Internal server error";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
+/**
+ * PATCH /api/collections
+ * Verify or flag a daily fee receipt payment (Fee Verification tab)
+ */
+export async function PATCH(req: Request) {
+  try {
+    const body = await req.json();
+    const { slug, receipt_no, status, verification_note } = body;
+
+    if (!receipt_no || !["pending", "verified", "flagged"].includes(status)) {
+      return NextResponse.json(
+        { error: "Valid receipt_no and status (pending | verified | flagged) are required." },
+        { status: 400 }
+      );
+    }
+
+    const auth = requireStaff(req, slug || undefined);
+    if (!auth.authorized) {
+      return NextResponse.json(
+        { error: auth.error || "Staff authorization required." },
+        { status: auth.status || 401 }
+      );
+    }
+
+    let libraryId: string;
+    try {
+      libraryId = await resolveLibraryId(slug, auth.session);
+    } catch {
+      return NextResponse.json({ error: "Library not found" }, { status: 404 });
+    }
+
+    const verifier =
+      auth.session?.fullName ||
+      auth.session?.username ||
+      auth.session?.role ||
+      "staff";
+
+    const updatePayload = {
+      verification_status: status,
+      verified_at: status === "pending" ? null : new Date().toISOString(),
+      verified_by: status === "pending" ? null : verifier,
+      verification_note: typeof verification_note === "string" ? verification_note.trim() || null : null,
+    };
+
+    const { data, error } = await supabase
+      .from("receipts")
+      .update(updatePayload)
+      .eq("receipt_no", Number(receipt_no))
+      .eq("library_id", libraryId)
+      .select("receipt_no, verification_status, verified_at, verified_by, verification_note")
+      .single();
+
+    if (error) {
+      if (error.code === "42703" || error.message?.includes("verification_status")) {
+        return NextResponse.json(
+          { error: "Fee verification columns not yet migrated. Please run supabase/ADD_FEE_VERIFICATION.sql in Supabase." },
+          { status: 400 }
+        );
+      }
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    await logAuditEvent(supabase, {
+      libraryId,
+      actorRole: auth.session?.role || "staff",
+      action: "RECEIPT_EDITED",
+      entityType: "receipt",
+      entityId: receipt_no,
+      summary: `Fee verification updated for Receipt #${receipt_no} -> ${status.toUpperCase()}`,
+      afterData: updatePayload,
+    });
+
+    return NextResponse.json({ success: true, receipt: data });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Internal server error";
     return NextResponse.json({ error: message }, { status: 500 });

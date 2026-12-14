@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, Suspense } from "react";
+import useSWR from "swr";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { getStoredSession, setStoredSession, isSuperAdminAuthenticated, isOwnerAuthorizedForSlug } from "@/lib/auth";
@@ -65,15 +66,36 @@ export function DashboardInner({ tenantSlug }: { tenantSlug?: string }) {
     setCheckingOwner(false);
   }, [slug]);
 
+  const { data: statsData } = useSWR(
+    isOwnerAuthenticated ? `/api/dashboard?slug=${encodeURIComponent(slug)}` : null,
+    async (url: string) => {
+      const session = getStoredSession();
+      const authHeaders: Record<string, string> = {};
+      if (session?.token) authHeaders["Authorization"] = `Bearer ${session.token}`;
+      const res = await fetch(url, { headers: authHeaders, credentials: "same-origin" });
+      return res.json();
+    }
+  );
+
+  const { data: seatsData, isLoading: seatsLoading } = useSWR(
+    isOwnerAuthenticated ? `/api/seats?slug=${encodeURIComponent(slug)}` : null
+  );
+
+  useEffect(() => {
+    if (statsData) setStats(statsData);
+  }, [statsData]);
+
+  useEffect(() => {
+    if (seatsData) {
+      setSeats(Array.isArray(seatsData) ? seatsData : []);
+      setLoadingSeats(false);
+    } else if (!seatsLoading && isOwnerAuthenticated) {
+      setLoadingSeats(false);
+    }
+  }, [seatsData, seatsLoading, isOwnerAuthenticated]);
+
   useEffect(() => {
     if (!isOwnerAuthenticated) return;
-    const ownerAuth = sessionStorage.getItem("target_lib_owner_auth") || localStorage.getItem("target_lib_owner_auth");
-
-    fetch(`/api/dashboard?slug=${encodeURIComponent(slug)}`, {
-      headers: { "x-owner-auth": ownerAuth || "true" }
-    })
-      .then((r) => r.json())
-      .then(setStats);
 
     fetchLibrarySettingsCached(slug)
       .then((data) => {
@@ -82,13 +104,6 @@ export function DashboardInner({ tenantSlug }: { tenantSlug?: string }) {
         }
       })
       .catch(() => {});
-
-    fetch(`/api/seats?slug=${encodeURIComponent(slug)}`)
-      .then((r) => r.json())
-      .then((data) => {
-        setSeats(Array.isArray(data) ? data : []);
-        setLoadingSeats(false);
-      });
   }, [isOwnerAuthenticated, slug]);
 
   if (checkingOwner) {

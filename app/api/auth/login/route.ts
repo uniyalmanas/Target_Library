@@ -2,16 +2,16 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { supabase } from "@/lib/supabase";
 import { getLibraryBySlug, DEFAULT_LIBRARY_SLUG, FALLBACK_TARGET_LIBRARY } from "@/lib/tenant";
-import { createSessionToken } from "@/lib/serverAuth";
-import { checkRateLimit, recordFailedAttempt, resetRateLimit, getClientIp } from "@/lib/rateLimit";
+import { createSessionToken, safeCompare } from "@/lib/serverAuth";
+import { checkSharedRateLimit, recordSharedFailedAttempt, resetSharedRateLimit, getClientIp } from "@/lib/rateLimit";
 import { isEmailProviderConfigured, sendOtpEmail } from "@/lib/mailer";
 import { createOtpChallengeToken, generateOtpCode, isTrustedDevice, maskEmail } from "@/lib/otpAuth";
 
 export const dynamic = "force-dynamic";
 
-function respondWithSession(user: any, rateLimitKey?: string) {
+async function respondWithSession(user: any, rateLimitKey?: string) {
   if (rateLimitKey) {
-    resetRateLimit(rateLimitKey);
+    await resetSharedRateLimit(rateLimitKey);
   }
   const token = createSessionToken({
     role: user.role,
@@ -53,7 +53,7 @@ async function completeLoginOrChallenge(
     !isTrustedDevice(req, { email: ownerEmail, slug: library.slug, role: "owner" })
   ) {
     if (rateLimitKey) {
-      resetRateLimit(rateLimitKey);
+      await resetSharedRateLimit(rateLimitKey);
     }
     const otp = generateOtpCode();
     const otpChallengeToken = createOtpChallengeToken({
@@ -106,7 +106,7 @@ export async function POST(req: Request) {
     const rateLimitKey = `login:${clientIp}:${slug}:${role}`;
 
     // Rate Limiting: Lock out after 5 consecutive failed attempts
-    const rateCheck = checkRateLimit(rateLimitKey, { maxAttempts: 5, lockoutDurationMs: 15 * 60 * 1000 });
+    const rateCheck = await checkSharedRateLimit(rateLimitKey, { maxAttempts: 5, lockoutDurationMs: 15 * 60 * 1000 });
     if (!rateCheck.allowed) {
       return NextResponse.json(
         { error: `Too many failed login attempts. Temporarily locked for security. Please try again in ${rateCheck.retryAfterSeconds}s.` },
@@ -116,7 +116,7 @@ export async function POST(req: Request) {
 
     // 1. SuperAdmin (Founder) Master Passcode Detection
     const founderPass = process.env.FOUNDER_MASTER_PASSWORD;
-    const isFounderMasterPass = founderPass ? cleanPassword === founderPass : false;
+    const isFounderMasterPass = founderPass ? safeCompare(cleanPassword, founderPass) : false;
 
     // SuperAdmin portal login
     if (role === "superadmin") {
@@ -130,7 +130,7 @@ export async function POST(req: Request) {
         }, rateLimitKey);
       }
 
-      recordFailedAttempt(rateLimitKey);
+      await recordSharedFailedAttempt(rateLimitKey);
       return NextResponse.json(
         { error: "Invalid SaaS Founder password" },
         { status: 401 }
@@ -269,7 +269,7 @@ export async function POST(req: Request) {
       }
     }
 
-    recordFailedAttempt(rateLimitKey);
+    await recordSharedFailedAttempt(rateLimitKey);
     return NextResponse.json(
       { error: "Incorrect passcode. Please verify your password." },
       { status: 401 }

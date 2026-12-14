@@ -1,4 +1,5 @@
 import { SupabaseClient } from "@supabase/supabase-js";
+import { after } from "next/server";
 
 export type AuditAction =
   | "RECEIPT_CREATED"
@@ -31,18 +32,27 @@ export async function logAuditEvent(
   supabase: SupabaseClient,
   input: AuditLogInput
 ): Promise<void> {
+  const writeLog = async () => {
+    try {
+      await supabase.from("audit_logs").insert({
+        library_id: input.libraryId,
+        actor_role: input.actorRole || "staff",
+        action: input.action,
+        entity_type: input.entityType,
+        entity_id: input.entityId !== undefined && input.entityId !== null ? String(input.entityId) : null,
+        summary: input.summary,
+        before_data: input.beforeData || null,
+        after_data: input.afterData || null,
+      });
+    } catch {
+      // Non-blocking fallback
+    }
+  };
+
   try {
-    await supabase.from("audit_logs").insert({
-      library_id: input.libraryId,
-      actor_role: input.actorRole || "staff",
-      action: input.action,
-      entity_type: input.entityType,
-      entity_id: input.entityId !== undefined && input.entityId !== null ? String(input.entityId) : null,
-      summary: input.summary,
-      before_data: input.beforeData || null,
-      after_data: input.afterData || null,
-    });
+    after(writeLog);
   } catch {
-    // Non-blocking fallback
+    // Fallback when called outside a Next.js request lifecycle (e.g., tests/scripts)
+    await writeLog();
   }
 }

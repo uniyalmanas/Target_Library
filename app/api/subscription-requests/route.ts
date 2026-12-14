@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { getLibraryBySlug, isDemoSlug } from "@/lib/tenant";
-import { requireSuperAdmin, requireOwner } from "@/lib/serverAuth";
+import { requireSuperAdmin, requireOwner, requireStaff } from "@/lib/serverAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +25,14 @@ export async function GET(req: Request) {
     }
 
     if (slug) {
+      const auth = requireStaff(req, slug);
+      if (!auth.authorized) {
+        return NextResponse.json(
+          { error: auth.error || "Staff authorization required." },
+          { status: auth.status || 401 }
+        );
+      }
+
       const { data, error } = await supabase
         .from("subscription_requests")
         .select("*")

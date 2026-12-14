@@ -1,9 +1,10 @@
 import { computeEndDate } from "@/lib/dates";
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
-import { getLibraryBySlug, getLibrarySettings, isDemoSlug, DEFAULT_SHIFTS } from "@/lib/tenant";
+import { resolveLibraryId, getLibrarySettings, isDemoSlug, DEFAULT_SHIFTS } from "@/lib/tenant";
 import { getDemoSeats } from "@/lib/demoData";
 import { computeSeatStatus, sortShiftsChronologically } from "@/lib/shifts";
+import { requireStaff } from "@/lib/serverAuth";
 
 // Returns seats, each annotated with whether it's currently occupied
 // (an active receipt with end_date >= today) and by whom.
@@ -20,8 +21,20 @@ export async function GET(req: Request) {
       return NextResponse.json(getDemoSeats());
     }
 
-    const library = slug ? await getLibraryBySlug(slug) : null;
-    const libraryId = library?.id || "00000000-0000-0000-0000-000000000001";
+    const auth = requireStaff(req, slug || undefined);
+    if (!auth.authorized) {
+      return NextResponse.json(
+        { error: auth.error || "Staff authentication required." },
+        { status: auth.status || 401 }
+      );
+    }
+
+    let libraryId: string;
+    try {
+      libraryId = await resolveLibraryId(slug, auth.session);
+    } catch {
+      return NextResponse.json({ error: "Library not found" }, { status: 404 });
+    }
 
     // Indian Standard Time (IST) today
     const now = new Date();

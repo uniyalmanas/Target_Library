@@ -359,7 +359,7 @@ function SignupContent() {
             Register Your Library
           </h1>
           <p className="text-xs text-text-muted">
-            Start your <span className="text-rose-600 dark:text-rose-400 font-bold">7-Day Free Trial</span>. Set up in 60 seconds with zero credit card required.
+            Start your <span className="text-rose-600 dark:text-rose-400 font-bold">21-Day Free Trial</span>. Set up in 60 seconds with zero credit card required.
           </p>
         </div>
 

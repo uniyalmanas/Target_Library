@@ -49,9 +49,9 @@ export async function getPersistentExpenses(slug: string = "target-library", lib
       .select("*")
       .order("created_at", { ascending: false });
 
-    // Filter by clinic_slug or library_id
+    // Filter strictly by clinic_slug so null-slug rows never leak across tenants
     if (slug) {
-      query = query.or(`clinic_slug.eq.${slug},clinic_slug.is.null`);
+      query = query.eq("clinic_slug", slug);
     }
 
     const { data, error } = await query;

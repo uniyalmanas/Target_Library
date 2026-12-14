@@ -295,15 +295,6 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
     if (session?.token) {
       reqHeaders["Authorization"] = `Bearer ${session.token}`;
     }
-    const isOwnerAuth =
-      typeof window !== "undefined" &&
-      (localStorage.getItem("target_lib_owner_auth") === "true" ||
-        sessionStorage.getItem("target_lib_owner_auth") === "true" ||
-        session?.role === "owner" ||
-        session?.isMaster);
-    if (isOwnerAuth) {
-      reqHeaders["x-owner-auth"] = "TargetOwner2026";
-    }
 
     const res = await fetch("/api/receipts", {
       method: "POST",

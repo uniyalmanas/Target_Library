@@ -117,15 +117,6 @@ export function MemberProfileContent({
     try {
       const reqHeaders: Record<string, string> = { "Content-Type": "application/json" };
       if (session?.token) reqHeaders["Authorization"] = `Bearer ${session.token}`;
-      if (
-        typeof window !== "undefined" &&
-        (localStorage.getItem("target_lib_owner_auth") === "true" ||
-          sessionStorage.getItem("target_lib_owner_auth") === "true" ||
-          session?.role === "owner" ||
-          session?.isMaster)
-      ) {
-        reqHeaders["x-owner-auth"] = "TargetOwner2026";
-      }
 
       const res = await fetch(`/api/members/${member.student_id}`, {
         method: "PATCH",

@@ -1,6 +1,9 @@
+import { supabase } from "@/lib/supabase";
+
 /**
- * In-memory sliding window rate limiter & brute-force protection.
- * Protects login, registration, and sensitive endpoints against credential stuffing and DoS.
+ * Sliding window rate limiter & brute-force protection.
+ * Uses Supabase `rate_limits` table when available for cross-instance Vercel serverless consistency,
+ * with automatic in-memory fallback.
  */
 
 interface RateLimitRecord {
@@ -141,4 +144,146 @@ export function getClientIp(req: Request): string {
     return realIp.trim();
   }
   return "127.0.0.1";
+}
+
+export interface RateLimitResult {
+  allowed: boolean;
+  remaining: number;
+  retryAfterSeconds?: number;
+}
+
+/**
+ * Serverless-safe shared rate limit check (Supabase-backed with in-memory fallback).
+ */
+export async function checkSharedRateLimit(
+  key: string,
+  options: RateLimitOptions = {}
+): Promise<RateLimitResult> {
+  const maxAttempts = options.maxAttempts || 5;
+  const lockoutDurationMs = options.lockoutDurationMs || 15 * 60 * 1000;
+  const now = Date.now();
+
+  try {
+    const { data, error } = await supabase
+      .from("rate_limits")
+      .select("count, reset_at, locked_until")
+      .eq("key", key)
+      .maybeSingle();
+
+    if (error) {
+      return checkRateLimit(key, options);
+    }
+
+    if (!data) {
+      return { allowed: true, remaining: maxAttempts };
+    }
+
+    if (data.locked_until && now < Number(data.locked_until)) {
+      return {
+        allowed: false,
+        remaining: 0,
+        retryAfterSeconds: Math.ceil((Number(data.locked_until) - now) / 1000),
+      };
+    }
+
+    if (now > Number(data.reset_at)) {
+      await supabase.from("rate_limits").delete().eq("key", key);
+      return { allowed: true, remaining: maxAttempts };
+    }
+
+    if (data.count >= maxAttempts) {
+      const lockedUntil = now + lockoutDurationMs;
+      await supabase
+        .from("rate_limits")
+        .update({ locked_until: lockedUntil, updated_at: new Date().toISOString() })
+        .eq("key", key);
+      return {
+        allowed: false,
+        remaining: 0,
+        retryAfterSeconds: Math.ceil(lockoutDurationMs / 1000),
+      };
+    }
+
+    return {
+      allowed: true,
+      remaining: Math.max(0, maxAttempts - data.count),
+    };
+  } catch {
+    return checkRateLimit(key, options);
+  }
+}
+
+/**
+ * Records a failed attempt in the shared Supabase store (with in-memory fallback).
+ */
+export async function recordSharedFailedAttempt(
+  key: string,
+  options: RateLimitOptions = {}
+): Promise<RateLimitResult> {
+  const windowMs = options.windowMs || 15 * 60 * 1000;
+  const maxAttempts = options.maxAttempts || 5;
+  const lockoutDurationMs = options.lockoutDurationMs || 15 * 60 * 1000;
+  const now = Date.now();
+
+  try {
+    const { data, error } = await supabase
+      .from("rate_limits")
+      .select("count, reset_at")
+      .eq("key", key)
+      .maybeSingle();
+
+    if (error) {
+      return recordFailedAttempt(key, options);
+    }
+
+    if (!data || now > Number(data.reset_at)) {
+      await supabase.from("rate_limits").upsert({
+        key,
+        count: 1,
+        reset_at: now + windowMs,
+        locked_until: null,
+        updated_at: new Date().toISOString(),
+      });
+      return { allowed: true, remaining: maxAttempts - 1 };
+    }
+
+    const nextCount = Number(data.count) + 1;
+    const lockedUntil = nextCount >= maxAttempts ? now + lockoutDurationMs : null;
+
+    await supabase
+      .from("rate_limits")
+      .update({
+        count: nextCount,
+        locked_until: lockedUntil,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("key", key);
+
+    if (lockedUntil) {
+      return {
+        allowed: false,
+        remaining: 0,
+        retryAfterSeconds: Math.ceil(lockoutDurationMs / 1000),
+      };
+    }
+
+    return {
+      allowed: true,
+      remaining: Math.max(0, maxAttempts - nextCount),
+    };
+  } catch {
+    return recordFailedAttempt(key, options);
+  }
+}
+
+/**
+ * Resets the shared attempt counter upon successful authentication.
+ */
+export async function resetSharedRateLimit(key: string): Promise<void> {
+  resetRateLimit(key);
+  try {
+    await supabase.from("rate_limits").delete().eq("key", key);
+  } catch {
+    // ignore fallback
+  }
 }

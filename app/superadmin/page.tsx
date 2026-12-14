@@ -573,7 +573,7 @@ export default function SuperAdminPage() {
   }, [subRequests]);
 
   // Stats Calculations: Only count verified paid active subscriptions toward MRR
-  // Free 7-day trials (like testing-library-1) have NOT paid fees and do not inflate MRR!
+  // Free 21-day trials (like testing-library-1) have NOT paid fees and do not inflate MRR!
   const stats = useMemo(() => {
     const total = libraries.length;
 
@@ -1105,7 +1105,7 @@ export default function SuperAdminPage() {
 
         <div className="bg-card-bg border border-amber-500/20 bg-amber-500/5 rounded-2xl p-4 shadow-sm">
           <div className="text-xs font-medium text-amber-600 dark:text-amber-400 uppercase tracking-wider flex items-center justify-between">
-            <span>Testing / 7-Day Trials</span>
+            <span>Testing / 21-Day Trials</span>
             <span>🧪</span>
           </div>
           <div className="text-3xl font-black mt-1 text-amber-600 dark:text-amber-400">
@@ -1475,7 +1475,7 @@ export default function SuperAdminPage() {
                           ) : access.status === "trial" ? (
                             <span className="inline-flex items-center gap-1.5 bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 text-[11px] font-bold px-2.5 py-0.5 rounded-full">
                               <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
-                              🟡 7-DAY TRIAL ({access.trialDaysRemaining}d left)
+                              🟡 21-DAY TRIAL ({access.trialDaysRemaining}d left)
                             </span>
                           ) : access.status === "trial_expired" ? (
                             <span className="inline-flex items-center gap-1 bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-500/30 text-[11px] font-bold px-2.5 py-0.5 rounded-full">
@@ -1512,11 +1512,11 @@ export default function SuperAdminPage() {
                             </button>
 
                             <button
-                              onClick={() => handleExtendTrial(lib, 7)}
+                              onClick={() => handleExtendTrial(lib, 21)}
                               className="px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/20 text-[11px] font-bold transition cursor-pointer"
-                              title="Extend or reset free trial by 7 days"
+                              title="Extend or reset free trial by 21 days"
                             >
-                              ⏳ +7d Trial
+                              ⏳ +21d Trial
                             </button>
 
                             {!lib.is_lifetime_fixed && (

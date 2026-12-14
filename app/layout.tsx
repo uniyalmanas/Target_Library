@@ -4,6 +4,7 @@ import HeaderNavbar from "@/lib/HeaderNavbar";
 import TenantFooter from "@/lib/TenantFooter";
 import AuthGate from "@/lib/AuthGate";
 import PWAInstallPrompt from "@/lib/PWAInstallPrompt";
+import SWRProvider from "@/lib/SWRProvider";
 import "./globals.css";
 
 const jakarta = Plus_Jakarta_Sans({
@@ -102,7 +103,9 @@ export default function RootLayout({
         
         <HeaderNavbar />
         <main className="w-full flex-1 relative z-10 flex flex-col">
-          <AuthGate>{children}</AuthGate>
+          <SWRProvider>
+            <AuthGate>{children}</AuthGate>
+          </SWRProvider>
         </main>
         
         <TenantFooter />

@@ -2,6 +2,7 @@
 import { getTodayIST } from "@/lib/dates";
 
 import { useState, useEffect, Suspense, useCallback } from "react";
+import useSWR from "swr";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { getStoredSession } from "@/lib/auth";
@@ -89,25 +90,27 @@ export function MembersContent({ tenantSlug }: { tenantSlug?: string }) {
       .catch(() => {});
   }, [slug]);
 
-  // Fetch vacated students when Left tab is opened or on mount
-  const fetchLeftStudents = useCallback(async () => {
-    setLoadingLeft(true);
-    try {
-      const res = await fetch(`/api/members?slug=${encodeURIComponent(slug)}&left_this_month=true`);
-      const data = await res.json();
-      setLeftStudents(Array.isArray(data) ? data : []);
-      setLeftLoaded(true);
-    } catch {
-      // ignore
-    } finally {
-      setLoadingLeft(false);
-    }
-  }, [slug]);
+  const {
+    data: leftData,
+    isLoading: swrLeftLoading,
+    mutate: mutateLeftStudents,
+  } = useSWR(`/api/members?slug=${encodeURIComponent(slug)}&left_this_month=true`);
 
   useEffect(() => {
-    // Pre-fetch count in background
-    fetchLeftStudents();
-  }, [fetchLeftStudents]);
+    if (leftData) {
+      setLeftStudents(Array.isArray(leftData) ? leftData : []);
+      setLeftLoaded(true);
+      setLoadingLeft(false);
+    } else if (!swrLeftLoading) {
+      setLoadingLeft(false);
+    }
+  }, [leftData, swrLeftLoading]);
+
+  const fetchLeftStudents = useCallback(async () => {
+    setLoadingLeft(true);
+    await mutateLeftStudents();
+    setLoadingLeft(false);
+  }, [mutateLeftStudents]);
 
   async function handleSearch(e: React.FormEvent) {
     e.preventDefault();

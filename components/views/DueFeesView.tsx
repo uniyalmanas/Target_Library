@@ -3,6 +3,7 @@
 import { getTodayIST } from "@/lib/dates";
 
 import { Suspense, useEffect, useState, useMemo } from "react";
+import useSWR from "swr";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import EditReceiptModal, { EditableReceipt } from "@/lib/EditReceiptModal";
@@ -96,28 +97,29 @@ export function DueFeesContent({ tenantSlug }: { tenantSlug?: string }) {
       .catch(() => {});
   }, [slug]);
 
-  const fetchDueFees = async (isRefresh = false) => {
-    if (isRefresh) setRefreshing(true);
-    else setLoading(true);
-
-    try {
-      const res = await fetch(`/api/due-fees?slug=${encodeURIComponent(slug)}`);
-      if (res.ok) {
-        const data = await res.json();
-        setCandidates(data.candidates || []);
-        setSummary(data.summary || null);
-      }
-    } catch (err) {
-      console.error("Failed to fetch due fees:", err);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  };
+  const {
+    data: dueData,
+    isLoading: swrLoading,
+    isValidating: swrValidating,
+    mutate: mutateDueFees,
+  } = useSWR(`/api/due-fees?slug=${encodeURIComponent(slug)}`);
 
   useEffect(() => {
-    fetchDueFees();
-  }, [slug]);
+    if (dueData) {
+      setCandidates(dueData.candidates || []);
+      setSummary(dueData.summary || null);
+      setLoading(false);
+    } else if (!swrLoading) {
+      setLoading(false);
+    }
+    setRefreshing(swrValidating && !swrLoading);
+  }, [dueData, swrLoading, swrValidating]);
+
+  const fetchDueFees = async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true);
+    await mutateDueFees();
+    setRefreshing(false);
+  };
 
   const shiftLabel = (shift: string | null, subType: string) => {
     return getShiftDisplayLabel(

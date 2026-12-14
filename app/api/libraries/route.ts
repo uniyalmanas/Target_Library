@@ -8,28 +8,47 @@ import { verifyVerifiedEmailToken } from "@/lib/otpAuth";
 
 export const dynamic = "force-dynamic";
 
+const PUBLIC_LIBRARY_FIELDS =
+  "id, slug, name, city, logo_url, subscription_status, trial_ends_at, subscription_ends_at";
+
+function sanitizePublicLibrary(lib: Record<string, any>) {
+  return {
+    id: lib.id,
+    slug: lib.slug,
+    name: lib.name,
+    city: lib.city,
+    logo_url: lib.logo_url ?? null,
+    subscription_status: lib.subscription_status,
+    trial_ends_at: lib.trial_ends_at ?? null,
+    subscription_ends_at: lib.subscription_ends_at ?? null,
+  };
+}
+
 /**
  * GET /api/libraries
  * Query parameters:
  *  - slug: fetch specific library by slug
- *  - all: if 'true', returns full list for SuperAdmin
+ *  - all: if 'true', returns full list for SuperAdmin (or public directory fields for login)
  */
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const slug = searchParams.get("slug");
     const isAll = searchParams.get("all") === "true";
+    const isSuper = requireSuperAdmin(req).authorized;
 
     if (slug) {
       const { data, error } = await supabase
         .from("libraries")
-        .select("*")
+        .select(isSuper ? "*" : PUBLIC_LIBRARY_FIELDS)
         .eq("slug", slug)
         .single();
 
       if (error || !data) {
         if (slug === DEFAULT_LIBRARY_SLUG) {
-          return NextResponse.json({ library: FALLBACK_TARGET_LIBRARY });
+          return NextResponse.json({
+            library: isSuper ? FALLBACK_TARGET_LIBRARY : sanitizePublicLibrary(FALLBACK_TARGET_LIBRARY),
+          });
         }
         return NextResponse.json({ error: "Library not found" }, { status: 404 });
       }
@@ -38,28 +57,39 @@ export async function GET(req: Request) {
     }
 
     if (isAll) {
-      const { data, error } = await supabase
-        .from("libraries")
-        .select(`
+      const selectQuery = isSuper
+        ? `
           *,
           library_settings (
             total_seats,
             has_sheet_enabled
           )
-        `)
+        `
+        : PUBLIC_LIBRARY_FIELDS;
+
+      const { data, error } = await supabase
+        .from("libraries")
+        .select(selectQuery)
         .neq("slug", "platform-config")
         .not("slug", "like", "sys-%")
         .order("created_at", { ascending: false });
 
       if (error) {
-        // If table doesn't exist yet, return Target Library fallback array
-        return NextResponse.json({ libraries: [FALLBACK_TARGET_LIBRARY] });
+        const fallback = isSuper
+          ? FALLBACK_TARGET_LIBRARY
+          : sanitizePublicLibrary(FALLBACK_TARGET_LIBRARY);
+        return NextResponse.json({ libraries: [fallback] });
       }
 
-      return NextResponse.json({ libraries: data || [FALLBACK_TARGET_LIBRARY] });
+      const fallback = isSuper
+        ? FALLBACK_TARGET_LIBRARY
+        : sanitizePublicLibrary(FALLBACK_TARGET_LIBRARY);
+      return NextResponse.json({ libraries: data || [fallback] });
     }
 
-    return NextResponse.json({ library: FALLBACK_TARGET_LIBRARY });
+    return NextResponse.json({
+      library: isSuper ? FALLBACK_TARGET_LIBRARY : sanitizePublicLibrary(FALLBACK_TARGET_LIBRARY),
+    });
   } catch (err: unknown) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Failed to load library" },
@@ -101,12 +131,21 @@ export async function POST(req: Request) {
       owner_email,
       google_access_token,
       verified_email_token,
-      owner_password = "OwnerPass2026",
-      staff_password = "StaffPass2026",
+      owner_password,
+      staff_password,
     } = body;
 
     if (!name || !slug) {
       return NextResponse.json({ error: "Library name and slug are required" }, { status: 400 });
+    }
+
+    const rawOwnerPass = typeof owner_password === "string" ? owner_password.trim() : "";
+    const rawStaffPass = typeof staff_password === "string" ? staff_password.trim() : "";
+    if (rawOwnerPass.length < 6 || rawStaffPass.length < 6) {
+      return NextResponse.json(
+        { error: "Owner and Staff passwords are required and must be at least 6 characters." },
+        { status: 400 }
+      );
     }
 
     // Optional cryptographic verification if onboarding via Google OAuth
@@ -162,7 +201,7 @@ export async function POST(req: Request) {
       upi_id: upi_id || null,
       upi_name: upi_name || name,
       subscription_status: "trial",
-      trial_ends_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+      trial_ends_at: new Date(Date.now() + 21 * 24 * 60 * 60 * 1000).toISOString(),
       subscription_ends_at: null,
     };
     if (effectiveOwnerEmail) {
@@ -200,8 +239,6 @@ export async function POST(req: Request) {
     });
 
     // 3. Create default Owner and Staff accounts with bcrypt hash
-    const rawOwnerPass = (typeof owner_password === "string" && owner_password.trim()) || "OwnerPass2026";
-    const rawStaffPass = (typeof staff_password === "string" && staff_password.trim()) || "StaffPass2026";
     const [hashedOwner, hashedStaff] = await Promise.all([
       bcrypt.hash(rawOwnerPass, 10),
       bcrypt.hash(rawStaffPass, 10),

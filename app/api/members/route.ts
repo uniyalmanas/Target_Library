@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
-import { getLibraryBySlug, isDemoSlug } from "@/lib/tenant";
+import { resolveLibraryId, isDemoSlug } from "@/lib/tenant";
 import { getDemoMembers } from "@/lib/demoData";
 import { getTodayIST } from "@/lib/dates";
 import { requireStaff } from "@/lib/serverAuth";
@@ -17,19 +17,20 @@ export async function GET(req: Request) {
     searchParams.get("filter") === "left_this_month";
 
   let libraryId = "00000000-0000-0000-0000-000000000001";
+  let authSession: { libraryId?: string; slug?: string } | undefined;
   if (!isDemoSlug(slug)) {
     const auth = requireStaff(req, slug || undefined);
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error || "Staff authentication required." }, { status: auth.status || 401 });
     }
+    authSession = auth.session;
   }
 
   if (slug) {
     try {
-      const lib = await getLibraryBySlug(slug);
-      libraryId = lib.id;
+      libraryId = await resolveLibraryId(slug, authSession);
     } catch {
-      // fallback
+      return NextResponse.json({ error: "Library not found" }, { status: 404 });
     }
   }
 

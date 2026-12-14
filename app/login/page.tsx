@@ -722,7 +722,7 @@ function LoginContent() {
               href="/signup"
               className="font-bold text-rose-600 dark:text-rose-400 hover:underline"
             >
-              Register as a New Library (7-Day Free Trial) &rarr;
+              Register as a New Library (21-Day Free Trial) &rarr;
             </Link>
           </div>
         </div>
@@ -953,7 +953,7 @@ function LoginContent() {
                   onClick={() => setShowDirectoryModal(false)}
                   className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs shadow-sm transition active:scale-95"
                 >
-                  <span>+ Register &ldquo;{directorySearch}&rdquo; (7-Day Trial)</span>
+                  <span>+ Register &ldquo;{directorySearch}&rdquo; (21-Day Trial)</span>
                   <span>&rarr;</span>
                 </Link>
               </div>

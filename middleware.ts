@@ -30,7 +30,65 @@ const KNOWN_CUSTOM_DOMAINS: Record<string, string> = {
   "demo.thetargetlibrary.in": "demo-library",
 };
 
-export function middleware(req: NextRequest) {
+// Edge in-memory cache for dynamic custom domain / subdomain lookups (60s TTL)
+const dynamicDomainCache = new Map<string, { slug: string | null; expires: number }>();
+const DOMAIN_CACHE_TTL_MS = 60 * 1000;
+
+async function resolveDynamicTenantSlug(host: string, candidateSub?: string): Promise<string | null> {
+  const cacheKey = candidateSub ? `${host}|${candidateSub}` : host;
+  const now = Date.now();
+  const cached = dynamicDomainCache.get(cacheKey);
+  if (cached && now < cached.expires) {
+    return cached.slug;
+  }
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
+  const supabaseKey =
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_SECRET_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    process.env.SUPABASE_PUBLISHABLE_KEY;
+
+  if (!supabaseUrl || !supabaseKey) {
+    return null;
+  }
+
+  try {
+    const safeHost = host.replace(/[^a-z0-9.-]/g, "");
+    const safeSub = candidateSub ? candidateSub.replace(/[^a-z0-9-]/g, "") : "";
+    const filter = safeSub
+      ? `or=(custom_domain.eq.${safeHost},subdomain.eq.${safeSub},slug.eq.${safeSub})`
+      : `custom_domain.eq.${safeHost}`;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 1200);
+    const res = await fetch(
+      `${supabaseUrl}/rest/v1/libraries?select=slug&${filter}&limit=1`,
+      {
+        headers: {
+          apikey: supabaseKey,
+          Authorization: `Bearer ${supabaseKey}`,
+        },
+        signal: controller.signal,
+      }
+    );
+    clearTimeout(timer);
+
+    if (res.ok) {
+      const rows = (await res.json()) as Array<{ slug?: string }>;
+      const resolved = rows?.[0]?.slug || null;
+      dynamicDomainCache.set(cacheKey, { slug: resolved, expires: now + DOMAIN_CACHE_TTL_MS });
+      return resolved;
+    }
+  } catch {
+    // Fail open to standard routing on timeout/network error
+  }
+
+  dynamicDomainCache.set(cacheKey, { slug: null, expires: now + 15000 });
+  return null;
+}
+
+export async function middleware(req: NextRequest) {
   const url = req.nextUrl;
   const pathname = url.pathname;
   const host = (req.headers.get("host") || "").toLowerCase().split(":")[0].trim();
@@ -41,6 +99,7 @@ export function middleware(req: NextRequest) {
   }
 
   let matchedSlug: string | null = null;
+  let candidateSub: string | undefined;
 
   // 1. Check custom apex/branded domain match
   if (KNOWN_CUSTOM_DOMAINS[host]) {
@@ -51,16 +110,25 @@ export function middleware(req: NextRequest) {
   if (!matchedSlug) {
     const parts = host.split(".");
     if (parts.length >= 2) {
-      const candidateSub = parts[0];
+      const sub = parts[0];
       const reserved = ["www", "app", "api", "admin", "superadmin", "mail", "cdn", "assets"];
-      if (!reserved.includes(candidateSub)) {
-        if (KNOWN_SUBDOMAINS[candidateSub]) {
-          matchedSlug = KNOWN_SUBDOMAINS[candidateSub];
-        } else if (candidateSub.endsWith("-library")) {
-          matchedSlug = candidateSub;
+      if (!reserved.includes(sub)) {
+        candidateSub = sub;
+        if (KNOWN_SUBDOMAINS[sub]) {
+          matchedSlug = KNOWN_SUBDOMAINS[sub];
+        } else if (sub.endsWith("-library")) {
+          matchedSlug = sub;
         }
       }
     }
+  }
+
+  // 3. Dynamic DB lookup for custom domains / subdomains not in static fast-path
+  const isKnownPlatformRoot = PLATFORM_DOMAINS.some(
+    (d) => host === d || host === `www.${d}`
+  );
+  if (!matchedSlug && !isKnownPlatformRoot && host) {
+    matchedSlug = await resolveDynamicTenantSlug(host, candidateSub);
   }
 
   // 3. If a tenant domain was matched, rewrite internally

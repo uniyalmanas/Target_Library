@@ -2,6 +2,7 @@
 import { getTodayIST } from "@/lib/dates";
 
 import { Suspense, useEffect, useState, useMemo } from "react";
+import useSWR from "swr";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { downloadCsv } from "@/lib/exportCsv";
@@ -163,38 +164,41 @@ export function ExpensesContent({ tenantSlug }: { tenantSlug?: string }) {
     }
   };
 
-  const fetchExpenses = async (isRefresh = false) => {
-    if (isRefresh) setRefreshing(true);
-    else setLoading(true);
-
-    try {
-      let url = `/api/expenses?slug=${encodeURIComponent(slug)}&_t=${Date.now()}`;
-      if (selectedMonth && selectedMonth !== "all") {
-        url += `&month=${selectedMonth}`;
-      }
-      if (selectedCategory && selectedCategory !== "all") {
-        url += `&category=${selectedCategory}`;
-      }
-
-      const res = await fetch(url, { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json();
-        setExpenses(data.expenses || []);
-        setSummary(data.summary || null);
-      }
-    } catch (err) {
-      console.error("Failed to fetch expenses:", err);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
+  const expensesUrl = useMemo(() => {
+    if (!isOwnerAuthenticated) return null;
+    let url = `/api/expenses?slug=${encodeURIComponent(slug)}`;
+    if (selectedMonth && selectedMonth !== "all") {
+      url += `&month=${selectedMonth}`;
     }
-  };
+    if (selectedCategory && selectedCategory !== "all") {
+      url += `&category=${selectedCategory}`;
+    }
+    return url;
+  }, [slug, selectedMonth, selectedCategory, isOwnerAuthenticated]);
+
+  const {
+    data: expensesData,
+    isLoading: swrLoading,
+    isValidating: swrValidating,
+    mutate: mutateExpenses,
+  } = useSWR(expensesUrl);
 
   useEffect(() => {
-    if (isOwnerAuthenticated) {
-      fetchExpenses();
+    if (expensesData) {
+      setExpenses(expensesData.expenses || []);
+      setSummary(expensesData.summary || null);
+      setLoading(false);
+    } else if (!swrLoading && isOwnerAuthenticated) {
+      setLoading(false);
     }
-  }, [slug, selectedMonth, selectedCategory, isOwnerAuthenticated]);
+    setRefreshing(swrValidating && !swrLoading);
+  }, [expensesData, swrLoading, swrValidating, isOwnerAuthenticated]);
+
+  const fetchExpenses = async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true);
+    await mutateExpenses();
+    setRefreshing(false);
+  };
 
   const handleOpenAddModal = () => {
     setEditingExpense(null);

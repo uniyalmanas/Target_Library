@@ -21,7 +21,7 @@ function getSecretKey(): string {
   throw new Error("SESSION_SECRET environment variable is missing or shorter than 16 characters.");
 }
 
-function safeCompare(a?: string | null, b?: string | null): boolean {
+export function safeCompare(a?: string | null, b?: string | null): boolean {
   if (!a || !b) return false;
   const bufA = Buffer.from(a);
   const bufB = Buffer.from(b);
@@ -125,28 +125,6 @@ export function requireStaff(
 ): { authorized: boolean; error?: string; status?: number; session?: SessionPayload } {
   const session = getSession(req);
 
-  // Fallback for owner/staff password in header during transition (scoped to target-library only)
-  const legacyOwnerHeader = req.headers.get("x-owner-auth");
-  const isDefaultTenant = !targetSlug || targetSlug.toLowerCase() === "target-library";
-  const ownerPass = process.env.OWNER_PASSWORD;
-  const staffPass = process.env.ADMIN_PASSWORD;
-
-  if (
-    isDefaultTenant &&
-    legacyOwnerHeader &&
-    ((ownerPass && safeCompare(legacyOwnerHeader, ownerPass)) ||
-      (staffPass && safeCompare(legacyOwnerHeader, staffPass)))
-  ) {
-    return {
-      authorized: true,
-      session: {
-        role: ownerPass && safeCompare(legacyOwnerHeader, ownerPass) ? "owner" : "staff",
-        slug: targetSlug,
-        exp: Date.now() + 3600000,
-      },
-    };
-  }
-
   if (!session) {
     return { authorized: false, error: "Authentication required. Please sign in.", status: 401 };
   }
@@ -178,22 +156,6 @@ export function requireOwner(
 ): { authorized: boolean; error?: string; status?: number; session?: SessionPayload } {
   const session = getSession(req);
 
-  // Fallback for legacy owner password in header during transition (scoped to target-library only)
-  const legacyOwnerHeader = req.headers.get("x-owner-auth");
-  const isDefaultTenant = !targetSlug || targetSlug.toLowerCase() === "target-library";
-  const ownerPass = process.env.OWNER_PASSWORD;
-
-  if (isDefaultTenant && legacyOwnerHeader && ownerPass && safeCompare(legacyOwnerHeader, ownerPass)) {
-    return {
-      authorized: true,
-      session: {
-        role: "owner",
-        slug: targetSlug,
-        exp: Date.now() + 3600000,
-      },
-    };
-  }
-
   if (!session) {
     return { authorized: false, error: "Owner authentication required.", status: 401 };
   }
@@ -221,22 +183,6 @@ export function requireSuperAdmin(
   req: Request
 ): { authorized: boolean; error?: string; status?: number; session?: SessionPayload } {
   const session = getSession(req);
-
-  // Check legacy header if founder master password matches
-  const legacyOwnerHeader = req.headers.get("x-owner-auth");
-  const founderPass = process.env.FOUNDER_MASTER_PASSWORD;
-
-  if (legacyOwnerHeader && founderPass && safeCompare(legacyOwnerHeader, founderPass)) {
-    return {
-      authorized: true,
-      session: {
-        role: "superadmin",
-        username: "founder",
-        isMaster: true,
-        exp: Date.now() + 3600000,
-      },
-    };
-  }
 
   if (!session) {
     return { authorized: false, error: "SuperAdmin authentication required.", status: 401 };

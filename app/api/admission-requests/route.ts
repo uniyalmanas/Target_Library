@@ -8,29 +8,9 @@ import { requireStaff } from "@/lib/serverAuth";
 import { insertWithSequenceRecovery } from "@/lib/supabaseSequence";
 import { normalizePhone10, findMemberByPhone, namesMatch } from "@/lib/phone";
 import { logAuditEvent } from "@/lib/auditLog";
+import { checkSharedRateLimit, recordSharedFailedAttempt, getClientIp } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
-
-// IP Sliding Window Rate Limiter for Admission Form Submissions (Anti-Spam)
-const admissionIpTracker = new Map<string, { count: number; resetTime: number }>();
-function checkAdmissionRateLimit(ip: string): boolean {
-  const now = Date.now();
-  const windowMs = 10 * 60 * 1000; // 10 minutes
-  const maxAttempts = 10;
-
-  const record = admissionIpTracker.get(ip);
-  if (!record || now > record.resetTime) {
-    admissionIpTracker.set(ip, { count: 1, resetTime: now + windowMs });
-    return true;
-  }
-
-  if (record.count >= maxAttempts) {
-    return false;
-  }
-
-  record.count += 1;
-  return true;
-}
 
 /**
  * GET /api/admission-requests?slug=target-library
@@ -88,15 +68,18 @@ export async function GET(req: Request) {
  */
 export async function POST(req: Request) {
   try {
-    const forwarded = req.headers.get("x-forwarded-for");
-    const ip = forwarded ? forwarded.split(",")[0].trim() : "anonymous-client";
+    const ip = getClientIp(req);
+    const rateKey = `admission:${ip}`;
+    const rateOpts = { windowMs: 10 * 60 * 1000, maxAttempts: 10, lockoutDurationMs: 10 * 60 * 1000 };
 
-    if (!checkAdmissionRateLimit(ip)) {
+    const rateCheck = await checkSharedRateLimit(rateKey, rateOpts);
+    if (!rateCheck.allowed) {
       return NextResponse.json(
         { error: "Too many submission attempts. Please wait 10 minutes before trying again." },
         { status: 429 }
       );
     }
+    await recordSharedFailedAttempt(rateKey, rateOpts);
 
     const body = await req.json();
     const {
