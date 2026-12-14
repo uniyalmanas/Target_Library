@@ -156,7 +156,7 @@ function HeaderNavbarContent() {
     };
   }, [activeSlug, loadLibraryInfo]);
 
-  // Exclude navbar from public landing, login, registration, and isolated student views
+  // Exclude navbar from public landing, login, registration, and isolated student/public site views
   const isExcluded =
     pathname === "/" ||
     pathname === "/login" ||
@@ -164,6 +164,7 @@ function HeaderNavbarContent() {
     pathname.startsWith("/superadmin") ||
     pathname.endsWith("/join") ||
     pathname.endsWith("/student") ||
+    pathname.endsWith("/site") ||
     pathname.startsWith("/receipts/");
 
   if (isExcluded) {
