@@ -1126,11 +1126,18 @@ export default function LibraryOwnerSettingsPage({
             </p>
           </div>
 
-          <button
-            onClick={handleSave}
-            disabled={saving}
-            className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-sm transition active:scale-95 disabled:opacity-50 flex items-center gap-2 cursor-pointer self-start sm:self-auto"
-          >
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            <Link
+              href={`/l/${encodeURIComponent(slug)}/website`}
+              className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5"
+            >
+              🌐 Public Website Builder
+            </Link>
+            <button
+              onClick={handleSave}
+              disabled={saving}
+              className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-sm transition active:scale-95 disabled:opacity-50 flex items-center gap-2 cursor-pointer"
+            >
             {saving ? (
               <>
                 <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
@@ -1139,7 +1146,8 @@ export default function LibraryOwnerSettingsPage({
             ) : (
               <>💾 Save All Changes</>
             )}
-          </button>
+            </button>
+          </div>
         </div>
       </div>
 

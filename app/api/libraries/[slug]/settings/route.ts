@@ -70,6 +70,7 @@ export async function PUT(
       has_sheet_enabled,
       sheet_price_monthly,
       price_protection_enabled,
+      website_config,
     } = body;
 
     // 1. Update library details if provided
@@ -123,6 +124,9 @@ export async function PUT(
     }
     if (has_sheet_enabled !== undefined) settingsUpdates.has_sheet_enabled = Boolean(has_sheet_enabled);
     if (sheet_price_monthly !== undefined) settingsUpdates.sheet_price_monthly = Number(sheet_price_monthly);
+    if (website_config !== undefined && typeof website_config === "object") {
+      settingsUpdates.website_config = website_config;
+    }
 
     let { data: updatedSettings, error: setErr } = await supabase
       .from("library_settings")
@@ -131,10 +135,17 @@ export async function PUT(
       .select()
       .single();
 
-    if (setErr && (setErr.code === "42703" || setErr.message?.includes("sections_config") || setErr.message?.includes("seat_ui_style"))) {
-      // Graceful fallback if sections_config or seat_ui_style columns not yet created on DB
+    if (
+      setErr &&
+      (setErr.code === "42703" ||
+        setErr.message?.includes("sections_config") ||
+        setErr.message?.includes("seat_ui_style") ||
+        setErr.message?.includes("website_config"))
+    ) {
+      // Graceful fallback if optional columns not yet created on DB
       delete settingsUpdates.sections_config;
       delete settingsUpdates.seat_ui_style;
+      delete settingsUpdates.website_config;
       const retry = await supabase
         .from("library_settings")
         .update(settingsUpdates)

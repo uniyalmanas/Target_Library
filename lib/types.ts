@@ -106,6 +106,25 @@ export interface SectionConfig {
   color?: string; // "emerald" | "blue" | "purple" | "rose" | "amber" | "indigo"
 }
 
+export type WebsiteTemplateId =
+  | "modern_minimal"
+  | "dark_focus"
+  | "warm_classic"
+  | "emerald_campus";
+
+export interface WebsiteConfig {
+  enabled?: boolean;
+  template_id?: WebsiteTemplateId;
+  tagline?: string;
+  about?: string;
+  timings?: string;
+  amenities?: string[];
+  photos?: string[];
+  google_maps_url?: string;
+  whatsapp_number?: string;
+  show_shift_pricing?: boolean;
+}
+
 export interface LibrarySettings {
   seat_ui_style?: SeatUiStyle;
   library_id: string;
@@ -117,6 +136,7 @@ export interface LibrarySettings {
   price_protection_enabled?: boolean;
   require_aadhar: boolean;
   allow_student_self_registration: boolean;
+  website_config?: WebsiteConfig | null;
   updated_at: string;
 }
 

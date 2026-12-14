@@ -190,6 +190,28 @@ export async function POST(req: Request) {
       .replace(/[^a-z0-9-]/g, "-")
       .replace(/-+/g, "-");
 
+    // Generate a short, memorable subdomain (3-16 chars) unless reserved
+    const reservedSubdomains = new Set([
+      "www",
+      "app",
+      "api",
+      "admin",
+      "superadmin",
+      "mail",
+      "cdn",
+      "assets",
+    ]);
+    const rawShortSub = cleanSlug
+      .replace(/-(library|study-hall|study|hall|zone|center|centre)$/i, "")
+      .replace(/[^a-z0-9-]/g, "")
+      .replace(/-+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 16);
+    const shortSubdomain =
+      rawShortSub.length >= 2 && !reservedSubdomains.has(rawShortSub)
+        ? rawShortSub
+        : null;
+
     // 1. Insert into libraries
     const libInsertPayload: Record<string, any> = {
       name,
@@ -204,6 +226,9 @@ export async function POST(req: Request) {
       trial_ends_at: new Date(Date.now() + 21 * 24 * 60 * 60 * 1000).toISOString(),
       subscription_ends_at: null,
     };
+    if (shortSubdomain) {
+      libInsertPayload.subdomain = shortSubdomain;
+    }
     if (effectiveOwnerEmail) {
       libInsertPayload.owner_email = effectiveOwnerEmail;
     }
@@ -214,8 +239,17 @@ export async function POST(req: Request) {
       .select()
       .single();
 
-    if (libErr && (libErr.code === "42703" || libErr.message?.includes("owner_email"))) {
-      delete libInsertPayload.owner_email;
+    if (
+      libErr &&
+      (libErr.code === "42703" ||
+        libErr.code === "23505" ||
+        libErr.message?.includes("owner_email") ||
+        libErr.message?.includes("subdomain"))
+    ) {
+      if (libErr.message?.includes("owner_email")) delete libInsertPayload.owner_email;
+      if (libErr.message?.includes("subdomain") || libErr.code === "23505") {
+        delete libInsertPayload.subdomain;
+      }
       const retry = await supabase
         .from("libraries")
         .insert(libInsertPayload)

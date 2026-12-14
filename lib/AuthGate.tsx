@@ -17,6 +17,7 @@ function isPathPublic(pathname: string): boolean {
     pathname.startsWith("/l/demo-library/") ||
     pathname.endsWith("/student") ||
     pathname.endsWith("/join") ||
+    pathname.endsWith("/site") ||
     pathname.endsWith("/terms") ||
     pathname.startsWith("/superadmin")
   );

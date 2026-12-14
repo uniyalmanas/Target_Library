@@ -133,13 +133,18 @@ export async function middleware(req: NextRequest) {
 
   // 3. If a tenant domain was matched, rewrite internally
   if (matchedSlug) {
-    // If root path "/", rewrite to desk of that tenant
+    // Root "/" on a library's subdomain/custom domain serves their Public Library Website
     if (pathname === "/") {
+      return NextResponse.rewrite(new URL(`/l/${matchedSlug}/site`, req.url));
+    }
+
+    // "/desk" opens the library's Staff/Owner Desk
+    if (pathname === "/desk") {
       return NextResponse.rewrite(new URL(`/l/${matchedSlug}`, req.url));
     }
 
-    // If sub-features (e.g. /join, /print, /student, /settings)
-    const tenantSubRoutes = ["/join", "/print", "/student", "/settings"];
+    // If sub-features (e.g. /join, /print, /student, /settings, /site, /website)
+    const tenantSubRoutes = ["/join", "/print", "/student", "/settings", "/site", "/website"];
     if (tenantSubRoutes.some((r) => pathname.startsWith(r))) {
       return NextResponse.rewrite(new URL(`/l/${matchedSlug}${pathname}`, req.url));
     }
