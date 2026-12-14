@@ -310,9 +310,8 @@ function HeaderNavbarContent() {
 
                 <Link
                   href={`/l/${activeSlug}/join`}
-                  target="_blank"
                   className="px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 transition flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                  title="Open Student Entrance QR Code in new tab"
+                  title="Open Student Entrance QR Code"
                 >
                   <span>📱</span> Door QR
                 </Link>
