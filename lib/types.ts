@@ -112,9 +112,22 @@ export type WebsiteTemplateId =
   | "warm_classic"
   | "emerald_campus";
 
+export interface WebsiteTestimonial {
+  name: string;
+  exam: string;
+  quote: string;
+}
+
+export interface WebsiteFaqItem {
+  q: string;
+  a: string;
+}
+
 export interface WebsiteConfig {
   enabled?: boolean;
   template_id?: WebsiteTemplateId;
+  hero_style?: "gradient" | "photo";
+  accent_color?: string;
   target_students?: string;
   selling_point?: string;
   primary_cta?: string;
@@ -124,6 +137,8 @@ export interface WebsiteConfig {
   landmark?: string;
   amenities?: string[];
   photos?: string[];
+  testimonials?: WebsiteTestimonial[];
+  faqs?: WebsiteFaqItem[];
   google_maps_url?: string;
   whatsapp_number?: string;
   latitude?: number | null;

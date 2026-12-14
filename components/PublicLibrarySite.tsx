@@ -17,6 +17,7 @@ export interface PublicSiteProps {
   totalSeats: number;
   shifts: ShiftConfig[];
   config: WebsiteConfig;
+  previewMode?: boolean;
 }
 
 const TEMPLATE_THEMES: Record<
@@ -121,6 +122,7 @@ export default function PublicLibrarySite({
   totalSeats,
   shifts,
   config,
+  previewMode = false,
 }: PublicSiteProps) {
   const [lightboxPhoto, setLightboxPhoto] = useState<string | null>(null);
   const [headlineIndex, setHeadlineIndex] = useState(0);
@@ -231,25 +233,40 @@ export default function PublicLibrarySite({
     );
   };
 
-  const faqItems = [
+  const defaultFaqItems = [
     {
       q: "What are the library timings and shift options?",
       a: `${library.name} operates ${timings}. You can choose from ${shifts.length} flexible shift plans starting at ₹${Number.isFinite(startingPrice) ? startingPrice : 600}/month.`,
     },
     {
       q: "How do I book or reserve my seat?",
-      a: `Click "Book Seat Online", choose your preferred shift, and submit your admission request in 60 seconds—no app download needed.`,
+      a: `Click "${config.primary_cta?.trim() || "Book Seat Online"}", choose your preferred shift, and submit your admission request in 60 seconds—no app download needed.`,
     },
     {
       q: "What facilities are included in the monthly fee?",
       a: `Your seat includes ${amenities.slice(0, 5).join(", ")}, and access to your live digital Student Portal for receipts and renewal alerts.`,
     },
   ];
+  const faqItems =
+    config.faqs && config.faqs.length > 0
+      ? config.faqs.filter((f) => f.q?.trim() && f.a?.trim())
+      : defaultFaqItems;
+
+  const testimonials = (config.testimonials || []).filter(
+    (t) => t.name?.trim() && t.quote?.trim()
+  );
+
+  const customAccent =
+    config.accent_color && /^#[0-9a-fA-F]{6}$/.test(config.accent_color)
+      ? config.accent_color
+      : null;
+  const primaryBtnStyle = customAccent ? { backgroundColor: customAccent, color: "#ffffff" } : undefined;
+  const usePhotoHero = config.hero_style === "photo" && photos.length > 0;
 
   const primaryCtaLabel = config.primary_cta?.trim() || "Book Seat Online →";
 
   return (
-    <div className={`min-h-screen flex flex-col pb-20 md:pb-0 ${theme.pageBg}`}>
+    <div className={`min-h-screen flex flex-col ${previewMode ? "pb-4" : "pb-20 md:pb-0"} ${theme.pageBg}`}>
       {/* Sticky Public Header */}
       <header className={`border-b ${theme.border} backdrop-blur-md sticky top-0 z-30 ${theme.cardBg}`}>
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
@@ -300,6 +317,7 @@ export default function PublicLibrarySite({
             </Link>
             <Link
               href={`/l/${encodeURIComponent(library.slug)}/join`}
+              style={primaryBtnStyle}
               className={`px-4 py-2 rounded-xl text-xs font-bold shadow-sm transition ${theme.primaryBtn}`}
             >
               {primaryCtaLabel}
@@ -308,9 +326,19 @@ export default function PublicLibrarySite({
         </div>
       </header>
 
-      {/* Colorful Gradient Hero */}
+      {/* Colorful Gradient or Photo Hero */}
       <section className={`relative overflow-hidden ${theme.heroBg}`}>
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        {usePhotoHero && (
+          <>
+            <img
+              src={photos[0]}
+              alt={library.name}
+              className="absolute inset-0 w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-r from-slate-950/85 via-slate-950/70 to-slate-950/55" />
+          </>
+        )}
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-7 space-y-5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="px-3 py-1 rounded-full text-xs font-bold bg-white/20 backdrop-blur-sm text-white border border-white/25">
@@ -632,6 +660,35 @@ export default function PublicLibrarySite({
           </div>
         </section>
 
+        {/* Student Testimonials / Toppers */}
+        {testimonials.length > 0 && (
+          <section className="space-y-4">
+            <h2 className={`text-xl sm:text-2xl font-black ${theme.heading}`}>
+              Student Stories &amp; Results
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {testimonials.map((t, idx) => (
+                <div
+                  key={`${t.name}-${idx}`}
+                  className={`rounded-2xl border ${theme.border} ${theme.cardBg} p-5 shadow-sm flex flex-col justify-between gap-3`}
+                >
+                  <p className={`text-xs sm:text-sm italic leading-relaxed ${theme.muted}`}>
+                    &ldquo;{t.quote}&rdquo;
+                  </p>
+                  <div className="pt-2 border-t border-black/5 dark:border-white/5 flex items-center justify-between gap-2">
+                    <span className={`font-extrabold text-xs ${theme.heading}`}>{t.name}</span>
+                    {t.exam && (
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${theme.badge}`}>
+                        {t.exam}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
         {/* FAQ Accordion */}
         <section className="space-y-4">
           <h2 className={`text-xl font-black ${theme.heading}`}>Frequently Asked Questions</h2>
@@ -686,32 +743,35 @@ export default function PublicLibrarySite({
       </footer>
 
       {/* Sticky Mobile Action Bar (44px+ tap targets) */}
-      <div className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-neutral-950/95 backdrop-blur-md border-t border-slate-200 dark:border-neutral-800 px-3 py-2 flex items-center gap-2 shadow-lg">
-        {telHref && (
-          <a
-            href={telHref}
-            className="flex-1 min-h-[44px] rounded-xl bg-slate-100 text-slate-900 font-bold text-xs flex items-center justify-center gap-1"
+      {!previewMode && (
+        <div className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-neutral-950/95 backdrop-blur-md border-t border-slate-200 dark:border-neutral-800 px-3 py-2 flex items-center gap-2 shadow-lg">
+          {telHref && (
+            <a
+              href={telHref}
+              className="flex-1 min-h-[44px] rounded-xl bg-slate-100 text-slate-900 font-bold text-xs flex items-center justify-center gap-1"
+            >
+              📞 Call
+            </a>
+          )}
+          {waHref && (
+            <a
+              href={waHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex-1 min-h-[44px] rounded-xl bg-emerald-600 text-white font-bold text-xs flex items-center justify-center gap-1"
+            >
+              💬 WhatsApp
+            </a>
+          )}
+          <Link
+            href={`/l/${encodeURIComponent(library.slug)}/join`}
+            style={primaryBtnStyle}
+            className={`flex-[1.3] min-h-[44px] rounded-xl font-extrabold text-xs flex items-center justify-center ${theme.primaryBtn}`}
           >
-            📞 Call
-          </a>
-        )}
-        {waHref && (
-          <a
-            href={waHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex-1 min-h-[44px] rounded-xl bg-emerald-600 text-white font-bold text-xs flex items-center justify-center gap-1"
-          >
-            💬 WhatsApp
-          </a>
-        )}
-        <Link
-          href={`/l/${encodeURIComponent(library.slug)}/join`}
-          className={`flex-[1.3] min-h-[44px] rounded-xl font-extrabold text-xs flex items-center justify-center ${theme.primaryBtn}`}
-        >
-          🪑 Book Seat
-        </Link>
-      </div>
+            🪑 Book Seat
+          </Link>
+        </div>
+      )}
 
       {/* Lightbox Modal for Photos */}
       {lightboxPhoto && (

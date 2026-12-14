@@ -2,7 +2,14 @@
 
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
-import { WebsiteConfig, WebsiteTemplateId, ShiftConfig } from "@/lib/types";
+import PublicLibrarySite from "@/components/PublicLibrarySite";
+import {
+  WebsiteConfig,
+  WebsiteTemplateId,
+  WebsiteTestimonial,
+  WebsiteFaqItem,
+  ShiftConfig,
+} from "@/lib/types";
 import { DEFAULT_SHIFTS } from "@/lib/tenant";
 
 const TEMPLATES: { id: WebsiteTemplateId; name: string; desc: string; swatch: string }[] = [
@@ -47,6 +54,31 @@ const AMENITY_PRESETS = [
   "24x7 Open",
 ];
 
+async function compressImageToDataUrl(file: File, maxWidth = 960, quality = 0.78): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Failed to read file"));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Invalid image file"));
+      img.onload = () => {
+        const scale = Math.min(1, maxWidth / img.width);
+        const w = Math.round(img.width * scale);
+        const h = Math.round(img.height * scale);
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return reject(new Error("Canvas unavailable"));
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 export default function LibraryWebsiteBuilderPage({
   params,
 }: {
@@ -56,12 +88,21 @@ export default function LibraryWebsiteBuilderPage({
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile">("mobile");
 
   const [libraryName, setLibraryName] = useState("");
+  const [libraryCity, setLibraryCity] = useState("India");
+  const [libraryAddress, setLibraryAddress] = useState<string | null>(null);
+  const [libraryPhone, setLibraryPhone] = useState<string | null>(null);
+  const [libraryLogo, setLibraryLogo] = useState<string | null>(null);
+  const [totalSeats, setTotalSeats] = useState<number>(60);
   const [subdomain, setSubdomain] = useState("");
   const [shifts, setShifts] = useState<ShiftConfig[]>(DEFAULT_SHIFTS);
 
   const [templateId, setTemplateId] = useState<WebsiteTemplateId>("modern_minimal");
+  const [heroStyle, setHeroStyle] = useState<"gradient" | "photo">("gradient");
+  const [accentColor, setAccentColor] = useState<string>("");
   const [targetStudents, setTargetStudents] = useState(STUDENT_PRESETS[0]);
   const [sellingPoint, setSellingPoint] = useState(SELLING_POINT_PRESETS[0]);
   const [primaryCta, setPrimaryCta] = useState(CTA_PRESETS[0]);
@@ -76,7 +117,11 @@ export default function LibraryWebsiteBuilderPage({
     "RO Drinking Water",
     "CCTV Security",
   ]);
-  const [photosText, setPhotosText] = useState("");
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [photoUrlInput, setPhotoUrlInput] = useState("");
+  const [uploadingPhotos, setUploadingPhotos] = useState(false);
+  const [testimonials, setTestimonials] = useState<WebsiteTestimonial[]>([]);
+  const [faqs, setFaqs] = useState<WebsiteFaqItem[]>([]);
   const [googleMapsUrl, setGoogleMapsUrl] = useState("");
   const [whatsappNumber, setWhatsappNumber] = useState("");
   const [latitude, setLatitude] = useState<number | null>(null);
@@ -90,17 +135,24 @@ export default function LibraryWebsiteBuilderPage({
       .then((data) => {
         if (data?.library) {
           setLibraryName(data.library.name || slug);
+          setLibraryCity(data.library.city || "India");
+          setLibraryAddress(data.library.address || null);
+          setLibraryPhone(data.library.phone || null);
+          setLibraryLogo(data.library.logo_url || null);
           setSubdomain(data.library.subdomain || "");
-          if (!whatsappNumber && data.library.phone) {
-            setWhatsappNumber(data.library.phone);
+          if (data.library.phone) {
+            setWhatsappNumber((prev) => prev || data.library.phone);
           }
         }
+        if (data?.settings?.total_seats) setTotalSeats(data.settings.total_seats);
         if (data?.settings?.shifts_config?.length) {
           setShifts(data.settings.shifts_config);
         }
         const wc: WebsiteConfig | undefined = data?.settings?.website_config;
         if (wc) {
           if (wc.template_id) setTemplateId(wc.template_id);
+          if (wc.hero_style) setHeroStyle(wc.hero_style);
+          if (wc.accent_color) setAccentColor(wc.accent_color);
           if (wc.target_students) setTargetStudents(wc.target_students);
           if (wc.selling_point) setSellingPoint(wc.selling_point);
           if (wc.primary_cta) setPrimaryCta(wc.primary_cta);
@@ -109,7 +161,9 @@ export default function LibraryWebsiteBuilderPage({
           if (wc.timings) setTimings(wc.timings);
           if (wc.landmark) setLandmark(wc.landmark);
           if (Array.isArray(wc.amenities) && wc.amenities.length > 0) setAmenities(wc.amenities);
-          if (Array.isArray(wc.photos)) setPhotosText(wc.photos.join("\n"));
+          if (Array.isArray(wc.photos)) setPhotos(wc.photos.filter(Boolean));
+          if (Array.isArray(wc.testimonials)) setTestimonials(wc.testimonials);
+          if (Array.isArray(wc.faqs)) setFaqs(wc.faqs);
           if (wc.google_maps_url) setGoogleMapsUrl(wc.google_maps_url);
           if (wc.whatsapp_number) setWhatsappNumber(wc.whatsapp_number);
           if (typeof wc.latitude === "number") setLatitude(wc.latitude);
@@ -125,6 +179,32 @@ export default function LibraryWebsiteBuilderPage({
     setAmenities((prev) =>
       prev.includes(item) ? prev.filter((a) => a !== item) : [...prev, item]
     );
+  };
+
+  const handlePhotoFiles = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setUploadingPhotos(true);
+    setFeedback(null);
+    try {
+      const remaining = Math.max(0, 8 - photos.length);
+      const picked = Array.from(files).slice(0, remaining);
+      const compressed = await Promise.all(picked.map((f) => compressImageToDataUrl(f)));
+      setPhotos((prev) => [...prev, ...compressed].slice(0, 8));
+    } catch (err: unknown) {
+      setFeedback({
+        type: "error",
+        message: err instanceof Error ? err.message : "Failed to process image",
+      });
+    } finally {
+      setUploadingPhotos(false);
+    }
+  };
+
+  const handleAddPhotoUrl = () => {
+    const url = photoUrlInput.trim();
+    if (!url) return;
+    setPhotos((prev) => [...prev, url].slice(0, 8));
+    setPhotoUrlInput("");
   };
 
   const handlePinGps = () => {
@@ -160,41 +240,40 @@ export default function LibraryWebsiteBuilderPage({
     );
   };
 
+  const liveConfig: WebsiteConfig = {
+    enabled: true,
+    template_id: templateId,
+    hero_style: heroStyle,
+    accent_color: accentColor.trim() || undefined,
+    target_students: targetStudents,
+    selling_point: sellingPoint,
+    primary_cta: primaryCta,
+    tagline: tagline.trim(),
+    about: about.trim(),
+    timings: timings.trim(),
+    landmark: landmark.trim(),
+    amenities,
+    photos,
+    testimonials: testimonials.filter((t) => t.name.trim() && t.quote.trim()),
+    faqs: faqs.filter((f) => f.q.trim() && f.a.trim()),
+    google_maps_url: googleMapsUrl.trim(),
+    whatsapp_number: whatsappNumber.trim(),
+    latitude,
+    longitude,
+    show_shift_pricing: showShiftPricing,
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setFeedback(null);
-
-    const photos = photosText
-      .split(/\r?\n/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-
-    const website_config: WebsiteConfig = {
-      enabled: true,
-      template_id: templateId,
-      target_students: targetStudents,
-      selling_point: sellingPoint,
-      primary_cta: primaryCta,
-      tagline: tagline.trim(),
-      about: about.trim(),
-      timings: timings.trim(),
-      landmark: landmark.trim(),
-      amenities,
-      photos,
-      google_maps_url: googleMapsUrl.trim(),
-      whatsapp_number: whatsappNumber.trim(),
-      latitude,
-      longitude,
-      show_shift_pricing: showShiftPricing,
-    };
 
     try {
       const res = await fetch(`/api/libraries/${encodeURIComponent(slug)}/settings`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
-        body: JSON.stringify({ website_config }),
+        body: JSON.stringify({ website_config: liveConfig }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -202,7 +281,7 @@ export default function LibraryWebsiteBuilderPage({
       }
       setFeedback({
         type: "success",
-        message: "Your library website is live! Click Preview Live Site to inspect it.",
+        message: "Your library website is live! Share the link with your students.",
       });
     } catch (err: unknown) {
       setFeedback({
@@ -219,13 +298,25 @@ export default function LibraryWebsiteBuilderPage({
   }
 
   const platformDomain = process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "libraryos.in";
-  const publicUrl = subdomain
-    ? `https://${subdomain}.${platformDomain}`
-    : `/l/${encodeURIComponent(slug)}/site`;
+  const shareUrl =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/l/${encodeURIComponent(slug)}/site`
+      : subdomain
+      ? `https://${subdomain}.${platformDomain}`
+      : `/l/${encodeURIComponent(slug)}/site`;
+
+  const handleCopyShareLink = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
+    } catch {}
+  };
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-panel-border pb-5">
+    <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-6 space-y-6">
+      {/* Studio Header + 1-Click Share Kit */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-panel-border pb-5">
         <div>
           <Link
             href={`/l/${encodeURIComponent(slug)}/settings`}
@@ -233,39 +324,41 @@ export default function LibraryWebsiteBuilderPage({
           >
             ← Back to Settings
           </Link>
-          <h1 className="text-2xl font-black text-text-main mt-2">
+          <h1 className="text-2xl font-black text-text-main mt-1.5">
             🎨 Library Site Studio
           </h1>
-          <p className="text-xs text-text-muted mt-1">
-            Tap-pick your vibe, pin your GPS location, and publish {libraryName || slug}&apos;s website in 60 seconds.
+          <p className="text-xs text-text-muted mt-0.5">
+            Customize {libraryName || slug}&apos;s public website with live split-screen preview &amp; 1-click sharing.
           </p>
         </div>
 
-        <Link
-          href={`/l/${encodeURIComponent(slug)}/site`}
-          target="_blank"
-          className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm transition self-start sm:self-auto"
-        >
-          👁️ Preview Live Site ↗
-        </Link>
-      </div>
-
-      {subdomain && (
-        <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="text-xs">
-            <span className="font-bold text-emerald-700 dark:text-emerald-300">
-              Short Subdomain:
-            </span>{" "}
-            <span className="font-mono font-bold text-text-main">{publicUrl}</span>
-          </div>
-          <Link
-            href={`/l/${encodeURIComponent(slug)}/settings`}
-            className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 underline"
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleCopyShareLink}
+            className="px-3.5 py-2 rounded-xl bg-card-bg border border-panel-border text-xs font-bold text-text-main hover:bg-neutral-500/10 transition cursor-pointer"
           >
-            Manage Custom Domain / Subdomain
+            {copiedLink ? "✓ Copied!" : "📋 Copy Site Link"}
+          </button>
+          <a
+            href={`https://wa.me/?text=${encodeURIComponent(
+              `Check out ${libraryName || slug} online — see facilities, timings, and book your seat: ${shareUrl}`
+            )}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition"
+          >
+            💬 Share on WhatsApp
+          </a>
+          <Link
+            href={`/l/${encodeURIComponent(slug)}/site`}
+            target="_blank"
+            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm transition"
+          >
+            👁️ Open Live Site ↗
           </Link>
         </div>
-      )}
+      </div>
 
       {feedback && (
         <div
@@ -279,243 +372,488 @@ export default function LibraryWebsiteBuilderPage({
         </div>
       )}
 
-      <form onSubmit={handleSave} className="space-y-6">
-        {/* Step 1: Quick Tap-to-Pick Owner Interview */}
-        <div className="bg-card-bg border border-panel-border rounded-2xl p-5 space-y-5">
-          <h2 className="text-sm font-extrabold text-text-main">1. Quick Setup (Tap to Pick)</h2>
+      {/* Split Screen: Editor Left + Live Preview Right */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        <form onSubmit={handleSave} className="xl:col-span-6 space-y-5">
+          {/* 1. Quick Tap-to-Pick Owner Interview */}
+          <div className="bg-card-bg border border-panel-border rounded-2xl p-5 space-y-4">
+            <h2 className="text-sm font-extrabold text-text-main">1. Quick Setup (Tap to Pick)</h2>
 
-          <div className="space-y-2">
-            <label className="block text-xs font-semibold text-text-muted">Who is your main student?</label>
-            <div className="flex flex-wrap gap-2">
-              {STUDENT_PRESETS.map((opt) => (
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-text-muted">Who is your main student?</label>
+              <div className="flex flex-wrap gap-1.5">
+                {STUDENT_PRESETS.map((opt) => (
+                  <button
+                    type="button"
+                    key={opt}
+                    onClick={() => setTargetStudents(opt)}
+                    className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                      targetStudents === opt
+                        ? "bg-indigo-600 text-white border-indigo-600"
+                        : "bg-background border-panel-border text-text-muted hover:text-text-main"
+                    }`}
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-text-muted">#1 Selling Point</label>
+              <div className="flex flex-wrap gap-1.5">
+                {SELLING_POINT_PRESETS.map((opt) => (
+                  <button
+                    type="button"
+                    key={opt}
+                    onClick={() => setSellingPoint(opt)}
+                    className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                      sellingPoint === opt
+                        ? "bg-rose-600 text-white border-rose-600"
+                        : "bg-background border-panel-border text-text-muted hover:text-text-main"
+                    }`}
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-text-muted">Primary Button Label</label>
+              <div className="flex flex-wrap gap-1.5">
+                {CTA_PRESETS.map((opt) => (
+                  <button
+                    type="button"
+                    key={opt}
+                    onClick={() => setPrimaryCta(opt)}
+                    className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                      primaryCta === opt
+                        ? "bg-emerald-600 text-white border-emerald-600"
+                        : "bg-background border-panel-border text-text-muted hover:text-text-main"
+                    }`}
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* 2. Color Mood, Custom Accent & Hero Style */}
+          <div className="bg-card-bg border border-panel-border rounded-2xl p-5 space-y-4">
+            <h2 className="text-sm font-extrabold text-text-main">2. Color Mood &amp; Hero Style</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {TEMPLATES.map((tpl) => (
                 <button
                   type="button"
-                  key={opt}
-                  onClick={() => setTargetStudents(opt)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
-                    targetStudents === opt
+                  key={tpl.id}
+                  onClick={() => setTemplateId(tpl.id)}
+                  className={`p-3 rounded-xl border text-left transition cursor-pointer ${
+                    templateId === tpl.id
+                      ? "border-indigo-500 bg-indigo-500/10 ring-2 ring-indigo-500/30"
+                      : "border-panel-border bg-background hover:bg-neutral-500/5"
+                  }`}
+                >
+                  <div className="flex items-center gap-2 mb-0.5">
+                    <span className={`w-3 h-3 rounded-full ${tpl.swatch}`} />
+                    <span className="font-bold text-xs text-text-main">{tpl.name}</span>
+                  </div>
+                  <p className="text-[11px] text-text-muted">{tpl.desc}</p>
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-panel-border">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold text-text-muted">Hero Style:</span>
+                <button
+                  type="button"
+                  onClick={() => setHeroStyle("gradient")}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer ${
+                    heroStyle === "gradient"
                       ? "bg-indigo-600 text-white border-indigo-600"
-                      : "bg-background border-panel-border text-text-muted hover:text-text-main"
+                      : "bg-background border-panel-border text-text-muted"
                   }`}
                 >
-                  {opt}
+                  🌈 Gradient
                 </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <label className="block text-xs font-semibold text-text-muted">What&apos;s your #1 selling point?</label>
-            <div className="flex flex-wrap gap-2">
-              {SELLING_POINT_PRESETS.map((opt) => (
                 <button
                   type="button"
-                  key={opt}
-                  onClick={() => setSellingPoint(opt)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
-                    sellingPoint === opt
-                      ? "bg-rose-600 text-white border-rose-600"
-                      : "bg-background border-panel-border text-text-muted hover:text-text-main"
+                  onClick={() => setHeroStyle("photo")}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer ${
+                    heroStyle === "photo"
+                      ? "bg-indigo-600 text-white border-indigo-600"
+                      : "bg-background border-panel-border text-text-muted"
                   }`}
                 >
-                  {opt}
+                  🖼️ First Photo Banner
                 </button>
-              ))}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <label className="text-xs font-semibold text-text-muted">Brand Accent:</label>
+                <input
+                  type="color"
+                  value={accentColor || "#4f46e5"}
+                  onChange={(e) => setAccentColor(e.target.value)}
+                  className="w-7 h-7 rounded cursor-pointer border border-panel-border"
+                />
+                {accentColor && (
+                  <button
+                    type="button"
+                    onClick={() => setAccentColor("")}
+                    className="text-[10px] text-text-muted hover:underline cursor-pointer"
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 
-          <div className="space-y-2">
-            <label className="block text-xs font-semibold text-text-muted">Primary button label for visitors</label>
-            <div className="flex flex-wrap gap-2">
-              {CTA_PRESETS.map((opt) => (
-                <button
-                  type="button"
-                  key={opt}
-                  onClick={() => setPrimaryCta(opt)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
-                    primaryCta === opt
-                      ? "bg-emerald-600 text-white border-emerald-600"
-                      : "bg-background border-panel-border text-text-muted hover:text-text-main"
-                  }`}
-                >
-                  {opt}
-                </button>
-              ))}
+          {/* 3. Direct Photo Upload + URL */}
+          <div className="bg-card-bg border border-panel-border rounded-2xl p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-extrabold text-text-main">3. Library Photos ({photos.length}/8)</h2>
+              <label className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer transition">
+                {uploadingPhotos ? "Compressing..." : "📷 Upload From Phone / PC"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="hidden"
+                  onChange={(e) => handlePhotoFiles(e.target.files)}
+                />
+              </label>
             </div>
-          </div>
-        </div>
 
-        {/* Step 2: Color Mood Picker */}
-        <div className="bg-card-bg border border-panel-border rounded-2xl p-5 space-y-3">
-          <h2 className="text-sm font-extrabold text-text-main">2. Pick Your Color Mood</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {TEMPLATES.map((tpl) => (
+            <div className="flex gap-2">
+              <input
+                type="url"
+                value={photoUrlInput}
+                onChange={(e) => setPhotoUrlInput(e.target.value)}
+                placeholder="Or paste an image URL..."
+                className="flex-1 px-3 py-1.5 rounded-xl bg-background border border-panel-border text-xs text-text-main"
+              />
               <button
                 type="button"
-                key={tpl.id}
-                onClick={() => setTemplateId(tpl.id)}
-                className={`p-3.5 rounded-xl border text-left transition cursor-pointer ${
-                  templateId === tpl.id
-                    ? "border-indigo-500 bg-indigo-500/10 ring-2 ring-indigo-500/30"
-                    : "border-panel-border bg-background hover:bg-neutral-500/5"
-                }`}
+                onClick={handleAddPhotoUrl}
+                className="px-3 py-1.5 rounded-xl bg-card-bg border border-panel-border text-xs font-bold text-text-main hover:bg-neutral-500/10 cursor-pointer"
               >
-                <div className="flex items-center gap-2 mb-1">
-                  <span className={`w-3.5 h-3.5 rounded-full ${tpl.swatch}`} />
-                  <span className="font-bold text-xs text-text-main">{tpl.name}</span>
-                </div>
-                <p className="text-[11px] text-text-muted">{tpl.desc}</p>
+                + Add
               </button>
+            </div>
+
+            {photos.length > 0 && (
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5 pt-1">
+                {photos.map((src, idx) => (
+                  <div key={`${src.slice(0, 24)}-${idx}`} className="relative group rounded-xl overflow-hidden border border-panel-border aspect-video bg-background">
+                    <img src={src} alt={`Photo ${idx + 1}`} className="w-full h-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => setPhotos((prev) => prev.filter((_, i) => i !== idx))}
+                      className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/75 text-white text-[10px] font-bold flex items-center justify-center cursor-pointer"
+                      title="Remove photo"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* 4. Geolocation, Story & Contact */}
+          <div className="bg-card-bg border border-panel-border rounded-2xl p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <h2 className="text-sm font-extrabold text-text-main">4. Geolocation, Story &amp; Contact</h2>
+              <button
+                type="button"
+                onClick={handlePinGps}
+                disabled={pinningGps}
+                className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50 self-start sm:self-auto"
+              >
+                {pinningGps ? "Reading GPS..." : "📍 Pin My Current Location"}
+              </button>
+            </div>
+
+            {latitude !== null && longitude !== null && (
+              <div className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-xl px-3 py-1.5">
+                GPS Pinned: {latitude}, {longitude}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-text-muted mb-1">Tagline</label>
+                <input
+                  type="text"
+                  value={tagline}
+                  onChange={(e) => setTagline(e.target.value)}
+                  placeholder="Peaceful AC Study Hall for UPSC & NEET"
+                  className="w-full px-3 py-2 rounded-xl bg-background border border-panel-border text-xs text-text-main"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-text-muted mb-1">Opening Timings</label>
+                <input
+                  type="text"
+                  value={timings}
+                  onChange={(e) => setTimings(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-background border border-panel-border text-xs text-text-main"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-text-muted mb-1">Nearby Landmark</label>
+                <input
+                  type="text"
+                  value={landmark}
+                  onChange={(e) => setLandmark(e.target.value)}
+                  placeholder="2 min walk from Clock Tower"
+                  className="w-full px-3 py-2 rounded-xl bg-background border border-panel-border text-xs text-text-main"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-text-muted mb-1">WhatsApp Number</label>
+                <input
+                  type="text"
+                  value={whatsappNumber}
+                  onChange={(e) => setWhatsappNumber(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-background border border-panel-border text-xs text-text-main"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-text-muted mb-1">About Your Library</label>
+              <textarea
+                rows={2}
+                value={about}
+                onChange={(e) => setAbout(e.target.value)}
+                placeholder="Describe your seating comfort, silent environment, etc."
+                className="w-full px-3 py-2 rounded-xl bg-background border border-panel-border text-xs text-text-main"
+              />
+            </div>
+
+            <label className="flex items-center gap-2 text-xs font-semibold text-text-main cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showShiftPricing}
+                onChange={(e) => setShowShiftPricing(e.target.checked)}
+                className="rounded"
+              />
+              Show shift pricing &amp; fee calculator ({shifts.length} shifts)
+            </label>
+          </div>
+
+          {/* 5. Amenities */}
+          <div className="bg-card-bg border border-panel-border rounded-2xl p-5 space-y-3">
+            <h2 className="text-sm font-extrabold text-text-main">5. Facilities &amp; Amenities</h2>
+            <div className="flex flex-wrap gap-1.5">
+              {AMENITY_PRESETS.map((item) => {
+                const active = amenities.includes(item);
+                return (
+                  <button
+                    type="button"
+                    key={item}
+                    onClick={() => toggleAmenity(item)}
+                    className={`px-2.5 py-1 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                      active
+                        ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
+                        : "bg-background border-panel-border text-text-muted hover:text-text-main"
+                    }`}
+                  >
+                    {active ? "✓ " : "+ "}
+                    {item}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 6. Student Testimonials */}
+          <div className="bg-card-bg border border-panel-border rounded-2xl p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-extrabold text-text-main">6. Student Testimonials</h2>
+              <button
+                type="button"
+                onClick={() =>
+                  setTestimonials((prev) => [...prev, { name: "", exam: "", quote: "" }])
+                }
+                className="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-bold cursor-pointer"
+              >
+                + Add Review
+              </button>
+            </div>
+            {testimonials.map((t, idx) => (
+              <div key={idx} className="p-3 rounded-xl bg-background border border-panel-border space-y-2">
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    value={t.name}
+                    onChange={(e) =>
+                      setTestimonials((prev) =>
+                        prev.map((item, i) => (i === idx ? { ...item, name: e.target.value } : item))
+                      )
+                    }
+                    placeholder="Student Name"
+                    className="px-2.5 py-1.5 rounded-lg bg-card-bg border border-panel-border text-xs text-text-main"
+                  />
+                  <input
+                    type="text"
+                    value={t.exam}
+                    onChange={(e) =>
+                      setTestimonials((prev) =>
+                        prev.map((item, i) => (i === idx ? { ...item, exam: e.target.value } : item))
+                      )
+                    }
+                    placeholder="Exam (e.g. UPSC / NEET)"
+                    className="px-2.5 py-1.5 rounded-lg bg-card-bg border border-panel-border text-xs text-text-main"
+                  />
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={t.quote}
+                    onChange={(e) =>
+                      setTestimonials((prev) =>
+                        prev.map((item, i) => (i === idx ? { ...item, quote: e.target.value } : item))
+                      )
+                    }
+                    placeholder="What they loved about your library..."
+                    className="flex-1 px-2.5 py-1.5 rounded-lg bg-card-bg border border-panel-border text-xs text-text-main"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setTestimonials((prev) => prev.filter((_, i) => i !== idx))}
+                    className="px-2.5 py-1 rounded-lg text-xs text-rose-500 font-bold cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                </div>
+              </div>
             ))}
           </div>
-        </div>
 
-        {/* Step 3: Geolocation, Story & Contact */}
-        <div className="bg-card-bg border border-panel-border rounded-2xl p-5 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <h2 className="text-sm font-extrabold text-text-main">3. Geolocation, Story &amp; Contact</h2>
+          {/* 7. Custom FAQs */}
+          <div className="bg-card-bg border border-panel-border rounded-2xl p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-extrabold text-text-main">7. Custom FAQs (Optional)</h2>
+              <button
+                type="button"
+                onClick={() => setFaqs((prev) => [...prev, { q: "", a: "" }])}
+                className="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-bold cursor-pointer"
+              >
+                + Add FAQ
+              </button>
+            </div>
+            {faqs.map((f, idx) => (
+              <div key={idx} className="p-3 rounded-xl bg-background border border-panel-border space-y-2">
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={f.q}
+                    onChange={(e) =>
+                      setFaqs((prev) =>
+                        prev.map((item, i) => (i === idx ? { ...item, q: e.target.value } : item))
+                      )
+                    }
+                    placeholder="Question (e.g. Is lunch/tiffin allowed?)"
+                    className="flex-1 px-2.5 py-1.5 rounded-lg bg-card-bg border border-panel-border text-xs text-text-main"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setFaqs((prev) => prev.filter((_, i) => i !== idx))}
+                    className="px-2.5 py-1 rounded-lg text-xs text-rose-500 font-bold cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  value={f.a}
+                  onChange={(e) =>
+                    setFaqs((prev) =>
+                      prev.map((item, i) => (i === idx ? { ...item, a: e.target.value } : item))
+                    )
+                  }
+                  placeholder="Answer..."
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-card-bg border border-panel-border text-xs text-text-main"
+                />
+              </div>
+            ))}
+          </div>
+
+          <div className="sticky bottom-3 z-20 flex justify-end">
             <button
-              type="button"
-              onClick={handlePinGps}
-              disabled={pinningGps}
-              className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50 self-start sm:self-auto"
+              type="submit"
+              disabled={saving}
+              className="px-6 py-3 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold shadow-lg transition cursor-pointer disabled:opacity-50"
             >
-              {pinningGps ? "Reading GPS..." : "📍 Pin My Current Location"}
+              {saving ? "Publishing..." : "💾 Save & Publish Website"}
             </button>
           </div>
+        </form>
 
-          {latitude !== null && longitude !== null && (
-            <div className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-xl px-3 py-2">
-              Pinned Coordinates: {latitude}, {longitude} (live map &amp; distance calculator enabled)
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-text-muted mb-1">Tagline</label>
-              <input
-                type="text"
-                value={tagline}
-                onChange={(e) => setTagline(e.target.value)}
-                placeholder="e.g. Peaceful AC Study Hall for UPSC, SSC & NEET"
-                className="w-full px-3 py-2 rounded-xl bg-background border border-panel-border text-sm text-text-main"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-text-muted mb-1">Opening Timings</label>
-              <input
-                type="text"
-                value={timings}
-                onChange={(e) => setTimings(e.target.value)}
-                placeholder="Open Daily • 6:00 AM – 12:00 AM"
-                className="w-full px-3 py-2 rounded-xl bg-background border border-panel-border text-sm text-text-main"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-text-muted mb-1">Nearby Landmark</label>
-              <input
-                type="text"
-                value={landmark}
-                onChange={(e) => setLandmark(e.target.value)}
-                placeholder="e.g. 2 min walk from Clock Tower"
-                className="w-full px-3 py-2 rounded-xl bg-background border border-panel-border text-sm text-text-main"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-text-muted mb-1">WhatsApp Inquiry Number</label>
-              <input
-                type="text"
-                value={whatsappNumber}
-                onChange={(e) => setWhatsappNumber(e.target.value)}
-                placeholder="10-digit mobile number"
-                className="w-full px-3 py-2 rounded-xl bg-background border border-panel-border text-sm text-text-main"
-              />
+        {/* Live Split-Screen Preview */}
+        <div className="xl:col-span-6 xl:sticky xl:top-20 space-y-3">
+          <div className="flex items-center justify-between bg-card-bg border border-panel-border rounded-2xl px-4 py-2.5">
+            <span className="text-xs font-extrabold text-text-main">
+              👁️ Live Preview (Updates Instantly)
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setPreviewDevice("mobile")}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${
+                  previewDevice === "mobile"
+                    ? "bg-indigo-600 text-white"
+                    : "bg-background text-text-muted"
+                }`}
+              >
+                📱 Mobile
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreviewDevice("desktop")}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${
+                  previewDevice === "desktop"
+                    ? "bg-indigo-600 text-white"
+                    : "bg-background text-text-muted"
+                }`}
+              >
+                🖥️ Desktop
+              </button>
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-text-muted mb-1">Google Maps Link</label>
-            <input
-              type="url"
-              value={googleMapsUrl}
-              onChange={(e) => setGoogleMapsUrl(e.target.value)}
-              placeholder="https://maps.google.com/..."
-              className="w-full px-3 py-2 rounded-xl bg-background border border-panel-border text-sm text-text-main"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-text-muted mb-1">About Your Library</label>
-            <textarea
-              rows={3}
-              value={about}
-              onChange={(e) => setAbout(e.target.value)}
-              placeholder="Describe your seating comfort, silent environment, location landmarks, etc."
-              className="w-full px-3 py-2 rounded-xl bg-background border border-panel-border text-sm text-text-main"
-            />
-          </div>
-
-          <label className="flex items-center gap-2 text-xs font-semibold text-text-main cursor-pointer">
-            <input
-              type="checkbox"
-              checked={showShiftPricing}
-              onChange={(e) => setShowShiftPricing(e.target.checked)}
-              className="rounded"
-            />
-            Show live shift timings, monthly pricing &amp; fee calculator ({shifts.length} shifts)
-          </label>
-        </div>
-
-        {/* Step 4: Amenities */}
-        <div className="bg-card-bg border border-panel-border rounded-2xl p-5 space-y-3">
-          <h2 className="text-sm font-extrabold text-text-main">4. Facilities &amp; Amenities</h2>
-          <div className="flex flex-wrap gap-2">
-            {AMENITY_PRESETS.map((item) => {
-              const active = amenities.includes(item);
-              return (
-                <button
-                  type="button"
-                  key={item}
-                  onClick={() => toggleAmenity(item)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
-                    active
-                      ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
-                      : "bg-background border-panel-border text-text-muted hover:text-text-main"
-                  }`}
-                >
-                  {active ? "✓ " : "+ "}
-                  {item}
-                </button>
-              );
-            })}
+          <div className="border-2 border-panel-border rounded-3xl overflow-hidden bg-slate-100 dark:bg-neutral-900 shadow-xl flex justify-center">
+            <div
+              className={`max-h-[78vh] overflow-y-auto transition-all ${
+                previewDevice === "mobile"
+                  ? "w-[375px] my-3 rounded-2xl border border-panel-border shadow-md overflow-x-hidden"
+                  : "w-full"
+              }`}
+            >
+              <PublicLibrarySite
+                library={{
+                  name: libraryName || slug,
+                  slug,
+                  city: libraryCity,
+                  address: libraryAddress,
+                  phone: libraryPhone,
+                  logo_url: libraryLogo,
+                }}
+                totalSeats={totalSeats}
+                shifts={shifts}
+                config={liveConfig}
+                previewMode
+              />
+            </div>
           </div>
         </div>
-
-        {/* Step 5: Photos */}
-        <div className="bg-card-bg border border-panel-border rounded-2xl p-5 space-y-3">
-          <h2 className="text-sm font-extrabold text-text-main">5. Library Photos (Up to 8 Image URLs)</h2>
-          <p className="text-[11px] text-text-muted">
-            Paste one image URL per line.
-          </p>
-          <textarea
-            rows={3}
-            value={photosText}
-            onChange={(e) => setPhotosText(e.target.value)}
-            placeholder="https://example.com/hall-1.jpg&#10;https://example.com/study-desks.jpg"
-            className="w-full px-3 py-2 rounded-xl bg-background border border-panel-border text-xs font-mono text-text-main"
-          />
-        </div>
-
-        <div className="flex items-center justify-end gap-3">
-          <button
-            type="submit"
-            disabled={saving}
-            className="px-6 py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-sm transition cursor-pointer disabled:opacity-50"
-          >
-            {saving ? "Saving..." : "💾 Save & Publish Website"}
-          </button>
-        </div>
-      </form>
+      </div>
     </div>
   );
 }
