@@ -52,15 +52,24 @@ export async function GET(req: Request) {
     const todayMonth = String(todayMonthNum).padStart(2, "0");
     const in7Str = computeEndDate(todayStr, 7);
 
-    // Get total seat capacity
+    // Get physical seats for this library (handles both 1..N synthetic seats and auto-incremented seat_id rows in other branches)
+    const { data: branchSeatsData } = await supabase
+      .from("seats")
+      .select("seat_id, seat_number")
+      .eq("library_id", libraryId)
+      .order("seat_number", { ascending: true });
+
+    const physicalSeats = (branchSeatsData ?? []).filter((s: any) => s.seat_number !== 9999);
     let totalSeats = configuredTotalSeats;
     if (!totalSeats) {
-      const { count } = await supabase
-        .from("seats")
-        .select("*", { count: "exact", head: true })
-        .eq("library_id", libraryId);
-      totalSeats = count || 50;
+      totalSeats = physicalSeats.length || 50;
     }
+
+    const cappedPhysicalSeats =
+      configuredTotalSeats && physicalSeats.length > configuredTotalSeats
+        ? physicalSeats.slice(0, configuredTotalSeats)
+        : physicalSeats;
+    const validSeatIds = new Set<number>(cappedPhysicalSeats.map((s: any) => Number(s.seat_id)));
 
     // Fetch receipts strictly for this library (paginated to bypass Supabase 1000-row default cap)
     const selectAttempts = [
@@ -151,9 +160,13 @@ export async function GET(req: Request) {
     for (const r of relevantDeskReceipts) {
       if (r.is_vacated === true) continue;
       if (vacatedStudentSeat.has(`${r.student_id}-${r.seat_id}`)) continue;
-      const seatNum = Number(r.seat_id);
-      if (totalSeats && (seatNum < 1 || seatNum > totalSeats)) continue;
-      occupiedSeatIds.add(seatNum);
+      const seatId = Number(r.seat_id);
+      if (validSeatIds.size > 0) {
+        if (!validSeatIds.has(seatId)) continue;
+      } else if (totalSeats && (seatId < 1 || seatId > totalSeats)) {
+        continue;
+      }
+      occupiedSeatIds.add(seatId);
     }
 
     const occupied = occupiedSeatIds.size;
