@@ -120,14 +120,42 @@ export async function GET(req: Request) {
     // Cutoff for overdue candidate tracking (45 days)
     const cutoffDateStr = computeEndDate(todayStr, -45);
 
-    // 1. Active receipts
+    // 1. Active & Seat-Held Receipts (matching /api/seats logic so Occupied/Free match the Desk Grid & Roster)
     const activeReceipts = safeReceipts.filter((r) => r.end_date >= todayStr && r.is_vacated !== true);
     // Floating receipts (and virtual seat 9999) are flexible admissions without a physical desk reservation
     const isFloatingReceipt = (r: any) =>
       r.shift_type === "floating" || r.seat_id == null || Number(r.seat_id) === 9999;
-    const activeDeskReceipts = activeReceipts.filter((r) => !isFloatingReceipt(r));
     const floatingCount = activeReceipts.filter((r) => isFloatingReceipt(r)).length;
-    const occupiedSeatIds = new Set(activeDeskReceipts.map((r) => r.seat_id));
+
+    const relevantDeskReceipts = safeReceipts
+      .filter((r) => !isFloatingReceipt(r) && r.end_date >= cutoffDateStr)
+      .sort((a: any, b: any) => {
+        const endCmp = (b.end_date || "").localeCompare(a.end_date || "");
+        if (endCmp !== 0) return endCmp;
+        return (Number(b.receipt_no) || 0) - (Number(a.receipt_no) || 0);
+      });
+
+    const seenStudentSeat = new Set<string>();
+    const vacatedStudentSeat = new Set<string>();
+    for (const r of relevantDeskReceipts) {
+      const key = `${r.student_id}-${r.seat_id}`;
+      if (!seenStudentSeat.has(key)) {
+        seenStudentSeat.add(key);
+        if (r.is_vacated === true) {
+          vacatedStudentSeat.add(key);
+        }
+      }
+    }
+
+    const occupiedSeatIds = new Set<number>();
+    for (const r of relevantDeskReceipts) {
+      if (r.is_vacated === true) continue;
+      if (vacatedStudentSeat.has(`${r.student_id}-${r.seat_id}`)) continue;
+      const seatNum = Number(r.seat_id);
+      if (totalSeats && (seatNum < 1 || seatNum > totalSeats)) continue;
+      occupiedSeatIds.add(seatNum);
+    }
+
     const occupied = occupiedSeatIds.size;
     const free = Math.max(0, (totalSeats ?? 0) - occupied);
 
