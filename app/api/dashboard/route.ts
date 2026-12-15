@@ -6,6 +6,13 @@ import { ShiftConfig } from "@/lib/types";
 import { getShiftNameWithTiming, sortShiftsChronologically } from "@/lib/shifts";
 import { requireOwner } from "@/lib/serverAuth";
 
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
+const NO_STORE_HEADERS = {
+  "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+};
+
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
@@ -55,51 +62,116 @@ export async function GET(req: Request) {
       totalSeats = count || 50;
     }
 
-    // Fetch receipts strictly for this library
-    let query = supabase
-      .from("receipts")
-      .select("seat_id, amount_paid, start_date, end_date, subscription_type, shift_type, is_vacated")
-      .eq("library_id", libraryId);
+    // Fetch receipts strictly for this library (paginated to bypass Supabase 1000-row default cap)
+    const selectAttempts = [
+      "receipt_no, student_id, seat_id, amount_paid, start_date, end_date, subscription_type, shift_type, is_vacated, is_cancelled, created_at",
+      "receipt_no, student_id, seat_id, amount_paid, start_date, end_date, subscription_type, shift_type, is_vacated, created_at",
+      "receipt_no, student_id, seat_id, amount_paid, start_date, end_date, subscription_type, shift_type, created_at",
+    ];
 
-    let { data: receipts, error: receiptsError } = await query;
+    let receipts: any[] = [];
+    let receiptsError: any = null;
+    const pageSize = 1000;
 
-    if (receiptsError && (receiptsError.code === "42703" || receiptsError.message?.includes("is_vacated"))) {
-      const fallback = await supabase
-        .from("receipts")
-        .select("seat_id, amount_paid, start_date, end_date, subscription_type, shift_type")
-        .eq("library_id", libraryId);
-      receipts = fallback.data as any;
-      receiptsError = fallback.error;
+    for (const selectCols of selectAttempts) {
+      const collected: any[] = [];
+      let attemptError: any = null;
+      let from = 0;
+
+      while (true) {
+        const { data, error } = await supabase
+          .from("receipts")
+          .select(selectCols)
+          .eq("library_id", libraryId)
+          .order("receipt_no", { ascending: true })
+          .range(from, from + pageSize - 1);
+
+        if (error) {
+          attemptError = error;
+          break;
+        }
+        if (data && data.length > 0) {
+          collected.push(...data);
+        }
+        if (!data || data.length < pageSize) {
+          break;
+        }
+        from += pageSize;
+      }
+
+      if (!attemptError) {
+        receipts = collected;
+        receiptsError = null;
+        break;
+      }
+
+      receiptsError = attemptError;
+      if (attemptError.code !== "42703" && !attemptError.message?.includes("column")) {
+        break;
+      }
     }
 
-    if (receiptsError) return NextResponse.json({ error: receiptsError.message }, { status: 500 });
+    if (receiptsError) {
+      return NextResponse.json({ error: receiptsError.message }, { status: 500, headers: NO_STORE_HEADERS });
+    }
 
-    const safeReceipts = (receipts ?? []).filter((r: any) => r.is_cancelled !== true);
+    const safeReceipts = receipts.filter((r: any) => r.is_cancelled !== true);
 
     // Cutoff for overdue candidate tracking (45 days)
     const cutoffDateStr = computeEndDate(todayStr, -45);
 
     // 1. Active receipts
-    const activeReceipts = safeReceipts.filter((r) => r.end_date >= todayStr && (r as any).is_vacated !== true);
-    // Floating receipts are flexible admissions without a physical desk reservation
-    const activeDeskReceipts = activeReceipts.filter((r) => r.shift_type !== "floating");
-    const floatingCount = activeReceipts.filter((r) => r.shift_type === "floating").length;
+    const activeReceipts = safeReceipts.filter((r) => r.end_date >= todayStr && r.is_vacated !== true);
+    // Floating receipts (and virtual seat 9999) are flexible admissions without a physical desk reservation
+    const isFloatingReceipt = (r: any) =>
+      r.shift_type === "floating" || r.seat_id == null || Number(r.seat_id) === 9999;
+    const activeDeskReceipts = activeReceipts.filter((r) => !isFloatingReceipt(r));
+    const floatingCount = activeReceipts.filter((r) => isFloatingReceipt(r)).length;
     const occupiedSeatIds = new Set(activeDeskReceipts.map((r) => r.seat_id));
     const occupied = occupiedSeatIds.size;
     const free = Math.max(0, (totalSeats ?? 0) - occupied);
 
-    // 2. Overdue receipts (Due Fees)
-    const dueReceipts = safeReceipts.filter(
-      (r) => r.end_date < todayStr && r.end_date >= cutoffDateStr && (r as any).is_vacated !== true
-    );
-    const dueFeesCount = dueReceipts.length;
+    // 2. Overdue receipts (Due Fees) — deduplicated per student/seat & excluding renewed/reallocated
+    const overdueCandidates = safeReceipts
+      .filter((r) => r.end_date < todayStr && r.end_date >= cutoffDateStr)
+      .sort((a: any, b: any) => {
+        const endCmp = (b.end_date || "").localeCompare(a.end_date || "");
+        if (endCmp !== 0) return endCmp;
+        return (b.created_at || "").localeCompare(a.created_at || "");
+      });
+
+    const seenStudentAndSeat = new Set<string>();
+    let dueFeesCount = 0;
+    for (const r of overdueCandidates) {
+      const specificKey = `${r.student_id}-${r.seat_id}-${r.shift_type || "default"}`;
+      const generalKey = `${r.student_id}-${r.seat_id}`;
+      if (seenStudentAndSeat.has(specificKey) || seenStudentAndSeat.has(generalKey)) continue;
+      seenStudentAndSeat.add(specificKey);
+      seenStudentAndSeat.add(generalKey);
+
+      if (r.is_vacated === true) continue;
+      if (activeReceipts.some((a) => a.student_id === r.student_id)) continue;
+
+      const isFloating = isFloatingReceipt(r);
+      const seatHasConflict =
+        !isFloating &&
+        activeReceipts.some((a) => {
+          if (a.seat_id !== r.seat_id) return false;
+          if (a.subscription_type === "full_day" || r.subscription_type === "full_day") return true;
+          if (a.shift_type && r.shift_type && a.shift_type === r.shift_type) return true;
+          return false;
+        });
+      if (seatHasConflict) continue;
+
+      dueFeesCount += 1;
+    }
 
     // 2. Expiring in 7 Days
     const expiringSoon = activeReceipts.filter((r) => r.end_date <= in7Str).length;
 
-    // 3. Current month revenue (First day of month of current year)
-    const monthStart = `${todayYear}-${todayMonth}-01`;
-    const monthReceipts = safeReceipts.filter((r) => r.start_date >= monthStart);
+    // 3. Current month revenue (strictly within current IST calendar month)
+    const currentMonthPrefix = `${todayYear}-${todayMonth}-`;
+    const monthReceipts = safeReceipts.filter((r) => (r.start_date || "").startsWith(currentMonthPrefix));
     const monthRevenue = monthReceipts.reduce((sum, r) => sum + Number(r.amount_paid), 0);
 
     // 4. Lifetime collections
@@ -108,11 +180,10 @@ export async function GET(req: Request) {
     // 5. Active monthly run rate
     const activeMonthlyRevenue = activeReceipts.reduce((sum, r) => sum + Number(r.amount_paid), 0);
 
-    // 6. Revenue trend (Last 6 Months)
-    const sixMonthsAgo = new Date();
-    sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 5);
-    const sixMonthsAgoYear = sixMonthsAgo.getFullYear();
-    const sixMonthsAgoMonth = String(sixMonthsAgo.getMonth() + 1).padStart(2, "0");
+    // 6. Revenue trend (Last 6 Months in IST)
+    const sixMonthsStartDate = new Date(todayYear, todayMonthNum - 1 - 5, 1);
+    const sixMonthsAgoYear = sixMonthsStartDate.getFullYear();
+    const sixMonthsAgoMonth = String(sixMonthsStartDate.getMonth() + 1).padStart(2, "0");
     const sixMonthsAgoStart = `${sixMonthsAgoYear}-${sixMonthsAgoMonth}-01`;
 
     const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -226,22 +297,25 @@ export async function GET(req: Request) {
           }))
         : [{ period: "Full Day Access", count: fullDayCount }];
 
-    return NextResponse.json({
-      totalSeats: totalSeats ?? 0,
-      occupied,
-      free,
-      floatingCount,
-      expiringSoon,
-      dueFeesCount,
-      monthRevenue,
-      lifetimeRevenue,
-      activeMonthlyRevenue,
-      revenueTrend,
-      monthlyBreakdown,
-      shiftCounts,
-      shiftBreakdown,
-      hourlyOccupancy,
-    });
+    return NextResponse.json(
+      {
+        totalSeats: totalSeats ?? 0,
+        occupied,
+        free,
+        floatingCount,
+        expiringSoon,
+        dueFeesCount,
+        monthRevenue,
+        lifetimeRevenue,
+        activeMonthlyRevenue,
+        revenueTrend,
+        monthlyBreakdown,
+        shiftCounts,
+        shiftBreakdown,
+        hourlyOccupancy,
+      },
+      { headers: NO_STORE_HEADERS }
+    );
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

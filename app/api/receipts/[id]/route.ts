@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { requireStaff } from "@/lib/serverAuth";
 import { sortShiftsChronologically } from "@/lib/shifts";
+import { checkSharedRateLimit, recordSharedFailedAttempt, getClientIp } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -100,11 +101,31 @@ export async function GET(
       }
     }
 
-    // Only expose sensitive PII (aadhar_no) to authenticated staff/owner of this library
+    // Only expose sensitive PII (aadhar_no, full phone) to authenticated staff/owner of this library
     const auth = requireStaff(req, library?.slug);
-    const memberObj = (receipt as { members?: { aadhar_no?: string | null } | null }).members;
-    if (!auth.authorized && memberObj && "aadhar_no" in memberObj) {
-      memberObj.aadhar_no = null;
+    if (!auth.authorized) {
+      const ip = getClientIp(req);
+      const rateKey = `receipt_view:${ip}`;
+      const rateOpts = { windowMs: 10 * 60 * 1000, maxAttempts: 30, lockoutDurationMs: 15 * 60 * 1000 };
+      const rateCheck = await checkSharedRateLimit(rateKey, rateOpts);
+      if (!rateCheck.allowed) {
+        return NextResponse.json(
+          { error: "Too many receipt requests. Please try again later." },
+          { status: 429, headers: { "Retry-After": String(rateCheck.retryAfterSeconds || 60) } }
+        );
+      }
+      await recordSharedFailedAttempt(rateKey, rateOpts);
+    }
+
+    const memberObj = (receipt as { members?: { aadhar_no?: string | null; phone?: string | null } | null }).members;
+    if (!auth.authorized && memberObj) {
+      if ("aadhar_no" in memberObj) {
+        memberObj.aadhar_no = null;
+      }
+      if (memberObj.phone) {
+        const digits = String(memberObj.phone).replace(/\D/g, "");
+        memberObj.phone = digits.length >= 4 ? `••••••${digits.slice(-4)}` : "••••";
+      }
     }
 
     return NextResponse.json({

@@ -1,6 +1,6 @@
 import { getTodayIST } from "@/lib/dates";
 import { NextResponse } from "next/server";
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
 import { supabase } from "@/lib/supabase";
 import { getLibraryBySlug } from "@/lib/tenant";
 import { requireOwner } from "@/lib/serverAuth";
@@ -95,7 +95,7 @@ export async function GET(
 
     // CSV format single sheet export
     if (format === "csv") {
-      let activeData: any[] = membersData;
+      let activeData: Record<string, unknown>[] = membersData;
       let filename = `${slug}-members-${todayStr}.csv`;
 
       if (sheetType === "receipts") {
@@ -106,8 +106,16 @@ export async function GET(
         filename = `${slug}-expenses-${todayStr}.csv`;
       }
 
-      const ws = XLSX.utils.json_to_sheet(activeData);
-      const csvOutput = XLSX.utils.sheet_to_csv(ws);
+      const headers = activeData.length > 0 ? Object.keys(activeData[0]) : ["Message"];
+      const rows = activeData.length > 0 ? activeData : [{ Message: "No records found." }];
+      const escapeCsv = (val: unknown) => {
+        const str = String(val ?? "");
+        return /[",\r\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+      };
+      const csvOutput = [
+        headers.map(escapeCsv).join(","),
+        ...rows.map((row) => headers.map((h) => escapeCsv(row[h])).join(",")),
+      ].join("\r\n");
 
       return new Response(csvOutput, {
         headers: {
@@ -118,24 +126,22 @@ export async function GET(
     }
 
     // Default: Multi-sheet Excel workbook (.xlsx)
-    const wb = XLSX.utils.book_new();
+    const wb = new ExcelJS.Workbook();
+    const addJsonSheet = (title: string, rows: Record<string, unknown>[], emptyMsg: string) => {
+      const ws = wb.addWorksheet(title);
+      const data = rows.length > 0 ? rows : [{ Message: emptyMsg }];
+      const headers = Object.keys(data[0]);
+      ws.addRow(headers);
+      for (const row of data) {
+        ws.addRow(headers.map((h) => row[h] ?? ""));
+      }
+    };
 
-    const wsMembers = XLSX.utils.json_to_sheet(
-      membersData.length > 0 ? membersData : [{ "Message": "No member records found." }]
-    );
-    XLSX.utils.book_append_sheet(wb, wsMembers, "Members Register");
+    addJsonSheet("Members Register", membersData, "No member records found.");
+    addJsonSheet("Receipts & Billing", receiptsData, "No receipt records found.");
+    addJsonSheet("Daily Expenses", expensesData, "No expense records found.");
 
-    const wsReceipts = XLSX.utils.json_to_sheet(
-      receiptsData.length > 0 ? receiptsData : [{ "Message": "No receipt records found." }]
-    );
-    XLSX.utils.book_append_sheet(wb, wsReceipts, "Receipts & Billing");
-
-    const wsExpenses = XLSX.utils.json_to_sheet(
-      expensesData.length > 0 ? expensesData : [{ "Message": "No expense records found." }]
-    );
-    XLSX.utils.book_append_sheet(wb, wsExpenses, "Daily Expenses");
-
-    const buffer = XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
+    const buffer = await wb.xlsx.writeBuffer();
 
     return new Response(buffer, {
       headers: {

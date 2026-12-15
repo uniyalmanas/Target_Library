@@ -123,28 +123,6 @@ export function CollectionsContent({ tenantSlug }: { tenantSlug?: string }) {
       .catch(() => {});
   }, [slug]);
 
-  // Online / offline listeners
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    setIsOnline(navigator.onLine);
-
-    const handleOnline = () => {
-      setIsOnline(true);
-      fetchCollections(selectedDate, true);
-    };
-    const handleOffline = () => {
-      setIsOnline(false);
-    };
-
-    window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
-
-    return () => {
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
-    };
-  }, [selectedDate, slug]);
-
   // Filters & Sub-tabs
   const [activeTab, setActiveTab] = useState<"ledger" | "verification">("ledger");
   const [verificationFilter, setVerificationFilter] = useState<"pending" | "online" | "verified" | "flagged" | "all">("pending");
@@ -165,6 +143,29 @@ export function CollectionsContent({ tenantSlug }: { tenantSlug?: string }) {
     isValidating: swrValidating,
     mutate: mutateCollections,
   } = useSWR(`/api/collections?date=${selectedDate}&slug=${encodeURIComponent(slug)}`);
+
+  // Online / offline listeners
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    setIsOnline(navigator.onLine);
+
+    const handleOnline = () => {
+      setIsOnline(true);
+      setRefreshing(true);
+      void mutateCollections().finally(() => setRefreshing(false));
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+    };
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, [selectedDate, slug, mutateCollections]);
 
   useEffect(() => {
     if (collectionsData) {

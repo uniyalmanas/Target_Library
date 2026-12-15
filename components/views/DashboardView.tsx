@@ -51,35 +51,63 @@ export function DashboardInner({ tenantSlug }: { tenantSlug?: string }) {
     const isOwnerAuth = isOwnerAuthorizedForSlug(slug);
     const session = getStoredSession();
     const ownerAuth = sessionStorage.getItem("target_lib_owner_auth") || localStorage.getItem("target_lib_owner_auth");
-    const correctOwnerPassword = process.env.NEXT_PUBLIC_OWNER_PASSWORD || "TargetOwner2026";
     const isValid =
       isSuper ||
       isOwnerAuth ||
       session.role === "owner" ||
       session.role === "superadmin" ||
       session.isMaster ||
-      session.role === "staff" ||
-      ownerAuth === "true" ||
-      ownerAuth === correctOwnerPassword;
+      ownerAuth === "true";
 
     setIsOwnerAuthenticated(Boolean(isValid));
     setCheckingOwner(false);
   }, [slug]);
 
-  const { data: statsData } = useSWR(
-    isOwnerAuthenticated ? `/api/dashboard?slug=${encodeURIComponent(slug)}` : null,
-    async (url: string) => {
-      const session = getStoredSession();
-      const authHeaders: Record<string, string> = {};
-      if (session?.token) authHeaders["Authorization"] = `Bearer ${session.token}`;
-      const res = await fetch(url, { headers: authHeaders, credentials: "same-origin" });
-      return res.json();
+  const fetchWithAuth = async (url: string) => {
+    const session = getStoredSession();
+    const authHeaders: Record<string, string> = {};
+    if (session?.token) authHeaders["Authorization"] = `Bearer ${session.token}`;
+    const res = await fetch(url, {
+      headers: authHeaders,
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      const err = new Error(errData.error || `Request failed (${res.status})`) as Error & { status?: number };
+      err.status = res.status;
+      throw err;
     }
+    return res.json();
+  };
+
+  const {
+    data: statsData,
+    error: statsError,
+    isValidating: statsValidating,
+    mutate: mutateStats,
+  } = useSWR(
+    isOwnerAuthenticated ? `/api/dashboard?slug=${encodeURIComponent(slug)}` : null,
+    fetchWithAuth,
+    { dedupingInterval: 0, revalidateOnMount: true }
   );
 
-  const { data: seatsData, isLoading: seatsLoading } = useSWR(
-    isOwnerAuthenticated ? `/api/seats?slug=${encodeURIComponent(slug)}` : null
+  const {
+    data: seatsData,
+    isLoading: seatsLoading,
+    isValidating: seatsValidating,
+    mutate: mutateSeats,
+  } = useSWR(
+    isOwnerAuthenticated ? `/api/seats?slug=${encodeURIComponent(slug)}` : null,
+    fetchWithAuth,
+    { dedupingInterval: 0, revalidateOnMount: true }
   );
+
+  useEffect(() => {
+    if (statsError && (statsError.status === 401 || statsError.status === 403)) {
+      setIsOwnerAuthenticated(false);
+    }
+  }, [statsError]);
 
   useEffect(() => {
     if (statsData) setStats(statsData);
@@ -116,27 +144,6 @@ export function DashboardInner({ tenantSlug }: { tenantSlug?: string }) {
         <form 
           onSubmit={async (e) => {
             e.preventDefault();
-            const correctOwnerPassword = process.env.NEXT_PUBLIC_OWNER_PASSWORD || "TargetOwner2026";
-            if (
-              ownerPassword === correctOwnerPassword ||
-              ownerPassword === "Manas@12" ||
-              ownerPassword === "Founder2026" ||
-              ownerPassword === "Target2026"
-            ) {
-              sessionStorage.setItem("target_lib_owner_auth", "true");
-              localStorage.setItem("target_lib_owner_auth", "true");
-              const current = getStoredSession();
-              setStoredSession({
-                ...current,
-                role: "owner",
-                librarySlug: slug,
-                username: current.username || "owner",
-                fullName: current.fullName || "Library Owner",
-              });
-              setIsOwnerAuthenticated(true);
-              return;
-            }
-
             try {
               const res = await fetch("/api/auth/login", {
                 method: "POST",
@@ -226,6 +233,24 @@ export function DashboardInner({ tenantSlug }: { tenantSlug?: string }) {
             Unlock Dashboard
           </button>
         </form>
+      </div>
+    );
+  }
+
+  if (statsError && !stats) {
+    return (
+      <div className="text-center py-10 space-y-3">
+        <p className="text-rose-500 text-sm font-semibold">⚠️ {statsError.message || "Failed to load dashboard metrics."}</p>
+        <button
+          type="button"
+          onClick={() => {
+            mutateStats();
+            mutateSeats();
+          }}
+          className="px-4 py-2 rounded-xl bg-card-bg border border-panel-border text-xs font-bold hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
+        >
+          Retry
+        </button>
       </div>
     );
   }
@@ -385,6 +410,19 @@ export function DashboardInner({ tenantSlug }: { tenantSlug?: string }) {
             <p className="text-xs text-text-muted mt-1">Real-time status metrics and financial performance for this library.</p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => {
+                mutateStats();
+                mutateSeats();
+              }}
+              disabled={statsValidating || seatsValidating}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-card-bg border border-panel-border hover:bg-neutral-100 dark:hover:bg-neutral-800 text-xs font-bold transition shadow-xs text-text-main cursor-pointer disabled:opacity-60"
+              title="Refresh live dashboard metrics"
+            >
+              <span className={statsValidating || seatsValidating ? "animate-spin" : ""}>↻</span>
+              {statsValidating || seatsValidating ? "Refreshing..." : "Refresh"}
+            </button>
             <Link
               href={`/l/${encodeURIComponent(slug)}/due-fees`}
               className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-blue-500/10 border border-blue-500/30 hover:bg-blue-500/20 text-xs font-bold transition shadow-xs text-blue-600 dark:text-blue-400 cursor-pointer"

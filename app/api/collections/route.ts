@@ -44,7 +44,7 @@ export async function GET(req: Request) {
     }
 
     // Query receipts on this day
-    let query = supabase
+    const query = supabase
       .from("receipts")
       .select(`
         receipt_no,
@@ -89,7 +89,7 @@ export async function GET(req: Request) {
         receiptsError.message?.includes("fee_note") ||
         receiptsError.message?.includes("verification_status"))
     ) {
-      let retryQuery = supabase
+      const retryQuery = supabase
         .from("receipts")
         .select(`
           receipt_no,
@@ -132,7 +132,7 @@ export async function GET(req: Request) {
     const earliestReceiptMap = new Map<number, number>();
 
     if (studentIds.length > 0) {
-      let earliestQuery = supabase
+      const earliestQuery = supabase
         .from("receipts")
         .select("receipt_no, student_id, created_at")
         .in("student_id", studentIds)

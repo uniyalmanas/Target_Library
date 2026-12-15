@@ -574,6 +574,7 @@ export default function SuperAdminPage() {
 
   // Stats Calculations: Only count verified paid active subscriptions toward MRR
   // Free 21-day trials (like testing-library-1) have NOT paid fees and do not inflate MRR!
+  const [nowMs] = useState(() => Date.now());
   const stats = useMemo(() => {
     const total = libraries.length;
 
@@ -581,7 +582,7 @@ export default function SuperAdminPage() {
       if (l.is_lifetime_fixed) return true;
       if (l.subscription_status === "active") {
         if (!l.subscription_ends_at) return true;
-        return new Date(l.subscription_ends_at).getTime() > Date.now();
+        return new Date(l.subscription_ends_at).getTime() > nowMs;
       }
       return false;
     });

@@ -677,7 +677,7 @@ export default function TenantDeskPage({
     } catch {
       // ignore
     }
-  }, [slug, settings?.seat_ui_style]);
+  }, [slug, settings]);
 
   useEffect(() => {
     syncMatrixPreferences();

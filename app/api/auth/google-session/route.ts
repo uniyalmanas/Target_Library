@@ -42,10 +42,10 @@ export async function POST(req: Request) {
       "Library Owner";
 
     // 2. Check Platform SuperAdmin / Founder Email
-    const allowedSuperAdminEmails = [
-      (process.env.SUPERADMIN_EMAIL || "").toLowerCase().trim(),
-      "uniyalmanas@gmail.com",
-    ].filter(Boolean);
+    const allowedSuperAdminEmails = (process.env.SUPERADMIN_EMAIL || "")
+      .split(",")
+      .map((s) => s.toLowerCase().trim())
+      .filter(Boolean);
 
     const isSuperAdmin = allowedSuperAdminEmails.includes(email);
 

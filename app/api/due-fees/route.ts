@@ -33,14 +33,14 @@ export async function GET(req: Request) {
     const cutoffDate = computeEndDate(today, -45);
 
     // Fetch active & overdue receipts in parallel
-    let activeQuery = supabase
+    const activeQuery = supabase
       .from("receipts")
       .select("receipt_no, student_id, seat_id, subscription_type, shift_type, is_vacated, end_date")
       .gte("end_date", today)
       .neq("is_vacated", true)
       .eq("library_id", libraryId);
 
-    let overdueQuery = supabase
+    const overdueQuery = supabase
       .from("receipts")
       .select(
         "receipt_no, student_id, seat_id, subscription_type, shift_type, has_sheet, amount_paid, start_date, end_date, is_vacated, created_at, members(student_id, name, phone, aadhar_no), seats(seat_id, seat_number)"
@@ -51,7 +51,8 @@ export async function GET(req: Request) {
       .eq("library_id", libraryId)
       .order("end_date", { ascending: false });
 
-    let [activeRes, overdueRes]: [any, any] = await Promise.all([activeQuery, overdueQuery]);
+    const [activeRes, initialOverdueRes]: [any, any] = await Promise.all([activeQuery, overdueQuery]);
+    let overdueRes: any = initialOverdueRes;
     let activeReceipts = activeRes.data;
     let activeError = activeRes.error;
 

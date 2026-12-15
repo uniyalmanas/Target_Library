@@ -3,8 +3,7 @@ import { getTodayIST } from "@/lib/dates";
 
 import { useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import Link from "next/link";
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
 
 interface ParsedRow {
   student_id?: number;
@@ -31,30 +30,40 @@ const TEMPLATE_HEADERS = [
   "start_date",
 ];
 
-function downloadTemplate() {
-  const ws = XLSX.utils.aoa_to_sheet([
-    TEMPLATE_HEADERS,
-    [
-      "", "Manas Uniyal", "9876543210", 154, "full_day", "", "TRUE", 900,
-      getTodayIST(),
-    ],
+async function downloadTemplate() {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet("Members");
+  ws.addRow(TEMPLATE_HEADERS);
+  ws.addRow([
+    "", "Sample Student", "9876543210", 154, "full_day", "", "TRUE", 900,
+    getTodayIST(),
   ]);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "Members");
-  XLSX.writeFile(wb, "library_import_template.xlsx");
+  const buffer = await wb.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "library_import_template.xlsx";
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
-function excelDateToISO(value: any): string {
-  if (typeof value === "number") {
-    const d = XLSX.SSF.parse_date_code(value);
-    return `${d.y}-${String(d.m).padStart(2, "0")}-${String(d.d).padStart(2, "0")}`;
+function excelDateToISO(value: unknown): string {
+  if (value instanceof Date && !isNaN(value.getTime())) {
+    return value.toISOString().slice(0, 10);
   }
-  return String(value);
+  if (typeof value === "number") {
+    const utcMs = Date.UTC(1899, 11, 30) + Math.round(value) * 86400000;
+    return new Date(utcMs).toISOString().slice(0, 10);
+  }
+  return String(value ?? "");
 }
 
-function parseLedgerDate(value: any): string | null {
+function parseLedgerDate(value: unknown): string | null {
   if (!value) return null;
-  if (typeof value === "number") {
+  if (typeof value === "number" || value instanceof Date) {
     return excelDateToISO(value);
   }
   const str = String(value).trim();
@@ -68,171 +77,239 @@ function parseLedgerDate(value: any): string | null {
   return null;
 }
 
+function parseCsvRows(text: string): string[][] {
+  const result: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"' && text[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        cell += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      row.push(cell);
+      cell = "";
+    } else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && text[i + 1] === "\n") i++;
+      row.push(cell);
+      result.push(row);
+      row = [];
+      cell = "";
+    } else {
+      cell += ch;
+    }
+  }
+  if (cell.length > 0 || row.length > 0) {
+    row.push(cell);
+    result.push(row);
+  }
+  return result;
+}
+
 function ImportContent() {
   const searchParams = useSearchParams();
   const slug = searchParams.get("slug") || "target-library";
 
   const [rows, setRows] = useState<ParsedRow[]>([]);
   const [committing, setCommitting] = useState(false);
-  const [results, setResults] = useState<any[] | null>(null);
+  const [results, setResults] = useState<{ row: number; status: string; message?: string }[] | null>(null);
 
-  function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (evt) => {
-      const data = evt.target?.result;
-      const wb = XLSX.read(data, { type: "binary" });
-      const sheet = wb.Sheets[wb.SheetNames[0]];
 
-      // Parse as 2D array to inspect headers dynamically
-      const rowsAOA: any[][] = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
+    let sheetName = "Sheet1";
+    let rowsAOA: unknown[][] = [];
 
-      let headerRowIndex = -1;
-      let headers: string[] = [];
-
-      // Scan first 10 rows to find header row containing custom column names
-      for (let i = 0; i < Math.min(rowsAOA.length, 10); i++) {
-        const row = rowsAOA[i];
-        const normalized = row.map(cell => String(cell || "").toUpperCase().trim());
-        if (normalized.includes("ID NO.") || normalized.includes("NAME") || normalized.includes("SEAT NO.")) {
-          headerRowIndex = i;
-          headers = normalized;
-          break;
-        }
-      }
-
-      // Mode A: Custom Ledger Importer Mode
-      if (headerRowIndex !== -1) {
-        // Auto-detect shift type by looking at sheet name and rows above headers
-        const shiftText = (wb.SheetNames[0] + " " + 
-          rowsAOA.slice(0, headerRowIndex)
-            .map(row => row.join(" "))
-            .join(" ")
-        ).toUpperCase();
-
-        let subscriptionType: "full_day" | "half_day" = "full_day";
-        let shiftType: "shift_1" | "shift_2" | "shift_3" | undefined = undefined;
-
-        if (shiftText.includes("SHIFT 1") || shiftText.includes("MORNING") || shiftText.includes("6AM")) {
-          subscriptionType = "half_day";
-          shiftType = "shift_1";
-        } else if (shiftText.includes("SHIFT 2") || shiftText.includes("EVENING") || shiftText.includes("2PM")) {
-          subscriptionType = "half_day";
-          shiftType = "shift_2";
-        } else if (shiftText.includes("SHIFT 3") || shiftText.includes("NIGHT") || shiftText.includes("4PM")) {
-          subscriptionType = "half_day";
-          shiftType = "shift_3";
-        } else {
-          subscriptionType = "full_day";
-        }
-
-        const idIdx = headers.indexOf("ID NO.");
-        const nameIdx = headers.indexOf("NAME");
-        const joiningDateIdx = headers.indexOf("JOINING DATE");
-        const seatIdx = headers.indexOf("SEAT NO.");
-
-        const monthNames = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"];
-        const shortMonthNames = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
-
-        const parsed: ParsedRow[] = [];
-
-        for (let i = headerRowIndex + 1; i < rowsAOA.length; i++) {
-          const row = rowsAOA[i];
-          if (!row || row.length === 0) continue;
-          
-          const name = String(row[nameIdx] || "").trim();
-          const seat_number = row[seatIdx] ? Number(row[seatIdx]) : 0;
-          const student_id = row[idIdx] ? Number(row[idIdx]) : undefined;
-          const joiningDateRaw = row[joiningDateIdx];
-
-          // Skip completely empty rows
-          if (!name && !seat_number) continue;
-
-          let error = "";
-          if (!name) error = "Missing name";
-          if (!seat_number) error = "Missing seat_number";
-
-          // Find the active month payment in row cells matching month headers
-          let amount_paid = 0;
-          for (let colIdx = 0; colIdx < headers.length; colIdx++) {
-            const headerCell = headers[colIdx];
-            const cellValue = String(row[colIdx] || "").trim();
-
-            const isMonth = monthNames.includes(headerCell) || shortMonthNames.includes(headerCell) || 
-                            monthNames.some(m => headerCell.includes(m)) || shortMonthNames.some(m => headerCell.includes(m));
-
-            if (isMonth && cellValue && !isNaN(Number(cellValue)) && Number(cellValue) > 0) {
-              amount_paid = Number(cellValue);
-            }
-          }
-
-          if (amount_paid === 0) {
-            error = "No active monthly payment found in ledger columns";
-          }
-
-          // Deduce sheet space addon status based on rate and shift type
-          let has_sheet = false;
-          if (subscriptionType === "full_day") {
-            if (amount_paid >= 1200) has_sheet = true;
-          } else {
-            if (shiftType === "shift_3") {
-              if (amount_paid >= 800) has_sheet = true;
-            } else {
-              if (amount_paid >= 900) has_sheet = true;
-            }
-          }
-
-          let start_date = getTodayIST();
-          if (joiningDateRaw) {
-            const parsedDate = parseLedgerDate(joiningDateRaw);
-            if (parsedDate) start_date = parsedDate;
-          }
-
-          parsed.push({
-            student_id,
-            name,
-            seat_number,
-            subscription_type: subscriptionType,
-            shift_type: shiftType,
-            has_sheet,
-            amount_paid,
-            start_date,
-            _error: error,
-          });
-        }
-
-        setRows(parsed);
-        setResults(null);
-        return;
-      }
-
-      // Mode B: Standard Template Parser
-      const json: any[] = XLSX.utils.sheet_to_json(sheet, { defval: "" });
-      const parsed: ParsedRow[] = json.map((r) => {
-        let error = "";
-        if (!r.name) error = "Missing name";
-        if (!r.seat_number) error = "Missing seat_number";
-        if (!r.amount_paid) error = "Missing amount_paid";
-        if (!["full_day", "half_day"].includes(r.subscription_type)) error = "Invalid subscription_type";
-
-        return {
-          student_id: r.student_id ? Number(r.student_id) : undefined,
-          name: r.name,
-          phone: r.phone ? String(r.phone) : undefined,
-          seat_number: Number(r.seat_number),
-          subscription_type: r.subscription_type,
-          shift_type: r.shift_type || undefined,
-          has_sheet: String(r.has_sheet).toUpperCase() === "TRUE",
-          amount_paid: Number(r.amount_paid),
-          start_date: r.start_date ? excelDateToISO(r.start_date) : getTodayIST(),
-          _error: error,
-        };
+    if (file.name.toLowerCase().endsWith(".csv")) {
+      const text = await file.text();
+      rowsAOA = parseCsvRows(text);
+    } else {
+      const arrayBuffer = await file.arrayBuffer();
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(arrayBuffer);
+      const sheet = wb.worksheets[0];
+      if (!sheet) return;
+      sheetName = sheet.name || "Sheet1";
+      sheet.eachRow({ includeEmpty: false }, (row) => {
+        const vals = Array.isArray(row.values) ? row.values.slice(1) : [];
+        rowsAOA.push(
+          vals.map((v) =>
+            v && typeof v === "object" && "result" in v
+              ? (v as { result: unknown }).result
+              : (v ?? "")
+          )
+        );
       });
+    }
+
+    let headerRowIndex = -1;
+    let headers: string[] = [];
+
+    // Scan first 10 rows to find header row containing custom column names
+    for (let i = 0; i < Math.min(rowsAOA.length, 10); i++) {
+      const row = rowsAOA[i];
+      const normalized = row.map((cell) => String(cell || "").toUpperCase().trim());
+      if (normalized.includes("ID NO.") || normalized.includes("NAME") || normalized.includes("SEAT NO.")) {
+        headerRowIndex = i;
+        headers = normalized;
+        break;
+      }
+    }
+
+    // Mode A: Custom Ledger Importer Mode
+    if (headerRowIndex !== -1) {
+      // Auto-detect shift type by looking at sheet name and rows above headers
+      const shiftText = (
+        sheetName +
+        " " +
+        rowsAOA
+          .slice(0, headerRowIndex)
+          .map((row) => row.join(" "))
+          .join(" ")
+      ).toUpperCase();
+
+      let subscriptionType: "full_day" | "half_day" = "full_day";
+      let shiftType: "shift_1" | "shift_2" | "shift_3" | undefined = undefined;
+
+      if (shiftText.includes("SHIFT 1") || shiftText.includes("MORNING") || shiftText.includes("6AM")) {
+        subscriptionType = "half_day";
+        shiftType = "shift_1";
+      } else if (shiftText.includes("SHIFT 2") || shiftText.includes("EVENING") || shiftText.includes("2PM")) {
+        subscriptionType = "half_day";
+        shiftType = "shift_2";
+      } else if (shiftText.includes("SHIFT 3") || shiftText.includes("NIGHT") || shiftText.includes("4PM")) {
+        subscriptionType = "half_day";
+        shiftType = "shift_3";
+      } else {
+        subscriptionType = "full_day";
+      }
+
+      const idIdx = headers.indexOf("ID NO.");
+      const nameIdx = headers.indexOf("NAME");
+      const joiningDateIdx = headers.indexOf("JOINING DATE");
+      const seatIdx = headers.indexOf("SEAT NO.");
+
+      const monthNames = [
+        "JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE",
+        "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER",
+      ];
+      const shortMonthNames = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+
+      const parsed: ParsedRow[] = [];
+
+      for (let i = headerRowIndex + 1; i < rowsAOA.length; i++) {
+        const row = rowsAOA[i];
+        if (!row || row.length === 0) continue;
+
+        const name = String(row[nameIdx] || "").trim();
+        const seat_number = row[seatIdx] ? Number(row[seatIdx]) : 0;
+        const student_id = row[idIdx] ? Number(row[idIdx]) : undefined;
+        const joiningDateRaw = row[joiningDateIdx];
+
+        // Skip completely empty rows
+        if (!name && !seat_number) continue;
+
+        let error = "";
+        if (!name) error = "Missing name";
+        if (!seat_number) error = "Missing seat_number";
+
+        // Find the active month payment in row cells matching month headers
+        let amount_paid = 0;
+        for (let colIdx = 0; colIdx < headers.length; colIdx++) {
+          const headerCell = headers[colIdx];
+          const cellValue = String(row[colIdx] || "").trim();
+
+          const isMonth =
+            monthNames.includes(headerCell) ||
+            shortMonthNames.includes(headerCell) ||
+            monthNames.some((m) => headerCell.includes(m)) ||
+            shortMonthNames.some((m) => headerCell.includes(m));
+
+          if (isMonth && cellValue && !isNaN(Number(cellValue)) && Number(cellValue) > 0) {
+            amount_paid = Number(cellValue);
+          }
+        }
+
+        if (amount_paid === 0) {
+          error = "No active monthly payment found in ledger columns";
+        }
+
+        // Deduce sheet space addon status based on rate and shift type
+        let has_sheet = false;
+        if (subscriptionType === "full_day") {
+          if (amount_paid >= 1200) has_sheet = true;
+        } else if (shiftType === "shift_3") {
+          if (amount_paid >= 800) has_sheet = true;
+        } else if (amount_paid >= 900) {
+          has_sheet = true;
+        }
+
+        let start_date = getTodayIST();
+        if (joiningDateRaw) {
+          const parsedDate = parseLedgerDate(joiningDateRaw);
+          if (parsedDate) start_date = parsedDate;
+        }
+
+        parsed.push({
+          student_id,
+          name,
+          seat_number,
+          subscription_type: subscriptionType,
+          shift_type: shiftType,
+          has_sheet,
+          amount_paid,
+          start_date,
+          _error: error,
+        });
+      }
+
       setRows(parsed);
       setResults(null);
-    };
-    reader.readAsBinaryString(file);
+      return;
+    }
+
+    // Mode B: Standard Template Parser
+    const templateHeaders = (rowsAOA[0] || []).map((h) => String(h ?? "").trim());
+    const json: Record<string, unknown>[] = rowsAOA.slice(1).map((row) => {
+      const obj: Record<string, unknown> = {};
+      templateHeaders.forEach((h, idx) => {
+        if (h) obj[h] = row[idx] ?? "";
+      });
+      return obj;
+    });
+    const parsed: ParsedRow[] = json.map((r) => {
+      let error = "";
+      if (!r.name) error = "Missing name";
+      if (!r.seat_number) error = "Missing seat_number";
+      if (!r.amount_paid) error = "Missing amount_paid";
+      const subType = String(r.subscription_type || "");
+      if (!["full_day", "half_day"].includes(subType)) error = "Invalid subscription_type";
+
+      return {
+        student_id: r.student_id ? Number(r.student_id) : undefined,
+        name: String(r.name || ""),
+        phone: r.phone ? String(r.phone) : undefined,
+        seat_number: Number(r.seat_number),
+        subscription_type: subType === "half_day" ? "half_day" : "full_day",
+        shift_type: r.shift_type ? (String(r.shift_type) as ParsedRow["shift_type"]) : undefined,
+        has_sheet: String(r.has_sheet).toUpperCase() === "TRUE",
+        amount_paid: Number(r.amount_paid),
+        start_date: r.start_date ? excelDateToISO(r.start_date) : getTodayIST(),
+        _error: error,
+      };
+    });
+    setRows(parsed);
+    setResults(null);
   }
 
   async function handleCommit() {
@@ -279,14 +356,14 @@ function ImportContent() {
             <div className="relative group border border-panel-border hover:border-rose-500/40 border-dashed rounded-xl p-6 text-center transition-all bg-panel-bg/30">
               <input
                 type="file"
-                accept=".xlsx,.xls,.csv"
+                accept=".xlsx,.csv"
                 onChange={handleFile}
                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
               />
               <div className="space-y-1">
                 <span className="text-2xl">📄</span>
                 <p className="text-xs text-foreground font-semibold">Click or Drag spreadsheet</p>
-                <p className="text-[10px] text-text-muted">Supports .xlsx, .xls, or .csv</p>
+                <p className="text-[10px] text-text-muted">Supports .xlsx or .csv</p>
               </div>
             </div>
           </div>
@@ -376,7 +453,7 @@ function ImportContent() {
             <div className="bg-panel-bg border border-panel-border rounded-2xl p-6 space-y-3">
               <h3 className="text-sm font-bold uppercase tracking-wider text-text-muted pb-2 border-b border-panel-border">Transaction Status Log</h3>
               <div className="space-y-2 font-mono text-xs max-h-48 overflow-y-auto">
-                {results.map((r: any) => (
+                {results.map((r) => (
                   <p key={r.row} className={`p-2 rounded-md ${r.status === "ok" ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20" : "bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/20"}`}>
                     Row {r.row + 1}: {r.status === "ok" ? "Imported successfully" : r.message || "Failed"}
                   </p>

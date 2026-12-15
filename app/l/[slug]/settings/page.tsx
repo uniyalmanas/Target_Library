@@ -9,7 +9,7 @@ import TenantAccessBarrier from "@/lib/TenantAccessBarrier";
 import { getStoredSession, setStoredSession, isSuperAdminAuthenticated, isOwnerAuthorizedForSlug } from "@/lib/auth";
 import { doShiftsClash, sortShiftsChronologically, formatShiftTiming, getShiftNameWithTiming } from "@/lib/shifts";
 import SubscriptionPaymentModal from "@/lib/SubscriptionPaymentModal";
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
 
 export const PRESET_EMBLEMS = [
   { id: "academy", label: "Academy Crest", icon: "🏛️", gradient: ["#8B5CF6", "#6D28D9"] },
@@ -523,7 +523,7 @@ export default function LibraryOwnerSettingsPage({
           localStorage.setItem(
             `libraryos_cached_info_${slug}`,
             JSON.stringify({
-              timestamp: Date.now(),
+              timestamp: new Date().getTime(),
               library: data.library || library,
               settings: data.settings || settings,
             })
@@ -554,7 +554,7 @@ export default function LibraryOwnerSettingsPage({
   };
 
   // Export enrolled students of a specific shift into Excel (.xlsx)
-  const handleDownloadShiftStudents = (shift: ShiftConfig) => {
+  const handleDownloadShiftStudents = async (shift: ShiftConfig) => {
     const students = shiftStudents[shift.id] || [];
     if (students.length === 0) {
       alert(`No active students currently enrolled in "${shift.name}".`);
@@ -575,11 +575,24 @@ export default function LibraryOwnerSettingsPage({
       "Valid Until": s.end_date || "N/A",
     }));
 
-    const ws = XLSX.utils.json_to_sheet(rows);
-    const wb = XLSX.utils.book_new();
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("Enrolled Students");
+    const headers = rows.length > 0 ? Object.keys(rows[0]) : ["Message"];
+    ws.addRow(headers);
+    for (const row of rows) {
+      ws.addRow(headers.map((h) => (row as Record<string, unknown>)[h] ?? ""));
+    }
     const safeShiftName = shift.name.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 25);
-    XLSX.utils.book_append_sheet(wb, ws, "Enrolled Students");
-    XLSX.writeFile(wb, `${slug}_${safeShiftName}_Students.xlsx`);
+    const buffer = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buffer], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${slug}_${safeShiftName}_Students.xlsx`;
+    a.click();
+    URL.revokeObjectURL(url);
     setDownloadedShiftIds((prev) => new Set(prev).add(shift.id));
   };
 
@@ -664,7 +677,9 @@ export default function LibraryOwnerSettingsPage({
       .toLowerCase()
       .replace(/[^a-z0-9]/g, "")
       .slice(0, 8);
-    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
+    const randArr = new Uint16Array(1);
+    crypto.getRandomValues(randArr);
+    const randomSuffix = 1000 + (randArr[0] % 9000);
     const newId = `s_${cleanSlug || "custom"}_${randomSuffix}`.slice(0, 19);
 
     const newShift: ShiftConfig = {
@@ -809,7 +824,7 @@ export default function LibraryOwnerSettingsPage({
           localStorage.setItem(
             `libraryos_cached_info_${slug}`,
             JSON.stringify({
-              timestamp: Date.now(),
+              timestamp: new Date().getTime(),
               library: data.library || library,
               settings: data.settings || settings,
             })
@@ -3076,7 +3091,7 @@ export default function LibraryOwnerSettingsPage({
                 </div>
 
                 <div className="mt-4 pt-3 border-t border-panel-border text-[11px] text-text-muted">
-                  Default: <span className="font-mono font-semibold">Target2026</span>
+                  Set a strong passcode for daily desk operations.
                 </div>
               </div>
 
@@ -3162,7 +3177,7 @@ export default function LibraryOwnerSettingsPage({
                 </div>
 
                 <div className="mt-4 pt-3 border-t border-panel-border text-[11px] text-text-muted">
-                  Default: <span className="font-mono font-semibold">TargetOwner2026</span>
+                  Keep your owner master password private and unique.
                 </div>
               </div>
 

@@ -2,7 +2,7 @@ import { getTodayIST } from "@/lib/dates";
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { getLibraryBySlug, getLibrarySettings } from "@/lib/tenant";
-import { getClientIp, checkRateLimit, recordFailedAttempt } from "@/lib/rateLimit";
+import { getClientIp, checkSharedRateLimit, recordSharedFailedAttempt } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 
@@ -19,11 +19,13 @@ export async function GET(
   try {
     const { slug } = await params;
     const ip = getClientIp(req);
-    const rateCheck = checkRateLimit(`student_lookup_${ip}_${slug}`, {
+    const rateKey = `student_lookup_${ip}_${slug}`;
+    const rateOpts = {
       windowMs: 10 * 60 * 1000,
       maxAttempts: 25,
       lockoutDurationMs: 15 * 60 * 1000,
-    });
+    };
+    const rateCheck = await checkSharedRateLimit(rateKey, rateOpts);
 
     if (!rateCheck.allowed) {
       return NextResponse.json(
@@ -37,12 +39,14 @@ export async function GET(
     const rawPhone = searchParams.get("phone")?.trim();
 
     if (!rawPhone || rawPhone.length < 10) {
-      recordFailedAttempt(`student_lookup_${ip}_${slug}`);
+      await recordSharedFailedAttempt(rateKey, rateOpts);
       return NextResponse.json(
         { error: "Please provide a valid 10-digit phone number" },
         { status: 400 }
       );
     }
+
+    await recordSharedFailedAttempt(rateKey, rateOpts);
 
     const cleanPhone = rawPhone.replace(/\D/g, ""); // digits only
     const safeRawPhone = rawPhone.replace(/[^a-zA-Z0-9+\-\s]/g, "");
@@ -61,13 +65,13 @@ export async function GET(
 
     let member = members && members.length > 0 ? members[0] : null;
 
-    // 2. If member not found by cleanPhone, check by sanitized rawPhone or aadhar_no
+    // 2. If member not found by cleanPhone, check by sanitized rawPhone
     if (!member && safeRawPhone) {
       const { data: fallbackMembers } = await supabase
         .from("members")
         .select("*, receipts(*, seats(seat_number))")
         .eq("library_id", library.id)
-        .or(`phone.ilike.%${safeRawPhone}%,aadhar_no.eq.${cleanPhone}`)
+        .or(`phone.ilike.%${safeRawPhone}%`)
         .limit(1);
 
       if (fallbackMembers && fallbackMembers.length > 0) {

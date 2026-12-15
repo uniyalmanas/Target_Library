@@ -4,8 +4,7 @@ import { useEffect, useState, useCallback } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { getStoredSession } from "@/lib/auth";
 
-// Secure Admin Passcode, defaults to Target2026 if not set in .env.local
-const ADMIN_PASSWORD = process.env.NEXT_PUBLIC_ADMIN_PASSWORD || "Target2026";
+// Client-side route gate; actual authorization is enforced by HTTP-only session cookies on the server.
 
 function isPathPublic(pathname: string): boolean {
   return (
@@ -43,7 +42,6 @@ function checkClientAuth(pathname: string): boolean {
 
   const hasValidAuth =
     authStatus === "true" ||
-    authStatus === ADMIN_PASSWORD ||
     sessionStorage.getItem("target_lib_owner_auth") === "true" ||
     localStorage.getItem("target_lib_owner_auth") === "true";
 

@@ -226,27 +226,38 @@ export default function TenantAccessBarrier({
     }
   };
 
-  // Founder Emergency Override
+  // Founder Emergency Override (verified server-side)
   const handleEmergencyOverride = async (e: React.FormEvent) => {
     e.preventDefault();
     const pass = overridePass.trim();
-    if (
-      pass === "Manas@12" ||
-      pass === "Target2026" ||
-      pass === "AdminTarget2026" ||
-      pass === "Founder2026" ||
-      pass === "TargetOwner2026"
-    ) {
-      sessionStorage.setItem("target_lib_admin_override", "true");
-      localStorage.setItem("target_lib_admin_override", "true");
-      sessionStorage.setItem("libraryos_superadmin_auth", "true");
-      localStorage.setItem("libraryos_superadmin_master", "true");
-      sessionStorage.setItem("target_lib_owner_auth", "true");
-      localStorage.setItem("target_lib_owner_auth", "true");
-      alert("Founder master key verified. Unrestricted master access granted.");
-      window.location.reload();
-    } else {
-      setOverrideError("Invalid founder authorization key.");
+    if (!pass) {
+      setOverrideError("Please enter the founder authorization key.");
+      return;
+    }
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          slug: library.slug,
+          role: "owner",
+          password: pass,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success && (data.user?.isMaster || data.user?.role === "superadmin")) {
+        sessionStorage.setItem("target_lib_admin_override", "true");
+        localStorage.setItem("target_lib_admin_override", "true");
+        sessionStorage.setItem("libraryos_superadmin_auth", "true");
+        localStorage.setItem("libraryos_superadmin_master", "true");
+        sessionStorage.setItem("target_lib_owner_auth", "true");
+        localStorage.setItem("target_lib_owner_auth", "true");
+        window.location.reload();
+      } else {
+        setOverrideError(data.error || "Invalid founder authorization key.");
+      }
+    } catch {
+      setOverrideError("Network error while verifying key.");
     }
   };
 

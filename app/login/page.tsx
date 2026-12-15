@@ -94,37 +94,6 @@ function LoginContent() {
     fetchRegisteredLibraries();
   }, []);
 
-  // Initial mount: load querySlug if present in URL, otherwise auto-load last remembered library from localStorage
-  useEffect(() => {
-    if (querySlug) {
-      loadLibrary(querySlug);
-      return;
-    }
-
-    if (typeof window !== "undefined") {
-      const savedSlug = localStorage.getItem("library_last_slug") || getStoredSession()?.librarySlug;
-      if (savedSlug && savedSlug !== "undefined" && savedSlug !== "null") {
-        loadLibrary(savedSlug, true);
-        return;
-      }
-    }
-
-    setActiveSlug(null);
-    setLibrary(null);
-    setLoadingLib(false);
-  }, [querySlug]);
-
-  // Close directory modal on Escape
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && showDirectoryModal) {
-        setShowDirectoryModal(false);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [showDirectoryModal]);
-
   const loadLibrary = async (slugToLoad: string, isFromStorage = false) => {
     if (!slugToLoad) return;
     setLoadingLib(true);
@@ -160,6 +129,37 @@ function LoginContent() {
       setLoadingLib(false);
     }
   };
+
+  // Initial mount: load querySlug if present in URL, otherwise auto-load last remembered library from localStorage
+  useEffect(() => {
+    if (querySlug) {
+      loadLibrary(querySlug);
+      return;
+    }
+
+    if (typeof window !== "undefined") {
+      const savedSlug = localStorage.getItem("library_last_slug") || getStoredSession()?.librarySlug;
+      if (savedSlug && savedSlug !== "undefined" && savedSlug !== "null") {
+        loadLibrary(savedSlug, true);
+        return;
+      }
+    }
+
+    setActiveSlug(null);
+    setLibrary(null);
+    setLoadingLib(false);
+  }, [querySlug]);
+
+  // Close directory modal on Escape
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && showDirectoryModal) {
+        setShowDirectoryModal(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [showDirectoryModal]);
 
   const handleSelectFromDirectory = (lib: Library) => {
     setLibrary(lib);

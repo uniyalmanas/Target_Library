@@ -60,15 +60,6 @@ function StudentPortalContent({ slug }: { slug: string }) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
 
-  // Auto-load if phone in query or localStorage
-  useEffect(() => {
-    const savedPhone = queryPhone || (typeof window !== "undefined" ? localStorage.getItem(`student_phone_${slug}`) : null);
-    if (savedPhone) {
-      setPhoneNumber(savedPhone);
-      fetchStudentPass(savedPhone);
-    }
-  }, [slug, queryPhone]);
-
   const fetchStudentPass = async (phoneToLookup: string) => {
     const clean = phoneToLookup.replace(/\D/g, "");
     if (clean.length < 10) {
@@ -99,6 +90,15 @@ function StudentPortalContent({ slug }: { slug: string }) {
       setLoading(false);
     }
   };
+
+  // Auto-load if phone in query or localStorage
+  useEffect(() => {
+    const savedPhone = queryPhone || (typeof window !== "undefined" ? localStorage.getItem(`student_phone_${slug}`) : null);
+    if (savedPhone) {
+      setPhoneNumber(savedPhone);
+      fetchStudentPass(savedPhone);
+    }
+  }, [slug, queryPhone]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();

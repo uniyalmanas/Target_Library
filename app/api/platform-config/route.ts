@@ -4,9 +4,9 @@ import { requireSuperAdmin } from "@/lib/serverAuth";
 
 export const dynamic = "force-dynamic";
 
-const DEFAULT_UPI_ID = process.env.NEXT_PUBLIC_SAAS_UPI_ID || "uniyalmanas@oksbi";
-const DEFAULT_UPI_NAME = process.env.NEXT_PUBLIC_SAAS_UPI_NAME || "Manas Uniyal";
-const DEFAULT_PHONE = "8535035757";
+const DEFAULT_UPI_ID = process.env.NEXT_PUBLIC_SAAS_UPI_ID || "";
+const DEFAULT_UPI_NAME = process.env.NEXT_PUBLIC_SAAS_UPI_NAME || "LibraryOS";
+const DEFAULT_PHONE = process.env.NEXT_PUBLIC_SAAS_PHONE || "";
 const DEFAULT_LOGO_URL = "/libraryos-logo.png";
 
 /**

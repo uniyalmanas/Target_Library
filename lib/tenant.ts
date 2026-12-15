@@ -113,7 +113,7 @@ export const FALLBACK_TARGET_LIBRARY: Library = {
   phone: "9876543210",
   address: "Dehradun, Uttarakhand",
   logo_url: "/lib-logo.png",
-  owner_email: "uniyalmanas@gmail.com",
+  owner_email: process.env.DEFAULT_OWNER_EMAIL || undefined,
   upi_id: "targetlibrary@upi",
   upi_name: "The Target Library",
   monthly_fee: 400,

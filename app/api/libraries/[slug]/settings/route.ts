@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { supabase } from "@/lib/supabase";
 import { getLibraryBySlug, getLibrarySettings, FALLBACK_SETTINGS, getLibraryAccessStatus, invalidateTenantCache } from "@/lib/tenant";
 import { sortShiftsChronologically } from "@/lib/shifts";
-import { requireOwner } from "@/lib/serverAuth";
+import { requireOwner, requireStaff } from "@/lib/serverAuth";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -20,10 +20,30 @@ export async function GET(
       settings.shifts_config = sortShiftsChronologically(settings.shifts_config);
     }
     const access = getLibraryAccessStatus(library);
+    const staffAuth = requireStaff(req, slug);
+
+    const safeLibrary = staffAuth.authorized
+      ? library
+      : {
+          id: library.id,
+          slug: library.slug,
+          name: library.name,
+          city: library.city,
+          phone: library.phone,
+          address: library.address,
+          logo_url: library.logo_url ?? null,
+          upi_id: library.upi_id ?? "",
+          upi_name: library.upi_name ?? "",
+          subscription_status: library.subscription_status,
+          trial_ends_at: library.trial_ends_at ?? null,
+          subscription_ends_at: library.subscription_ends_at ?? null,
+          custom_domain: library.custom_domain ?? null,
+          subdomain: library.subdomain ?? null,
+        };
 
     return NextResponse.json(
       {
-        library,
+        library: safeLibrary,
         settings,
         access,
       },

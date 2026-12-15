@@ -37,8 +37,6 @@ interface EditReceiptModalProps {
   slug?: string;
 }
 
-const OWNER_PASSWORD = process.env.NEXT_PUBLIC_OWNER_PASSWORD || "TargetOwner2026";
-
 // Using centralized timezone-safe date helpers from @/lib/dates
 
 export default function EditReceiptModal({
@@ -150,26 +148,12 @@ export default function EditReceiptModal({
 
   if (!isOpen) return null;
 
-  // Verify owner password
+  // Verify owner password via server API
   const handlePasscodeSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const clean = passcode.trim();
-    if (
-      clean === OWNER_PASSWORD ||
-      clean === "Manas@12" ||
-      clean === "Founder2026" ||
-      clean === "Target2026" ||
-      clean === "TargetOwner2026"
-    ) {
-      sessionStorage.setItem("target_lib_owner_auth", "true");
-      localStorage.setItem("target_lib_owner_auth", "true");
-      const current = getStoredSession();
-      setStoredSession({
-        ...current,
-        role: "owner",
-      });
-      setIsOwnerAuthenticated(true);
-      setPasscodeError("");
+    if (!clean) {
+      setPasscodeError("Please enter the owner passcode.");
       return;
     }
 
@@ -271,7 +255,6 @@ export default function EditReceiptModal({
         const session = getStoredSession();
         const idHeaders: Record<string, string> = {
           "Content-Type": "application/json",
-          "x-owner-auth": OWNER_PASSWORD,
         };
         if (session?.token) {
           idHeaders["Authorization"] = `Bearer ${session.token}`;
@@ -287,12 +270,16 @@ export default function EditReceiptModal({
         }
       }
 
+      const session = getStoredSession();
+      const putHeaders: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+      if (session?.token) {
+        putHeaders["Authorization"] = `Bearer ${session.token}`;
+      }
       const res = await fetch("/api/receipts", {
         method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          "x-owner-auth": OWNER_PASSWORD,
-        },
+        headers: putHeaders,
         body: JSON.stringify({
           receipt_no: receipt.receipt_no,
           seat_number: Number(seatNumber),
@@ -343,7 +330,6 @@ export default function EditReceiptModal({
         const session = getStoredSession();
         const idHeaders: Record<string, string> = {
           "Content-Type": "application/json",
-          "x-owner-auth": OWNER_PASSWORD,
         };
         if (session?.token) {
           idHeaders["Authorization"] = `Bearer ${session.token}`;
@@ -388,11 +374,14 @@ export default function EditReceiptModal({
     setDeleting(true);
     setError(null);
     try {
+      const session = getStoredSession();
+      const delHeaders: Record<string, string> = {};
+      if (session?.token) {
+        delHeaders["Authorization"] = `Bearer ${session.token}`;
+      }
       const res = await fetch(`/api/receipts?receipt_no=${receipt.receipt_no}`, {
         method: "DELETE",
-        headers: {
-          "x-owner-auth": OWNER_PASSWORD,
-        },
+        headers: delHeaders,
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to delete receipt");
