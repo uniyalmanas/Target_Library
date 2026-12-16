@@ -200,15 +200,44 @@ async function gatherLiveLibraryContext(libraryId: string, slug: string, latestQ
       { total: 0, cash: 0, upi: 0, count: arr.length }
     );
 
-  // Detect any multi-seat students or full-day clashes
+  // Detect true live multi-seat students or clashes (matching /api/seats deduplication:
+  // 1) latest receipt per (student_id, seat_id, shift_type)
+  // 2) an active full_day receipt on a seat supersedes older overdue receipts on that seat)
   const nonFloating = visible.filter((r: any) => r.shift_type !== "floating");
-  const byStudent = new Map<number, any[]>();
+  const sortedDesc = [...nonFloating].sort((a: any, b: any) => {
+    const endCmp = String(b.end_date || "").localeCompare(String(a.end_date || ""));
+    if (endCmp !== 0) return endCmp;
+    return (Number(b.receipt_no) || 0) - (Number(a.receipt_no) || 0);
+  });
+
+  const claimedShiftSeat = new Set<string>();
+  const dedupedNonFloating: any[] = [];
+  for (const r of sortedDesc) {
+    const key = `${r.student_id}-${r.seat_id}-${r.shift_type || "default"}`;
+    if (claimedShiftSeat.has(key)) continue;
+    claimedShiftSeat.add(key);
+    dedupedNonFloating.push(r);
+  }
+
+  const bySeatAll = new Map<number, any[]>();
+  for (const r of dedupedNonFloating) {
+    if (!bySeatAll.has(r.seat_id)) bySeatAll.set(r.seat_id, []);
+    bySeatAll.get(r.seat_id)!.push(r);
+  }
+
+  // Filter out overdue receipts superseded by an active full_day receipt on the same seat
+  const effectiveNonFloating: any[] = [];
   const bySeat = new Map<number, any[]>();
-  for (const r of nonFloating) {
-    if (!byStudent.has(r.student_id)) byStudent.set(r.student_id, []);
-    byStudent.get(r.student_id)!.push(r);
-    if (!bySeat.has(r.seat_id)) bySeat.set(r.seat_id, []);
-    bySeat.get(r.seat_id)!.push(r);
+  const byStudent = new Map<number, any[]>();
+  for (const [seatId, list] of bySeatAll.entries()) {
+    const hasActiveFullDay = list.some((x) => x.end_date >= today && x.subscription_type === "full_day");
+    const effectiveList = list.filter((x) => !(hasActiveFullDay && x.end_date < today));
+    bySeat.set(seatId, effectiveList);
+    for (const r of effectiveList) {
+      effectiveNonFloating.push(r);
+      if (!byStudent.has(r.student_id)) byStudent.set(r.student_id, []);
+      byStudent.get(r.student_id)!.push(r);
+    }
   }
 
   const dualSeatStudents: any[] = [];
