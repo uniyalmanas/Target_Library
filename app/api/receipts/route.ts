@@ -91,6 +91,8 @@ export async function POST(req: Request) {
     duration_days,
     is_floating,
     allow_family_phone = false,
+    vacate_previous_seat = false,
+    keep_previous_seat = false,
   } = body;
 
   const isFloating = Boolean(
@@ -201,7 +203,8 @@ export async function POST(req: Request) {
     );
   }
 
-  // Guard: is this seat already occupied by an active, non-vacated receipt for an overlapping slot in this library?
+  // Guard: is this seat already occupied by a non-vacated receipt for an overlapping slot in this library?
+  // Note: check end_date >= start_date (not just >= today) so backdated/overdue duplicate entries are also blocked.
   const today = getTodayIST();
   const { data: activeOnSeat, error: activeError } = await supabase
     .from("receipts")
@@ -209,7 +212,7 @@ export async function POST(req: Request) {
     .eq("seat_id", resolvedSeatId)
     .eq("library_id", libraryId)
     .neq("is_vacated", true)
-    .gte("end_date", today);
+    .gte("end_date", start_date);
 
   if (activeError) {
     return NextResponse.json({ error: activeError.message }, { status: 500 });
@@ -269,16 +272,29 @@ export async function POST(req: Request) {
   // Resolve member: use existing student_id, or create a new member
   const normalizedPhone = normalizePhone10(phone);
   let resolvedStudentId = student_id;
+  let existingMemberRecord: { student_id: number; name: string; phone?: string | null } | null = null;
   if (resolvedStudentId) {
-    const { data: existingMember, error: checkError } = await supabase
+    let { data: existingMember, error: checkError } = await supabase
       .from("members")
-      .select("student_id, name")
+      .select("student_id, name, phone, library_id")
       .eq("student_id", resolvedStudentId)
+      .eq("library_id", libraryId)
       .maybeSingle();
+
+    if (checkError && (checkError.code === "42703" || checkError.message?.includes("library_id"))) {
+      const fallbackMember = await supabase
+        .from("members")
+        .select("student_id, name, phone")
+        .eq("student_id", resolvedStudentId)
+        .maybeSingle();
+      existingMember = fallbackMember.data as any;
+      checkError = fallbackMember.error;
+    }
 
     if (checkError) {
       return NextResponse.json({ error: checkError.message }, { status: 500 });
     }
+    existingMemberRecord = existingMember || null;
     if (!existingMember) {
       if (name) {
         if (normalizedPhone) {
@@ -344,14 +360,34 @@ export async function POST(req: Request) {
         );
       }
     } else {
-      // Existing member: update details if provided
+      // Existing member: block accidental ID hijacking if typed name or phone belongs to a different person
+      if (name && typeof name === "string" && name.trim() && !namesMatch(existingMember.name, name)) {
+        return NextResponse.json(
+          {
+            error: `Student ID #${resolvedStudentId} already belongs to "${existingMember.name}"${existingMember.phone ? ` (${existingMember.phone})` : ""}. Clear the Student ID field to register "${name.trim()}" as a new student, or verify the ID.`,
+          },
+          { status: 409 }
+        );
+      }
+
+      const existingPhone10 = normalizePhone10(existingMember.phone);
+      if (normalizedPhone && existingPhone10 && normalizedPhone !== existingPhone10) {
+        return NextResponse.json(
+          {
+            error: `Student ID #${resolvedStudentId} (${existingMember.name}) is already registered with phone ${existingPhone10}, not ${normalizedPhone}. Clear the Student ID field to register a new student, or update the member profile first.`,
+          },
+          { status: 409 }
+        );
+      }
+
+      // Only fill missing optional fields (aadhar_no, or phone if member had none); never silently overwrite existing name/phone
       const updateData: Record<string, any> = {};
       if (aadhar_no && typeof aadhar_no === "string" && aadhar_no.trim()) {
         updateData.aadhar_no = aadhar_no.trim();
       }
-      if (normalizedPhone) {
+      if (normalizedPhone && !existingPhone10) {
         const phoneMatches = await findMembersByPhone(supabase, libraryId, normalizedPhone, resolvedStudentId);
-        const targetName = name || existingMember.name;
+        const targetName = existingMember.name;
         const samePerson = phoneMatches.find((m) => namesMatch(m.name, targetName));
         if (samePerson) {
           return NextResponse.json(
@@ -372,22 +408,21 @@ export async function POST(req: Request) {
         }
         updateData.phone = normalizedPhone;
       }
-      if (name && typeof name === "string" && name.trim()) {
-        updateData.name = name.trim();
-      }
       if (Object.keys(updateData).length > 0) {
         try {
           const { error: updErr } = await supabase
             .from("members")
             .update(updateData)
-            .eq("student_id", resolvedStudentId);
+            .eq("student_id", resolvedStudentId)
+            .eq("library_id", libraryId);
           if (updErr && (updErr.code === "42703" || updErr.message?.includes("aadhar_no"))) {
             delete updateData.aadhar_no;
             if (Object.keys(updateData).length > 0) {
               await supabase
                 .from("members")
                 .update(updateData)
-                .eq("student_id", resolvedStudentId);
+                .eq("student_id", resolvedStudentId)
+                .eq("library_id", libraryId);
             }
           }
         } catch {
@@ -446,6 +481,56 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: memberError.message }, { status: 500 });
       }
       resolvedStudentId = newMember.student_id;
+    }
+  }
+
+  // Guard & auto-cleanup: prevent ghost overdue seats or accidental dual-seat allocations when a student switches seats
+  if (!isFloating && resolvedStudentId) {
+    const overdueWindowCutoff = computeEndDate(today, -45);
+    const { data: otherSeatReceipts } = await supabase
+      .from("receipts")
+      .select("receipt_no, seat_id, start_date, end_date, shift_type, is_vacated, seats(seat_number)")
+      .eq("library_id", libraryId)
+      .eq("student_id", resolvedStudentId)
+      .neq("seat_id", resolvedSeatId)
+      .neq("is_vacated", true)
+      .gte("end_date", overdueWindowCutoff);
+
+    const validOther = (otherSeatReceipts || []).filter(
+      (r: any) => r.shift_type !== "floating" && !r.is_vacated && !r.is_cancelled
+    );
+    const activeOther = validOther.filter((r: any) => r.end_date >= today);
+    const expiredOther = validOther.filter((r: any) => r.end_date < today);
+
+    if (activeOther.length > 0 && !vacate_previous_seat && !keep_previous_seat) {
+      const seatList = activeOther
+        .map((r: any) => `Seat #${r.seats?.seat_number || r.seat_id} (until ${r.end_date})`)
+        .join(", ");
+      return NextResponse.json(
+        {
+          code: "STUDENT_HAS_ACTIVE_SEAT",
+          previous_seats: activeOther.map((r: any) => ({
+            receipt_no: r.receipt_no,
+            seat_id: r.seat_id,
+            seat_number: r.seats?.seat_number || r.seat_id,
+            end_date: r.end_date,
+          })),
+          error: `${existingMemberRecord?.name || name || `Student #${resolvedStudentId}`} already holds ${seatList}. Confirm whether to vacate the previous seat or keep both.`,
+        },
+        { status: 409 }
+      );
+    }
+
+    const toVacate = [
+      ...expiredOther.map((r: any) => r.receipt_no),
+      ...(vacate_previous_seat ? activeOther.map((r: any) => r.receipt_no) : []),
+    ];
+    if (toVacate.length > 0) {
+      await supabase
+        .from("receipts")
+        .update({ is_vacated: true })
+        .eq("library_id", libraryId)
+        .in("receipt_no", toVacate);
     }
   }
 
@@ -513,13 +598,14 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: receiptError.message }, { status: 500 });
   }
 
+  const auditMemberName = existingMemberRecord?.name || name || `ID #${resolvedStudentId}`;
   await logAuditEvent(supabase, {
     libraryId,
     actorRole: auth.session?.role || "staff",
     action: "RECEIPT_CREATED",
     entityType: "receipt",
     entityId: receipt?.receipt_no,
-    summary: `Issued Receipt #${receipt?.receipt_no} for ${name || `ID #${resolvedStudentId}`} (ID #${resolvedStudentId}, Seat ${targetSeatNum || "Floating"}, ₹${amount_paid})`,
+    summary: `Issued Receipt #${receipt?.receipt_no} for ${auditMemberName} (ID #${resolvedStudentId}, Seat ${targetSeatNum || "Floating"}, ₹${amount_paid})`,
     afterData: {
       receipt_no: receipt?.receipt_no,
       student_id: resolvedStudentId,

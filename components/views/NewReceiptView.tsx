@@ -102,6 +102,10 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
     phone: string | null;
     aadhar_no?: string | null;
   } | null>(null);
+  const [activeSeatConflict, setActiveSeatConflict] = useState<{
+    message: string;
+    previous_seats: { receipt_no: number; seat_number: number; end_date: string }[];
+  } | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [isInitialMount, setIsInitialMount] = useState(true);
 
@@ -171,7 +175,7 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
     }
     const delayDebounceFn = setTimeout(() => {
       setLoadingPreview(true);
-      fetch(`/api/members/${existingStudentId}`)
+      fetch(`/api/members/${existingStudentId}?slug=${encodeURIComponent(slug)}`)
         .then((r) => {
           if (r.ok) return r.json();
           throw new Error("Not found");
@@ -241,8 +245,13 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    await submitReceipt();
+  }
+
+  async function submitReceipt(opts?: { vacatePreviousSeat?: boolean; keepPreviousSeat?: boolean }) {
     setSubmitting(true);
     setResult(null);
+    setActiveSeatConflict(null);
     setWhatsappStatus("idle");
     setWhatsappLink(null);
 
@@ -279,6 +288,8 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
       phone: cleanPhone || null,
       aadhar_no: (aadharNo || memberPreview?.aadhar_no || "").trim() || null,
       allow_family_phone: allowFamilyPhone,
+      vacate_previous_seat: Boolean(opts?.vacatePreviousSeat),
+      keep_previous_seat: Boolean(opts?.keepPreviousSeat),
     };
 
     if (!isFloating) {
@@ -306,6 +317,12 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
     setSubmitting(false);
 
     if (!res.ok) {
+      if (res.status === 409 && data.code === "STUDENT_HAS_ACTIVE_SEAT") {
+        setActiveSeatConflict({
+          message: data.error,
+          previous_seats: data.previous_seats || [],
+        });
+      }
       setResult({ ok: false, message: data.error || "Failed to create receipt" });
       return;
     }
@@ -451,8 +468,8 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
             </div>
 
             {memberPreview && (
-              <div className="bg-emerald-500/10 border border-emerald-500/25 rounded-lg p-3 text-xs space-y-1">
-                <div className="flex items-center justify-between">
+              <div className="bg-emerald-500/10 border border-emerald-500/25 rounded-lg p-3 text-xs space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 font-bold text-emerald-600 dark:text-emerald-400">
                     <span>✓</span> Existing Member Found: {memberPreview.name} (ID #{existingStudentId})
                   </div>
@@ -461,9 +478,24 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
                   {memberPreview.phone && <span>Phone: {memberPreview.phone}</span>}
                   {memberPreview.aadhar_no && <span>Aadhaar: •••• {memberPreview.aadhar_no.slice(-4)}</span>}
                 </div>
-                <p className="text-[10px] text-emerald-600/80 dark:text-emerald-400/80 italic pt-0.5">
-                  Profile loaded. You can verify or update student details below.
-                </p>
+                {(name.trim().toLowerCase() !== (memberPreview.name || "").trim().toLowerCase() ||
+                  (memberPreview.phone && phone.replace(/\D/g, "") && phone.replace(/\D/g, "") !== memberPreview.phone.replace(/\D/g, ""))) && (
+                  <div className="mt-1.5 p-2 rounded-md bg-amber-500/15 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-[11px] flex items-center justify-between gap-2 flex-wrap">
+                    <span>
+                      ⚠️ ID <strong>#{existingStudentId}</strong> belongs to <strong>{memberPreview.name}</strong>. To register a different student, clear the ID first.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExistingStudentId("");
+                        setMemberPreview(null);
+                      }}
+                      className="px-2 py-0.5 rounded bg-amber-600 text-white font-semibold hover:bg-amber-500 cursor-pointer"
+                    >
+                      Clear ID
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 
@@ -989,6 +1021,26 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
               : "bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/25"
           }`}>
             <div className="font-medium">{result.message}</div>
+            {!result.ok && activeSeatConflict && (
+              <div className="flex items-center gap-2 flex-wrap pt-1">
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => submitReceipt({ vacatePreviousSeat: true })}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs transition cursor-pointer disabled:opacity-50"
+                >
+                  Vacate Old Seat &amp; Issue Receipt
+                </button>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => submitReceipt({ keepPreviousSeat: true })}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-card-bg border border-panel-border hover:bg-neutral-100 dark:hover:bg-neutral-800 text-text-main font-semibold text-xs transition cursor-pointer disabled:opacity-50"
+                >
+                  Keep Both Seats
+                </button>
+              </div>
+            )}
             {result.ok && createdReceiptNo && (
               <div className="flex items-center gap-2 flex-wrap pt-1">
                 <Link
