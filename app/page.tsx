@@ -95,25 +95,19 @@ export default function SaaSMarketingLandingPage() {
           </nav>
 
           {/* Action CTAs */}
-          <div className="flex items-center gap-2.5">
-            <button
-              onClick={triggerPWAInstall}
-              className="md:hidden px-3 py-1.5 rounded-xl text-xs font-extrabold text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-rose-500/25 flex items-center gap-1 cursor-pointer shadow-2xs"
-              title="Install Mobile App"
-            >
-              <span>📲</span> App
-            </button>
+          <div className="flex items-center gap-2 shrink-0">
             <Link
               href="/login"
-              className="px-3.5 py-2 rounded-xl text-xs font-bold text-text-muted hover:text-text-main hover:bg-neutral-500/5 transition"
+              className="px-3 py-2 rounded-xl text-xs font-bold text-text-muted hover:text-text-main hover:bg-neutral-500/5 transition whitespace-nowrap"
             >
               Sign In
             </Link>
             <Link
               href="/signup"
-              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold shadow-sm shadow-rose-600/20 transition active:scale-95"
+              className="px-3.5 sm:px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold shadow-sm shadow-rose-600/20 transition active:scale-95 whitespace-nowrap"
             >
-              Start Free Trial →
+              <span className="sm:hidden">Free Trial →</span>
+              <span className="hidden sm:inline">Start Free Trial →</span>
             </Link>
           </div>
         </div>
