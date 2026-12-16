@@ -54,12 +54,15 @@ const TEMPLATE_THEMES: Record<
     accentText: string;
     highlightCard: string;
     trustBg: string;
+    scrollDotColor: string;
+    scrollGlowTop: string;
+    scrollGlowBottom: string;
   }
 > = {
   modern_minimal: {
-    pageBg: "bg-slate-50 text-slate-900",
+    pageBg: "bg-gradient-to-b from-slate-50 via-indigo-50/35 to-slate-100/80 text-slate-900",
     heroBg: "bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white",
-    cardBg: "bg-white",
+    cardBg: "bg-white/95 backdrop-blur-sm",
     border: "border-slate-200/80",
     heading: "text-slate-900",
     muted: "text-slate-600",
@@ -69,11 +72,14 @@ const TEMPLATE_THEMES: Record<
     accentText: "text-indigo-600",
     highlightCard: "bg-slate-950/65 backdrop-blur-xl border border-white/20 text-white",
     trustBg: "bg-slate-900 text-white",
+    scrollDotColor: "rgba(79, 70, 229, 0.08)",
+    scrollGlowTop: "bg-indigo-400/15",
+    scrollGlowBottom: "bg-rose-400/10",
   },
   dark_focus: {
-    pageBg: "bg-neutral-950 text-neutral-100",
+    pageBg: "bg-gradient-to-b from-neutral-950 via-slate-950 to-neutral-950 text-neutral-100",
     heroBg: "bg-gradient-to-br from-neutral-950 via-slate-900 to-indigo-950 text-white",
-    cardBg: "bg-neutral-900",
+    cardBg: "bg-neutral-900/90 backdrop-blur-sm",
     border: "border-neutral-800",
     heading: "text-white",
     muted: "text-neutral-400",
@@ -83,12 +89,15 @@ const TEMPLATE_THEMES: Record<
     accentText: "text-lime-400",
     highlightCard: "bg-neutral-950/75 backdrop-blur-xl border border-white/15 text-white",
     trustBg: "bg-neutral-900 border-y border-neutral-800 text-white",
+    scrollDotColor: "rgba(163, 230, 53, 0.07)",
+    scrollGlowTop: "bg-indigo-500/15",
+    scrollGlowBottom: "bg-lime-400/10",
   },
   warm_classic: {
-    pageBg: "bg-stone-50 text-stone-900",
+    pageBg: "bg-gradient-to-b from-stone-50 via-amber-50/45 to-orange-50/50 text-stone-900",
     heroBg: "bg-gradient-to-br from-stone-900 via-amber-950 to-stone-900 text-white",
-    cardBg: "bg-white",
-    border: "border-stone-200",
+    cardBg: "bg-white/95 backdrop-blur-sm",
+    border: "border-stone-200/90",
     heading: "text-stone-900",
     muted: "text-stone-600",
     badge: "bg-amber-50 text-amber-900 border-amber-200/80",
@@ -97,11 +106,14 @@ const TEMPLATE_THEMES: Record<
     accentText: "text-amber-700",
     highlightCard: "bg-stone-950/65 backdrop-blur-xl border border-white/20 text-white",
     trustBg: "bg-stone-900 text-amber-50",
+    scrollDotColor: "rgba(180, 83, 9, 0.08)",
+    scrollGlowTop: "bg-amber-400/15",
+    scrollGlowBottom: "bg-orange-400/10",
   },
   emerald_campus: {
-    pageBg: "bg-emerald-50/30 text-slate-900",
+    pageBg: "bg-gradient-to-b from-emerald-50/40 via-white to-teal-50/50 text-slate-900",
     heroBg: "bg-gradient-to-br from-teal-950 via-emerald-950 to-slate-900 text-white",
-    cardBg: "bg-white",
+    cardBg: "bg-white/95 backdrop-blur-sm",
     border: "border-emerald-200/70",
     heading: "text-slate-900",
     muted: "text-slate-600",
@@ -111,6 +123,9 @@ const TEMPLATE_THEMES: Record<
     accentText: "text-emerald-700",
     highlightCard: "bg-teal-950/65 backdrop-blur-xl border border-white/20 text-white",
     trustBg: "bg-teal-950 text-emerald-50",
+    scrollDotColor: "rgba(5, 150, 105, 0.08)",
+    scrollGlowTop: "bg-emerald-400/15",
+    scrollGlowBottom: "bg-teal-400/10",
   },
 };
 
@@ -644,7 +659,26 @@ export default function PublicLibrarySite({
         </div>
       </section>
 
-      <main className={`max-w-6xl mx-auto px-4 sm:px-6 ${forceMobile ? "py-8 space-y-10" : "py-12 sm:py-16 space-y-14 sm:space-y-16"} flex-1 w-full`}>
+      <div className="relative flex-1 w-full overflow-hidden">
+        {/* Subtle Architectural Dot-Grid & Ambient Glow Backdrop */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            backgroundImage: `radial-gradient(${theme.scrollDotColor} 1.2px, transparent 1.2px)`,
+            backgroundSize: "24px 24px",
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[720px] h-[360px] rounded-full blur-3xl ${theme.scrollGlowTop}`}
+        />
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute bottom-10 right-0 w-[520px] h-[320px] rounded-full blur-3xl ${theme.scrollGlowBottom}`}
+        />
+
+      <main className={`relative z-10 max-w-6xl mx-auto px-4 sm:px-6 ${forceMobile ? "py-8 space-y-10" : "py-12 sm:py-16 space-y-14 sm:space-y-16"} w-full`}>
         {/* Study Hall Spaces / Photo Gallery */}
         <section id="gallery" className="space-y-5">
           <div className="flex items-end justify-between gap-2">
@@ -945,6 +979,7 @@ export default function PublicLibrarySite({
           </div>
         </section>
       </main>
+      </div>
 
       {/* Clean Public Footer */}
       <footer className={`border-t ${theme.border} py-6 px-4 text-xs ${theme.muted}`}>
