@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { usePathname } from "next/navigation";
 import { getStoredSession } from "@/lib/auth";
 
@@ -13,7 +13,7 @@ const QUICK_PROMPTS = [
   "Check any seat clashes or duplicates",
   "Who is most overdue right now?",
   "Today's cash vs UPI collection",
-  "How to admit a family member?",
+  "आज का कलेक्शन बताओ",
 ];
 
 function extractTenantSlug(pathname: string): string | null {
@@ -21,7 +21,6 @@ function extractTenantSlug(pathname: string): string | null {
   const parts = pathname.split("/");
   const slug = parts[2];
   if (!slug) return null;
-  // Hide on public student/website/join/print pages
   const sub = parts[3] || "";
   if (["website", "site", "student", "join", "print"].includes(sub)) {
     return null;
@@ -36,15 +35,32 @@ export default function LibraryAssistantWidget() {
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [speechLang, setSpeechLang] = useState<"en-IN" | "hi-IN">("hi-IN");
+  const [listening, setListening] = useState(false);
+  const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
   const [messages, setMessages] = useState<Message[]>([
     {
       role: "assistant",
       content:
-        "Hi! I'm your Library AI Assistant. Ask me about any seat, student, overdue fees, today's collections, or how to use any feature.",
+        "Namaste! I'm your Library AI Assistant. Speak or type in English or Hindi about any seat, student, overdue fees, or collections.",
     },
   ]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const recognitionRef = useRef<any>(null);
+
+  const stopAudio = useCallback(() => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    setSpeakingIdx(null);
+  }, []);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -52,20 +68,94 @@ export default function LibraryAssistantWidget() {
     }
   }, [messages, isOpen]);
 
-  // Reset conversation when switching libraries
   useEffect(() => {
     setMessages([
       {
         role: "assistant",
         content:
-          "Hi! I'm your Library AI Assistant. Ask me about any seat, student, overdue fees, today's collections, or how to use any feature.",
+          "Namaste! I'm your Library AI Assistant. Speak or type in English or Hindi about any seat, student, overdue fees, or collections.",
       },
     ]);
-  }, [slug]);
+    stopAudio();
+  }, [slug, stopAudio]);
+
+  useEffect(() => {
+    return () => {
+      stopAudio();
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+        } catch {}
+      }
+    };
+  }, [stopAudio]);
+
+  const speakWithBrowserFallback = useCallback((text: string) => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      setSpeakingIdx(null);
+      return;
+    }
+    const clean = text.replace(/\*\*/g, "").replace(/[#`_]/g, "").slice(0, 500);
+    const utterance = new SpeechSynthesisUtterance(clean);
+    const hasDevanagari = /[\u0900-\u097F]/.test(clean);
+    utterance.lang = hasDevanagari ? "hi-IN" : "en-IN";
+    utterance.rate = 1.02;
+    utterance.onend = () => setSpeakingIdx(null);
+    utterance.onerror = () => setSpeakingIdx(null);
+    window.speechSynthesis.speak(utterance);
+  }, []);
+
+  const speakText = useCallback(
+    async (text: string, msgIdx?: number) => {
+      if (!slug) return;
+      stopAudio();
+      setSpeakingIdx(msgIdx ?? -1);
+
+      try {
+        const session = getStoredSession();
+        const headers: Record<string, string> = { "Content-Type": "application/json" };
+        if (session?.token) {
+          headers["Authorization"] = `Bearer ${session.token}`;
+        }
+
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 14000);
+        const res = await fetch("/api/assistant/tts", {
+          method: "POST",
+          headers,
+          signal: controller.signal,
+          body: JSON.stringify({ slug, text }),
+        });
+        clearTimeout(timer);
+
+        if (!res.ok) {
+          speakWithBrowserFallback(text);
+          return;
+        }
+
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        audioRef.current = audio;
+        audio.onended = () => {
+          URL.revokeObjectURL(url);
+          setSpeakingIdx(null);
+        };
+        audio.onerror = () => {
+          URL.revokeObjectURL(url);
+          speakWithBrowserFallback(text);
+        };
+        await audio.play();
+      } catch {
+        speakWithBrowserFallback(text);
+      }
+    },
+    [slug, stopAudio, speakWithBrowserFallback]
+  );
 
   if (!slug) return null;
 
-  const sendMessage = async (textOverride?: string) => {
+  const sendMessage = async (textOverride?: string, fromVoice = false) => {
     const text = (textOverride ?? input).trim();
     if (!text || loading) return;
 
@@ -73,6 +163,7 @@ export default function LibraryAssistantWidget() {
     setMessages(nextHistory);
     if (!textOverride) setInput("");
     setLoading(true);
+    stopAudio();
 
     try {
       const session = getStoredSession();
@@ -82,7 +173,7 @@ export default function LibraryAssistantWidget() {
       }
 
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 20000);
+      const timer = setTimeout(() => controller.abort(), 25000);
       const res = await fetch("/api/assistant", {
         method: "POST",
         headers,
@@ -96,20 +187,17 @@ export default function LibraryAssistantWidget() {
       clearTimeout(timer);
 
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setMessages((prev) => [
-          ...prev,
-          {
-            role: "assistant",
-            content: `⚠️ ${data.error || "Could not reach AI Assistant right now."}`,
-          },
-        ]);
-      } else {
-        setMessages((prev) => [
-          ...prev,
-          { role: "assistant", content: data.reply || "No response." },
-        ]);
-      }
+      const replyText = !res.ok
+        ? `⚠️ ${data.error || "Could not reach AI Assistant right now."}`
+        : data.reply || "No response.";
+
+      setMessages((prev) => {
+        const updated = [...prev, { role: "assistant" as const, content: replyText }];
+        if (res.ok && (voiceEnabled || fromVoice)) {
+          void speakText(replyText, updated.length - 1);
+        }
+        return updated;
+      });
     } catch {
       setMessages((prev) => [
         ...prev,
@@ -120,10 +208,57 @@ export default function LibraryAssistantWidget() {
     }
   };
 
+  const toggleMic = () => {
+    if (typeof window === "undefined") return;
+    if (listening && recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {}
+      setListening(false);
+      return;
+    }
+
+    const SpeechRec =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          content: "⚠️ Voice input is supported in Chrome / Android / Edge browsers.",
+        },
+      ]);
+      return;
+    }
+
+    stopAudio();
+    const recognition = new SpeechRec();
+    recognition.lang = speechLang;
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    recognition.onstart = () => setListening(true);
+    recognition.onend = () => setListening(false);
+    recognition.onerror = () => setListening(false);
+    recognition.onresult = (event: any) => {
+      const transcript = event?.results?.[0]?.[0]?.transcript?.trim();
+      if (transcript) {
+        void sendMessage(transcript, true);
+      }
+    };
+
+    recognitionRef.current = recognition;
+    try {
+      recognition.start();
+    } catch {
+      setListening(false);
+    }
+  };
+
   return (
     <div className="fixed bottom-4 left-4 z-40 print:hidden">
       {isOpen ? (
-        <div className="w-[calc(100vw-2rem)] sm:w-96 h-[70vh] max-h-[540px] bg-card-bg border border-panel-border rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95">
+        <div className="w-[calc(100vw-2rem)] sm:w-96 h-[72vh] max-h-[560px] bg-card-bg border border-panel-border rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95">
           {/* Header */}
           <div className="px-4 py-3 bg-gradient-to-r from-rose-600 to-amber-600 text-white flex items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-2 min-w-0">
@@ -133,18 +268,42 @@ export default function LibraryAssistantWidget() {
                   Library AI Assistant
                 </div>
                 <div className="text-[10px] text-white/80 truncate">
-                  Live help for {slug}
+                  English &amp; Hindi Voice • {slug}
                 </div>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setIsOpen(false)}
-              className="w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-xs font-bold cursor-pointer transition"
-              title="Close assistant"
-            >
-              ✕
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setSpeechLang((l) => (l === "hi-IN" ? "en-IN" : "hi-IN"))}
+                className="px-2 py-1 rounded-full bg-white/15 hover:bg-white/25 text-[10px] font-bold cursor-pointer transition"
+                title="Switch voice recognition language (Hindi / English)"
+              >
+                {speechLang === "hi-IN" ? "HI/EN" : "EN"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (voiceEnabled) stopAudio();
+                  setVoiceEnabled((v) => !v);
+                }}
+                className="w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-xs cursor-pointer transition"
+                title={voiceEnabled ? "Auto-voice ON (click to mute)" : "Auto-voice OFF"}
+              >
+                {voiceEnabled ? "🔊" : "🔇"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  stopAudio();
+                  setIsOpen(false);
+                }}
+                className="w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-xs font-bold cursor-pointer transition"
+                title="Close assistant"
+              >
+                ✕
+              </button>
+            </div>
           </div>
 
           {/* Messages */}
@@ -155,7 +314,7 @@ export default function LibraryAssistantWidget() {
             {messages.map((m, idx) => (
               <div
                 key={idx}
-                className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}
+                className={`flex flex-col ${m.role === "user" ? "items-end" : "items-start"}`}
               >
                 <div
                   className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap ${
@@ -166,6 +325,17 @@ export default function LibraryAssistantWidget() {
                 >
                   {m.content}
                 </div>
+                {m.role === "assistant" && idx > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      speakingIdx === idx ? stopAudio() : speakText(m.content, idx)
+                    }
+                    className="mt-1 text-[10px] font-semibold text-text-muted hover:text-rose-600 flex items-center gap-1 cursor-pointer"
+                  >
+                    <span>{speakingIdx === idx ? "⏹️ Stop" : "🔊 Listen"}</span>
+                  </button>
+                )}
               </div>
             ))}
             {loading && (
@@ -199,19 +369,32 @@ export default function LibraryAssistantWidget() {
               e.preventDefault();
               sendMessage();
             }}
-            className="p-2.5 border-t border-panel-border bg-card-bg flex items-center gap-2 shrink-0"
+            className="p-2.5 border-t border-panel-border bg-card-bg flex items-center gap-1.5 shrink-0"
           >
+            <button
+              type="button"
+              onClick={toggleMic}
+              disabled={loading}
+              className={`w-9 h-9 rounded-xl flex items-center justify-center text-sm transition cursor-pointer shrink-0 ${
+                listening
+                  ? "bg-rose-600 text-white animate-pulse"
+                  : "bg-panel-bg border border-panel-border hover:border-rose-500 text-text-main"
+              }`}
+              title={listening ? "Listening... tap to stop" : `Speak in ${speechLang === "hi-IN" ? "Hindi / English" : "English"}`}
+            >
+              🎙️
+            </button>
             <input
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask about a seat, student, or fees..."
-              className="flex-1 bg-input-bg border border-input-border focus:border-rose-500 rounded-xl px-3 py-2 text-xs text-text-main placeholder-text-muted outline-none"
+              placeholder={listening ? "Listening..." : "Ask in English or Hindi..."}
+              className="flex-1 min-w-0 bg-input-bg border border-input-border focus:border-rose-500 rounded-xl px-3 py-2 text-xs text-text-main placeholder-text-muted outline-none"
             />
             <button
               type="submit"
               disabled={loading || !input.trim()}
-              className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50"
+              className="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50 shrink-0"
             >
               Send
             </button>

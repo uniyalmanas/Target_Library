@@ -12,6 +12,7 @@ const MODEL_FALLBACK_ORDER = [
   "gemini-flash-latest",
   "gemini-flash-lite-latest",
   "gemma-4-31b-it",
+  "gemma-4-26b-a4b-it",
 ];
 
 function buildDeterministicFallbackReply(ctx: any, question: string): string {
@@ -376,6 +377,7 @@ You help librarians and library owners with:
    - Vacating a seat: Go to Due Fees (or click the seat on Desk) -> click "Vacate" -> confirm in popup.
 
 Strict rules:
+- Bilingual Hindi & English: If the librarian asks in Hindi or Hinglish (e.g. "Seat 72 pe kaun hai?" or "आज का कलेक्शन बताओ"), reply naturally in warm, clear Hindi/Hinglish. If they ask in English, reply in clear Indian English. Keep responses concise and voice-friendly (no giant markdown tables when a short bullet list works).
 - NEVER invent student names, phone numbers, receipt numbers, or amounts that are not in LIVE_DATABASE_CONTEXT. If something isn't in the context, say you couldn't find a matching active/45-day record and suggest searching in Members or Logs.
 - Keep answers concise, warm, practical, and easy to read for an Indian library desk manager (bullet points work great).
 - Never claim you modified the database — you are a read-only assistant.
@@ -390,7 +392,7 @@ ${JSON.stringify(liveContext)}`;
 
     const ai = new GoogleGenAI({
       apiKey,
-      httpOptions: { apiVersion: "v1beta", timeout: 5500 },
+      httpOptions: { apiVersion: "v1beta", timeout: 10000 },
     });
     let replyText = "";
     let usedModel = "";
@@ -409,7 +411,7 @@ ${JSON.stringify(liveContext)}`;
             },
           }),
           new Promise<never>((_, reject) =>
-            setTimeout(() => reject(new Error(`Model ${model} timed out`)), 5500)
+            setTimeout(() => reject(new Error(`Model ${model} timed out`)), 10000)
           ),
         ]);
         const text = res.text?.trim();
