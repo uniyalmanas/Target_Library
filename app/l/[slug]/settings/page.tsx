@@ -10,6 +10,12 @@ import { getStoredSession, setStoredSession, isSuperAdminAuthenticated, isOwnerA
 import { doShiftsClash, sortShiftsChronologically, formatShiftTiming, getShiftNameWithTiming } from "@/lib/shifts";
 import SubscriptionPaymentModal from "@/lib/SubscriptionPaymentModal";
 import PasswordsTab from "@/components/settings/PasswordsTab";
+import UpiSoundboxTab from "@/components/settings/UpiSoundboxTab";
+import GeneralTab from "@/components/settings/GeneralTab";
+import PosterTab from "@/components/settings/PosterTab";
+import DomainsTab from "@/components/settings/DomainsTab";
+import BackupTab from "@/components/settings/BackupTab";
+import BillingTab from "@/components/settings/BillingTab";
 import ExcelJS from "exceljs";
 
 export const PRESET_EMBLEMS = [
@@ -2856,134 +2862,26 @@ export default function LibraryOwnerSettingsPage({
 
         {/* TAB 2: Soundbox & UPI Setup */}
         {activeTab === "upi_soundbox" && (
-          <div className="space-y-6">
-            <div className="bg-card-bg border border-panel-border rounded-2xl p-5 shadow-sm space-y-4">
-              <div>
-                <h2 className="text-base font-extrabold flex items-center gap-2">
-                  <span>🔊</span> Desk Soundbox & UPI Integration (Method B)
-                </h2>
-                <p className="text-xs text-text-muted mt-0.5">
-                  Direct bank deposits with 0% payment gateway fees. All entrance student payments credit directly to your account.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                <div>
-                  <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider block mb-1">
-                    Desk UPI ID / VPA *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. yourlibrary@upi or 9876543210@paytm"
-                    value={upiId}
-                    onChange={(e) => setUpiId(e.target.value)}
-                    className="w-full bg-background border border-panel-border rounded-xl px-3 py-2 text-sm font-mono text-text-main focus:outline-none focus:ring-2 focus:ring-rose-500"
-                  />
-                  <p className="text-[10px] text-text-muted mt-1">
-                    The UPI ID linked to your desk Paytm, PhonePe, or Google Pay Soundbox.
-                  </p>
-                </div>
-
-                <div>
-                  <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider block mb-1">
-                    Merchant / Owner Display Name *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. The Target Library"
-                    value={upiName}
-                    onChange={(e) => setUpiName(e.target.value)}
-                    className="w-full bg-background border border-panel-border rounded-xl px-3 py-2 text-sm text-text-main focus:outline-none focus:ring-2 focus:ring-rose-500"
-                  />
-                  <p className="text-[10px] text-text-muted mt-1">
-                    Displayed in the student&apos;s UPI app when they pay fees.
-                  </p>
-                </div>
-              </div>
-
-              {/* How it works info banner */}
-              <div className="p-4 rounded-2xl bg-neutral-500/5 border border-panel-border space-y-2 text-xs">
-                <div className="font-bold flex items-center gap-1.5 text-text-main">
-                  <span>ℹ️</span> How Soundbox Verification Works:
-                </div>
-                <ol className="list-decimal list-inside space-y-1 text-text-muted text-[11px] leading-relaxed">
-                  <li>Student scans the front door QR poster and pays ₹600 via their UPI app.</li>
-                  <li>Your physical desk soundbox speaks aloud: <em>&quot;Paytm par chhe sau rupaye praapt hue&quot;</em>.</li>
-                  <li>Student submits their 12-digit UTR reference number into the app.</li>
-                  <li>Desk staff sees the incoming request alert on their screen, verifies the UTR, and clicks <strong>Approve</strong> to assign a seat.</li>
-                </ol>
-              </div>
-            </div>
-          </div>
+          <UpiSoundboxTab
+            upiId={upiId}
+            setUpiId={setUpiId}
+            upiName={upiName}
+            setUpiName={setUpiName}
+          />
         )}
 
         {/* TAB 3: General Library Details */}
         {activeTab === "general" && (
-          <div className="space-y-6">
-            <div className="bg-card-bg border border-panel-border rounded-2xl p-5 shadow-sm space-y-4">
-              <div>
-                <h2 className="text-base font-extrabold flex items-center gap-2">
-                  <span>🏢</span> Library Brand & Contact Profile
-                </h2>
-                <p className="text-xs text-text-muted mt-0.5">
-                  Information displayed on student digital wallet cards, invoices, and passes.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                <div>
-                  <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider block mb-1">
-                    Library Name *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="w-full bg-background border border-panel-border rounded-xl px-3 py-2 text-sm text-text-main focus:outline-none focus:ring-2 focus:ring-rose-500 font-bold"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider block mb-1">
-                    City / Branch
-                  </label>
-                  <input
-                    type="text"
-                    value={city}
-                    onChange={(e) => setCity(e.target.value)}
-                    className="w-full bg-background border border-panel-border rounded-xl px-3 py-2 text-sm text-text-main focus:outline-none focus:ring-2 focus:ring-rose-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider block mb-1">
-                    Official Helpdesk Phone
-                  </label>
-                  <input
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    className="w-full bg-background border border-panel-border rounded-xl px-3 py-2 text-sm font-mono text-text-main focus:outline-none focus:ring-2 focus:ring-rose-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider block mb-1">
-                    Full Address
-                  </label>
-                  <input
-                    type="text"
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                    className="w-full bg-background border border-panel-border rounded-xl px-3 py-2 text-sm text-text-main focus:outline-none focus:ring-2 focus:ring-rose-500"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
+          <GeneralTab
+            name={name}
+            setName={setName}
+            city={city}
+            setCity={setCity}
+            phone={phone}
+            setPhone={setPhone}
+            address={address}
+            setAddress={setAddress}
+          />
         )}
 
         {/* TAB: Staff & Owner Passwords Management */}
@@ -3016,541 +2914,48 @@ export default function LibraryOwnerSettingsPage({
 
         {/* TAB 4: Front Door Entrance QR Poster (Printable A4 Sheet) */}
         {activeTab === "poster" && (
-          <div className="space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card-bg border border-panel-border rounded-2xl p-4 shadow-sm print:hidden">
-              <div>
-                <h3 className="font-extrabold text-sm text-text-main flex items-center gap-2">
-                  <span>🖨️</span> Printable Entrance Door Poster & Studio
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-600 border border-rose-500/20">
-                    Studio Available
-                  </span>
-                </h3>
-                <p className="text-xs text-text-muted mt-0.5">
-                  Print this A4 sheet for your front glass door, or launch the multi-template studio for tent cards &amp; Wi-Fi stands.
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <Link
-                  href={`/l/${slug}/print`}
-                  className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-500 hover:to-rose-600 text-white font-black text-xs shadow-sm transition active:scale-95 flex items-center gap-1.5"
-                >
-                  <span>✨</span> Open Full Print Studio ↗
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="px-3.5 py-2 rounded-xl border border-panel-border bg-card-bg hover:bg-neutral-500/10 text-text-main font-bold text-xs shadow-sm transition active:scale-95 cursor-pointer flex items-center gap-1.5"
-                >
-                  <span>🖨️</span> Print Quick A4
-                </button>
-              </div>
-            </div>
-
-            {/* Poster Sheet View */}
-            <div className="bg-white text-neutral-900 border-2 border-neutral-300 rounded-3xl p-8 max-w-xl mx-auto text-center shadow-xl print:border-none print:shadow-none print:p-4 print:max-w-none">
-              <div className="flex justify-center mb-3">
-                <LibraryLogo
-                  slug={slug}
-                  logoUrl={logoUrl || library.logo_url}
-                  name={name || library.name}
-                  size="2xl"
-                  className="shadow-md"
-                />
-              </div>
-
-              <h1 className="text-3xl font-black tracking-tight text-neutral-900">
-                {name || library.name}
-              </h1>
-              <p className="text-xs font-semibold text-neutral-500 uppercase tracking-widest mt-1">
-                📍 {address || city || "Dehradun"} • Self-Service Admission Desk
-              </p>
-
-              <div className="my-6 p-6 rounded-2xl bg-neutral-50 border border-neutral-200 inline-block shadow-inner">
-                <img
-                  src={entranceQrImage}
-                  alt="Entrance QR Code"
-                  className="w-64 h-64 mx-auto rounded-xl shadow-sm border border-neutral-200"
-                />
-                <div className="text-[11px] font-mono text-neutral-500 mt-2">
-                  Scan with any Phone Camera or QR Scanner
-                </div>
-              </div>
-
-              {/* 4 Easy Steps */}
-              <div className="text-left bg-neutral-100 rounded-2xl p-4.5 border border-neutral-200 max-w-md mx-auto space-y-2.5">
-                <div className="font-extrabold text-xs text-neutral-900 uppercase tracking-wider text-center mb-1">
-                  ⚡ 4 Simple Steps to Get Your Seat:
-                </div>
-                <div className="flex items-start gap-2.5 text-xs text-neutral-700">
-                  <span className="font-black text-rose-600">1.</span>
-                  <span><strong>Scan this QR</strong> on your phone to open the admission form.</span>
-                </div>
-                <div className="flex items-start gap-2.5 text-xs text-neutral-700">
-                  <span className="font-black text-rose-600">2.</span>
-                  <span><strong>Choose your shift</strong> (Morning, Evening, Night, or Full Day).</span>
-                </div>
-                <div className="flex items-start gap-2.5 text-xs text-neutral-700">
-                  <span className="font-black text-rose-600">3.</span>
-                  <span><strong>Pay fee via UPI</strong> (GPay, PhonePe, Paytm, or BHIM).</span>
-                </div>
-                <div className="flex items-start gap-2.5 text-xs text-neutral-700">
-                  <span className="font-black text-rose-600">4.</span>
-                  <span><strong>Show desk staff</strong> your UTR confirmation to receive your seat number!</span>
-                </div>
-              </div>
-
-              <div className="text-[10px] text-neutral-400 mt-6 font-mono">
-                Direct URL: {entranceJoinUrl}
-              </div>
-            </div>
-          </div>
+          <PosterTab
+            slug={slug}
+            logoUrl={logoUrl}
+            libraryLogoUrl={library.logo_url}
+            name={name}
+            libraryName={library.name}
+            address={address}
+            city={city}
+            entranceQrImage={entranceQrImage}
+            entranceJoinUrl={entranceJoinUrl}
+          />
         )}
 
         {/* TAB 5: Custom Domain & Subdomain Management */}
         {activeTab === "domains" && (
-          <div className="space-y-6">
-            {/* Header Description */}
-            <div className="bg-card-bg border border-panel-border rounded-3xl p-6 shadow-sm">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-panel-border pb-5">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-2xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-2xl shadow-inner">
-                    🌐
-                  </div>
-                  <div>
-                    <h2 className="text-base sm:text-lg font-black tracking-tight text-foreground">
-                      Custom Domains & Dedicated Subdomain
-                    </h2>
-                    <p className="text-xs text-text-muted mt-0.5">
-                      White-label your library with an instant .libraryos.in address or your own custom branded domain.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <span className={`px-3 py-1 rounded-full text-xs font-bold border flex items-center gap-1.5 ${
-                    isDomainVerified
-                      ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
-                      : "bg-amber-500/10 text-amber-600 border-amber-500/20"
-                  }`}>
-                    <span className={`w-2 h-2 rounded-full ${isDomainVerified ? "bg-emerald-500" : "bg-amber-500"} animate-pulse`} />
-                    {isDomainVerified ? "Custom Domain Verified" : "Subdomain Active"}
-                  </span>
-                </div>
-              </div>
-
-              {/* Feedback messages */}
-              {domainSaveSuccess && (
-                <div className="mt-4 p-3.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center gap-2 animate-in fade-in duration-200">
-                  <span>✅</span> Domain preferences saved successfully!
-                </div>
-              )}
-
-              {domainErrorMessage && (
-                <div className="mt-4 p-3.5 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-bold flex items-center gap-2 animate-in fade-in duration-200">
-                  <span>⚠️</span> {domainErrorMessage}
-                </div>
-              )}
-
-              {domainVerifyResult && (
-                <div className={`mt-4 p-3.5 rounded-2xl border text-xs font-bold flex items-start gap-2.5 animate-in fade-in duration-200 ${
-                  domainVerifyResult.verified
-                    ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
-                    : "bg-amber-500/15 border-amber-500/30 text-amber-700 dark:text-amber-300"
-                }`}>
-                  <span className="text-base shrink-0">{domainVerifyResult.verified ? "✅" : "⏳"}</span>
-                  <div className="leading-relaxed">{domainVerifyResult.details}</div>
-                </div>
-              )}
-
-              <form onSubmit={handleSaveDomain} className="space-y-6 pt-5">
-                {/* 1. Free Subdomain */}
-                <div className="p-5 rounded-2xl bg-background border border-panel-border space-y-3">
-                  <div className="flex items-center justify-between flex-wrap gap-2">
-                    <div>
-                      <h3 className="text-xs font-black uppercase tracking-wider text-foreground flex items-center gap-2">
-                        <span>⚡</span> Option 1: Instant Free Subdomain
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
-                          Zero Setup Required
-                        </span>
-                      </h3>
-                      <p className="text-xs text-text-muted mt-0.5">
-                        Your library is immediately accessible on this unique web address.
-                      </p>
-                    </div>
-
-                    {subdomainInput && (
-                      <span className="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-xl border border-emerald-500/20">
-                        https://{subdomainInput}.libraryos.in
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-mono text-text-muted select-none">https://</span>
-                    <input
-                      type="text"
-                      value={subdomainInput}
-                      onChange={(e) => setSubdomainInput(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
-                      placeholder="target"
-                      className="px-3.5 py-2 text-xs font-mono font-bold rounded-xl border border-panel-border bg-input-bg focus:border-rose-500 focus:outline-none w-48"
-                    />
-                    <span className="text-xs font-mono text-text-muted select-none">.libraryos.in</span>
-                  </div>
-                </div>
-
-                {/* 2. Custom Domain (White-Label) */}
-                <div className="p-5 rounded-2xl bg-background border border-panel-border space-y-4">
-                  <div className="flex items-center justify-between flex-wrap gap-2">
-                    <div>
-                      <h3 className="text-xs font-black uppercase tracking-wider text-foreground flex items-center gap-2">
-                        <span>🏷️</span> Option 2: Custom Branded Domain
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 border border-indigo-500/20">
-                          100% White-Label
-                        </span>
-                      </h3>
-                      <p className="text-xs text-text-muted mt-0.5">
-                        Connect your own apex domain (e.g. <code>thetargetlibrary.in</code>) or subdomain (e.g. <code>study.mysite.com</code>).
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                    <input
-                      type="text"
-                      value={customDomainInput}
-                      onChange={(e) => setCustomDomainInput(e.target.value)}
-                      placeholder="e.g. thetargetlibrary.in or study.yourlibrary.com"
-                      className="flex-1 px-3.5 py-2 text-xs font-mono font-bold rounded-xl border border-panel-border bg-input-bg focus:border-rose-500 focus:outline-none"
-                    />
-
-                    <button
-                      type="button"
-                      onClick={handleVerifyDomain}
-                      disabled={verifyingDomain || !customDomainInput.trim()}
-                      className="px-4 py-2 rounded-xl border border-indigo-500/40 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-                    >
-                      {verifyingDomain ? "Verifying DNS..." : "🔍 Check DNS Records"}
-                    </button>
-                  </div>
-                </div>
-
-                {/* 3. DNS Instructions Assistant */}
-                <div className="p-5 rounded-2xl bg-neutral-500/5 border border-panel-border space-y-3 text-xs">
-                  <h4 className="font-extrabold text-foreground flex items-center gap-2">
-                    <span>📋</span> DNS Configuration Guide (GoDaddy, Namecheap, Cloudflare)
-                  </h4>
-                  <p className="text-text-muted text-[11px] leading-relaxed">
-                    To point your custom domain, log into your DNS registrar, add the following CNAME record, and wait 5–10 minutes for global DNS caching:
-                  </p>
-
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs font-mono border-collapse bg-card-bg rounded-xl border border-panel-border">
-                      <thead>
-                        <tr className="border-b border-panel-border text-text-muted text-[10px] uppercase">
-                          <th className="p-2.5">Record Type</th>
-                          <th className="p-2.5">Name / Host</th>
-                          <th className="p-2.5">Target / Value</th>
-                          <th className="p-2.5">TTL</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr>
-                          <td className="p-2.5 font-bold text-rose-600">CNAME</td>
-                          <td className="p-2.5 font-bold text-foreground">
-                            {customDomainInput && customDomainInput.includes(".") && customDomainInput.split(".").length > 2
-                              ? customDomainInput.split(".")[0]
-                              : "@"}
-                          </td>
-                          <td className="p-2.5 font-bold text-indigo-600">cname.vercel-dns.com</td>
-                          <td className="p-2.5 text-text-muted">Auto / 300s</td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-
-                {/* Save Domain Changes Button */}
-                <div className="flex items-center justify-end gap-3 pt-2">
-                  <button
-                    type="submit"
-                    disabled={savingDomain}
-                    className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-500 hover:to-rose-600 text-white font-black text-xs shadow-md shadow-rose-600/20 transition active:scale-95 disabled:opacity-50 cursor-pointer flex items-center gap-2"
-                  >
-                    {savingDomain ? "Saving..." : "💾 Save Domain Settings"}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
+          <DomainsTab
+            isDomainVerified={isDomainVerified}
+            domainSaveSuccess={domainSaveSuccess}
+            domainErrorMessage={domainErrorMessage}
+            domainVerifyResult={domainVerifyResult}
+            subdomainInput={subdomainInput}
+            setSubdomainInput={setSubdomainInput}
+            customDomainInput={customDomainInput}
+            setCustomDomainInput={setCustomDomainInput}
+            verifyingDomain={verifyingDomain}
+            savingDomain={savingDomain}
+            handleSaveDomain={handleSaveDomain}
+            handleVerifyDomain={handleVerifyDomain}
+          />
         )}
 
         {/* Backup & Export Tab */}
-        {activeTab === "backup" && (
-          <div className="rounded-2xl border border-panel-border bg-panel-bg shadow-sm overflow-hidden animate-fade-in">
-            <div className="border-b border-panel-border px-6 py-4 flex items-center justify-between bg-neutral-500/5">
-              <div>
-                <h2 className="text-sm font-black uppercase tracking-wider text-foreground flex items-center gap-2">
-                  <span>📊</span> Complete Data Backup & Export
-                </h2>
-                <p className="text-xs text-text-muted mt-0.5">
-                  Export all your members, payment receipts, and expenses into Microsoft Excel (.xlsx) and CSV formats.
-                </p>
-              </div>
-              <span className="text-[10px] font-black px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                100% Data Ownership
-              </span>
-            </div>
-
-            <div className="p-6 space-y-6">
-              {/* Air-Tight Full Database JSON Snapshot Card */}
-              <div className="p-6 rounded-2xl bg-gradient-to-br from-indigo-500/10 via-purple-500/5 to-transparent border border-indigo-500/30 flex flex-col md:flex-row md:items-center md:justify-between gap-5">
-                <div className="space-y-1.5 max-w-xl">
-                  <div className="flex items-center gap-2">
-                    <span className="text-2xl">🛡️</span>
-                    <h3 className="text-sm font-extrabold text-foreground flex items-center gap-2">
-                      Full System Database Snapshot (.json)
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">
-                        Air-Tight Defense
-                      </span>
-                    </h3>
-                  </div>
-                  <p className="text-xs text-text-muted leading-relaxed">
-                    Downloads an instant, complete cryptographic database snapshot containing all 
-                    <strong className="text-foreground"> Members</strong>, 
-                    <strong className="text-foreground"> Active & Historical Receipts</strong>, 
-                    <strong className="text-foreground"> Seat Layouts</strong>, and 
-                    <strong className="text-foreground"> Library Settings</strong>. 
-                    Guarantees 100% disaster recovery with zero manual re-entry.
-                  </p>
-                </div>
-                <a
-                  href={`/api/backup?slug=${slug}&download=true`}
-                  download
-                  className="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs shadow-lg shadow-indigo-600/20 transition active:scale-95 flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer text-center"
-                >
-                  <span>📥</span> Download Full DB Snapshot (.json)
-                </a>
-              </div>
-
-              {/* Main Excel Backup Card */}
-              <div className="p-6 rounded-2xl bg-gradient-to-br from-emerald-500/10 via-emerald-500/5 to-transparent border border-emerald-500/30 flex flex-col md:flex-row md:items-center md:justify-between gap-5">
-                <div className="space-y-1.5 max-w-xl">
-                  <div className="flex items-center gap-2">
-                    <span className="text-2xl">📗</span>
-                    <h3 className="text-sm font-extrabold text-foreground">
-                      Complete Multi-Sheet Excel Workbook (.xlsx)
-                    </h3>
-                  </div>
-                  <p className="text-xs text-text-muted leading-relaxed">
-                    Downloads an all-in-one spreadsheet containing 3 dedicated sheets: 
-                    <strong className="text-foreground"> Members Register</strong>, 
-                    <strong className="text-foreground"> Receipts & Billing</strong>, and 
-                    <strong className="text-foreground"> Daily Expenses</strong> with formatted columns, totals, and timestamps.
-                  </p>
-                </div>
-                <a
-                  href={`/api/libraries/${slug}/export?format=xlsx`}
-                  download
-                  className="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-lg shadow-emerald-600/20 transition active:scale-95 flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer text-center"
-                >
-                  <span>📥</span> Download Full Excel Backup (.xlsx)
-                </a>
-              </div>
-
-              {/* Individual CSV Exports */}
-              <div className="space-y-3">
-                <h4 className="text-xs font-black uppercase tracking-wider text-text-muted">
-                  Individual Module Exports (CSV Format)
-                </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  {/* Members CSV */}
-                  <div className="p-4 rounded-xl border border-panel-border bg-background flex flex-col justify-between gap-3">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-lg">👥</span>
-                        <h5 className="text-xs font-bold text-foreground">Members Register</h5>
-                      </div>
-                      <p className="text-[11px] text-text-muted mt-1">
-                        All student profiles, contact info, seats, time slots, and admission status.
-                      </p>
-                    </div>
-                    <a
-                      href={`/api/libraries/${slug}/export?format=csv&sheet=members`}
-                      download
-                      className="px-3 py-2 rounded-lg border border-panel-border hover:border-emerald-500/50 hover:bg-emerald-500/5 text-foreground text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer text-center"
-                    >
-                      <span>📄</span> Export Members (.csv)
-                    </a>
-                  </div>
-
-                  {/* Receipts CSV */}
-                  <div className="p-4 rounded-xl border border-panel-border bg-background flex flex-col justify-between gap-3">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-lg">🧾</span>
-                        <h5 className="text-xs font-bold text-foreground">Receipts & Fees</h5>
-                      </div>
-                      <p className="text-[11px] text-text-muted mt-1">
-                        All fee collection transactions, payment modes (Cash/UPI), dues, and dates.
-                      </p>
-                    </div>
-                    <a
-                      href={`/api/libraries/${slug}/export?format=csv&sheet=receipts`}
-                      download
-                      className="px-3 py-2 rounded-lg border border-panel-border hover:border-emerald-500/50 hover:bg-emerald-500/5 text-foreground text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer text-center"
-                    >
-                      <span>📄</span> Export Receipts (.csv)
-                    </a>
-                  </div>
-
-                  {/* Expenses CSV */}
-                  <div className="p-4 rounded-xl border border-panel-border bg-background flex flex-col justify-between gap-3">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-lg">💸</span>
-                        <h5 className="text-xs font-bold text-foreground">Daily Expenses</h5>
-                      </div>
-                      <p className="text-[11px] text-text-muted mt-1">
-                        Electricity, rent, Wi-Fi, maintenance, tea, and miscellaneous operational costs.
-                      </p>
-                    </div>
-                    <a
-                      href={`/api/libraries/${slug}/export?format=csv&sheet=expenses`}
-                      download
-                      className="px-3 py-2 rounded-lg border border-panel-border hover:border-emerald-500/50 hover:bg-emerald-500/5 text-foreground text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer text-center"
-                    >
-                      <span>📄</span> Export Expenses (.csv)
-                    </a>
-                  </div>
-                </div>
-              </div>
-
-              {/* Data Safety & Accounting Compatibility */}
-              <div className="p-4 rounded-xl bg-neutral-500/5 border border-panel-border space-y-2 text-xs">
-                <h4 className="font-extrabold text-foreground flex items-center gap-2">
-                  <span>🔒</span> Data Portability & Accounting Compatibility
-                </h4>
-                <p className="text-text-muted leading-relaxed">
-                  Your data belongs solely to you. You can export these files anytime to create offline archives, 
-                  perform tax audits, or directly import data into accounting software like 
-                  <span className="font-semibold text-foreground"> TallyPrime, Zoho Books, or Marg ERP</span>.
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
+        {activeTab === "backup" && <BackupTab slug={slug} />}
 
         {/* TAB 9: Subscription & SaaS Billing Suite */}
         {activeTab === "billing" && (
-          <div className="space-y-6 animate-in fade-in">
-            {/* Hero Subscription Status Card */}
-            <div className="bg-card-bg border-2 border-rose-500/30 rounded-3xl p-6 sm:p-8 shadow-sm space-y-6 relative overflow-hidden">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-panel-border pb-5">
-                <div className="flex items-center gap-3.5">
-                  <div className="w-14 h-14 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center text-3xl shrink-0">
-                    💳
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h2 className="text-xl font-black text-text-main tracking-tight">
-                        Subscription &amp; Platform License
-                      </h2>
-                      {access.isTrial ? (
-                        <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30">
-                          7-Day Free Trial ({access.trialDaysRemaining} days left)
-                        </span>
-                      ) : access.status === "active" ? (
-                        <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
-                          Active Plan ({access.subscriptionDaysRemaining} days remaining)
-                        </span>
-                      ) : (
-                        <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/30">
-                          Expired / Renewal Required
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-text-muted mt-1">
-                      Manage your LibraryOS software license, renewal dates, and instant payment receipts.
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setShowBillingPaymentModal(true)}
-                  className="px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs shadow-md shadow-emerald-600/20 transition active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
-                >
-                  <span>⚡</span> Pay &amp; Activate Early 🚀
-                </button>
-              </div>
-
-              {/* Status & Plan Breakdown */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="p-4 rounded-2xl bg-neutral-500/5 border border-panel-border space-y-1">
-                  <span className="text-[10px] uppercase font-bold text-text-muted tracking-wider">Current Plan</span>
-                  <div className="text-lg font-black text-foreground">
-                    Flat Monthly Pro
-                  </div>
-                  <p className="text-xs text-text-muted font-medium">₹599 / month flat</p>
-                </div>
-
-                <div className="p-4 rounded-2xl bg-neutral-500/5 border border-panel-border space-y-1">
-                  <span className="text-[10px] uppercase font-bold text-text-muted tracking-wider">License Expiry</span>
-                  <div className="text-lg font-black text-foreground">
-                    {access.isTrial
-                      ? `${access.trialDaysRemaining} Days Left`
-                      : library.subscription_ends_at
-                        ? new Date(library.subscription_ends_at).toLocaleDateString("en-IN", { dateStyle: "medium" })
-                        : "Lifetime Active"}
-                  </div>
-                  <p className="text-xs text-text-muted font-medium">
-                    {access.isTrial ? "Trial Evaluation Phase" : "Automatic data preservation guaranteed"}
-                  </p>
-                </div>
-
-                <div className="p-4 rounded-2xl bg-neutral-500/5 border border-panel-border space-y-1">
-                  <span className="text-[10px] uppercase font-bold text-text-muted tracking-wider">Total Seats Managed</span>
-                  <div className="text-lg font-black text-foreground">
-                    {totalSeats} Physical Seats
-                  </div>
-                  <p className="text-xs text-text-muted font-medium">Multi-shift &amp; sheet configs included</p>
-                </div>
-              </div>
-
-              {/* Instant In-Person Field Sales Payment Info Box */}
-              <div className="p-5 rounded-2xl bg-gradient-to-r from-emerald-500/10 via-card-bg to-emerald-500/5 border border-emerald-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs">
-                <div className="space-y-1">
-                  <h4 className="font-extrabold text-foreground flex items-center gap-1.5 text-sm">
-                    <span>📱</span> Instant On-The-Spot Payment (UPI QR)
-                  </h4>
-                  <p className="text-text-muted leading-relaxed max-w-xl">
-                    Want to pay right now on the spot? Click the button to scan our official dynamic UPI QR code with GPay, PhonePe, or Paytm and attach your transaction screenshot. Our team will verify and add 30 days instantly.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowBillingPaymentModal(true)}
-                  className="px-5 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-white font-bold text-xs shadow-sm transition active:scale-95 shrink-0 flex items-center gap-1.5 cursor-pointer"
-                >
-                  <span>📷</span> Scan QR &amp; Upload Screenshot
-                </button>
-              </div>
-
-              {/* Data Safety & Founder Support */}
-              <div className="pt-2 border-t border-panel-border flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-text-muted">
-                <div className="flex items-center gap-2">
-                  <span className="text-emerald-500 font-bold">✓</span>
-                  <span>Zero lock-in • 100% data preservation even if subscription expires</span>
-                </div>
-                <div>
-                  Founder Desk Support:{" "}
-                  <a href="tel:+918535035757" className="font-bold text-rose-600 hover:underline">
-                    +91 8535035757
-                  </a>
-                </div>
-              </div>
-            </div>
-          </div>
+          <BillingTab
+            library={library}
+            access={access}
+            totalSeats={totalSeats}
+            onOpenPaymentModal={() => setShowBillingPaymentModal(true)}
+          />
         )}
       </div>
 

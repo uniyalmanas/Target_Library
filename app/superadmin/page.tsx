@@ -9,6 +9,8 @@ import { downloadCsv } from "@/lib/exportCsv";
 import { getStoredSession, setStoredSession, clearStoredSession, isSuperAdminAuthenticated, setSuperAdminMasterSession, impersonateTenantOwner } from "@/lib/auth";
 import { generateUpiQrCodeUrl } from "@/lib/upi";
 import LibraryLogo from "@/lib/LibraryLogo";
+import ManagePasswordsModal from "@/components/superadmin/ManagePasswordsModal";
+import PlatformUpiModal from "@/components/superadmin/PlatformUpiModal";
 import { supabase } from "@/lib/supabase";
 
 export default function SuperAdminPage() {
@@ -1849,152 +1851,19 @@ export default function SuperAdminPage() {
       )}
 
       {/* Manage & Reset Tenant Passwords Modal */}
-      {passwordModalLib && (
-        <div
-          className="fixed inset-0 bg-black/75 backdrop-blur-xs flex items-start sm:items-center justify-center p-3 sm:p-4 md:p-6 z-50 overflow-y-auto animate-in fade-in"
-          onClick={() => setPasswordModalLib(null)}
-        >
-          <div
-            className="my-auto bg-card-bg border border-panel-border rounded-3xl max-w-lg w-full shadow-2xl animate-in fade-in zoom-in duration-150 overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b border-panel-border p-4 sm:p-5 bg-card-bg">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 flex items-center justify-center text-xl">
-                  🔑
-                </div>
-                <div>
-                  <h3 className="font-black text-base sm:text-lg text-text-main">
-                    Password & Master Access
-                  </h3>
-                  <p className="text-xs text-text-muted">
-                    {passwordModalLib.name} • /l/{passwordModalLib.slug}
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setPasswordModalLib(null)}
-                className="w-8 h-8 rounded-full bg-neutral-500/10 hover:bg-neutral-500/20 text-text-muted hover:text-text-main flex items-center justify-center text-sm font-bold cursor-pointer transition shrink-0"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="p-4 sm:p-6 space-y-5 text-xs">
-              {/* Ghost Mode Instant Entry Banner */}
-              <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-500/10 via-rose-500/10 to-transparent border border-amber-500/30 flex items-center justify-between gap-3">
-                <div>
-                  <div className="font-extrabold text-sm text-text-main flex items-center gap-1.5">
-                    <span>👑</span> Instant Ghost Mode Login
-                  </div>
-                  <p className="text-[11px] text-text-muted mt-0.5 leading-relaxed">
-                    Enter this library workspace immediately as Owner with all permissions unlocked. Zero password prompts.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleMasterLogin(passwordModalLib)}
-                  className="px-3 py-2 rounded-xl bg-gradient-to-r from-amber-600 to-rose-600 hover:from-amber-500 hover:to-rose-500 text-white font-black text-xs shadow-md transition active:scale-95 whitespace-nowrap cursor-pointer"
-                >
-                  Enter Now 🚀
-                </button>
-              </div>
-
-              {/* Feedback toast inside modal */}
-              {passwordActionFeedback && (
-                <div
-                  className={`p-3 rounded-xl border text-xs font-bold flex items-center gap-2 ${
-                    passwordActionFeedback.type === "success"
-                      ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
-                      : "bg-rose-500/15 border-rose-500/30 text-rose-700 dark:text-rose-300"
-                  }`}
-                >
-                  <span>{passwordActionFeedback.type === "success" ? "✅" : "⚠️"}</span>
-                  <span>{passwordActionFeedback.message}</span>
-                </div>
-              )}
-
-              {/* Section 1: Reset Owner Password */}
-              <div className="p-4 rounded-2xl bg-neutral-500/5 border border-panel-border space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="font-extrabold text-xs text-text-main flex items-center gap-1.5">
-                    <span>👑</span> Reset Owner Password
-                  </div>
-                  <span className="text-[10px] text-text-muted font-mono">Role: owner</span>
-                </div>
-                <p className="text-[11px] text-text-muted">
-                  Overwrite the owner passcode for this library. No old password required.
-                </p>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    placeholder="Enter new owner password..."
-                    value={newOwnerPassword}
-                    onChange={(e) => setNewOwnerPassword(e.target.value)}
-                    className="flex-1 bg-background border border-panel-border rounded-xl px-3 py-2 text-xs text-text-main font-mono focus:outline-none focus:ring-2 focus:ring-amber-500"
-                  />
-                  <button
-                    type="button"
-                    disabled={updatingOwnerPass || !newOwnerPassword.trim()}
-                    onClick={() => handleUpdatePassword("owner")}
-                    className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs transition cursor-pointer disabled:opacity-50"
-                  >
-                    {updatingOwnerPass ? "Saving..." : "Update"}
-                  </button>
-                </div>
-              </div>
-
-              {/* Section 2: Reset Staff Password */}
-              <div className="p-4 rounded-2xl bg-neutral-500/5 border border-panel-border space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="font-extrabold text-xs text-text-main flex items-center gap-1.5">
-                    <span>💻</span> Reset Front Desk Staff Password
-                  </div>
-                  <span className="text-[10px] text-text-muted font-mono">Role: staff</span>
-                </div>
-                <p className="text-[11px] text-text-muted">
-                  Overwrite the staff password used by front-desk operators.
-                </p>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    placeholder="Enter new staff password..."
-                    value={newStaffPassword}
-                    onChange={(e) => setNewStaffPassword(e.target.value)}
-                    className="flex-1 bg-background border border-panel-border rounded-xl px-3 py-2 text-xs text-text-main font-mono focus:outline-none focus:ring-2 focus:ring-rose-500"
-                  />
-                  <button
-                    type="button"
-                    disabled={updatingStaffPass || !newStaffPassword.trim()}
-                    onClick={() => handleUpdatePassword("staff")}
-                    className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs transition cursor-pointer disabled:opacity-50"
-                  >
-                    {updatingStaffPass ? "Saving..." : "Update"}
-                  </button>
-                </div>
-              </div>
-
-              {/* Master Founder Key Note */}
-              <div className="text-[11px] text-text-muted bg-amber-500/10 border border-amber-500/20 p-3 rounded-xl flex items-start gap-2">
-                <span className="text-base">💡</span>
-                <div>
-                  <strong>Master SuperAdmin Override:</strong> You never need any library's password. You can always sign into any library using your founder master passcode or click <strong>Enter Now</strong> above.
-                </div>
-              </div>
-
-              <div className="pt-2 border-t border-panel-border flex items-center justify-end">
-                <button
-                  type="button"
-                  onClick={() => setPasswordModalLib(null)}
-                  className="px-4 py-2 rounded-xl border border-panel-border font-semibold hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
-                >
-                  Close
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <ManagePasswordsModal
+        library={passwordModalLib}
+        onClose={() => setPasswordModalLib(null)}
+        onMasterLogin={(lib) => handleMasterLogin(lib)}
+        passwordActionFeedback={passwordActionFeedback}
+        newOwnerPassword={newOwnerPassword}
+        setNewOwnerPassword={setNewOwnerPassword}
+        updatingOwnerPass={updatingOwnerPass}
+        newStaffPassword={newStaffPassword}
+        setNewStaffPassword={setNewStaffPassword}
+        updatingStaffPass={updatingStaffPass}
+        onUpdatePassword={handleUpdatePassword}
+      />
 
       {/* Full-Screen Screenshot Lightbox Modal */}
       {selectedScreenshot && (
@@ -2101,167 +1970,19 @@ export default function SuperAdminPage() {
       )}
 
       {/* SaaS Platform Receiver UPI Settings Modal */}
-      {showUpiModal && (
-        <div
-          className="fixed inset-0 bg-black/75 backdrop-blur-xs flex items-start sm:items-center justify-center p-3 sm:p-4 md:p-6 z-50 overflow-y-auto animate-in fade-in"
-          onClick={() => setShowUpiModal(false)}
-        >
-          <div
-            className="my-auto bg-card-bg border-2 border-amber-500/30 rounded-3xl max-w-xl w-full shadow-2xl animate-in fade-in zoom-in duration-150 flex flex-col max-h-[calc(100vh-2rem)] sm:max-h-[90vh] overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-panel-border p-4 sm:p-5 shrink-0 bg-card-bg">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-xl shrink-0">
-                  💳
-                </div>
-                <div>
-                  <h3 className="font-extrabold text-base sm:text-lg text-text-main flex items-center gap-2">
-                    SaaS Receiver UPI Settings
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/20 text-amber-600 dark:text-amber-400">
-                      Founder Only
-                    </span>
-                  </h3>
-                  <p className="text-xs text-text-muted">
-                    Configure where library owners send subscription & renewal payments.
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setShowUpiModal(false)}
-                className="w-8 h-8 rounded-full bg-neutral-500/10 hover:bg-neutral-500/20 text-text-muted hover:text-text-main flex items-center justify-center text-sm font-bold cursor-pointer transition shrink-0"
-                title="Close (Esc)"
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* Form */}
-            <form onSubmit={handleSavePlatformUpi} className="p-4 sm:p-6 space-y-4 text-xs overflow-y-auto flex-1 overscroll-contain">
-              {upiSaveFeedback && (
-                <div
-                  className={`p-3 rounded-xl border text-xs font-semibold flex items-start gap-2 ${
-                    upiSaveFeedback.type === "success"
-                      ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
-                      : "bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-400"
-                  }`}
-                >
-                  <span className="text-sm">{upiSaveFeedback.type === "success" ? "✓" : "⚠️"}</span>
-                  <span>{upiSaveFeedback.message}</span>
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Left side: Inputs */}
-                <div className="space-y-3">
-                  <div>
-                    <label className="font-bold block mb-1 text-text-main">
-                      Founder Receiver UPI ID *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. uniyalmanas@oksbi"
-                      value={platformUpiId}
-                      onChange={(e) => setPlatformUpiId(e.target.value)}
-                      className="w-full bg-background border border-panel-border rounded-xl px-3 py-2 text-xs font-mono font-bold text-text-main focus:outline-none focus:ring-2 focus:ring-amber-500"
-                    />
-                    <p className="text-[10px] text-text-muted mt-1">
-                      Direct VPA linked to your bank (GPay, PhonePe, SBI, Paytm).
-                    </p>
-                  </div>
-
-                  <div>
-                    <label className="font-bold block mb-1 text-text-main">
-                      Payee Display Name *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Manas Uniyal"
-                      value={platformUpiName}
-                      onChange={(e) => setPlatformUpiName(e.target.value)}
-                      className="w-full bg-background border border-panel-border rounded-xl px-3 py-2 text-xs text-text-main focus:outline-none focus:ring-2 focus:ring-amber-500"
-                    />
-                    <p className="text-[10px] text-text-muted mt-1">
-                      Shown to library owners in payment prompts and bank confirmation.
-                    </p>
-                  </div>
-
-                  <div>
-                    <label className="font-bold block mb-1 text-text-main">
-                      Founder Support Phone *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. 8535035757"
-                      value={platformPhone}
-                      onChange={(e) => setPlatformPhone(e.target.value)}
-                      className="w-full bg-background border border-panel-border rounded-xl px-3 py-2 text-xs font-mono text-text-main focus:outline-none focus:ring-2 focus:ring-amber-500"
-                    />
-                    <p className="text-[10px] text-text-muted mt-1">
-                      Used for WhatsApp fast-track payment submission and urgent support.
-                    </p>
-                  </div>
-                </div>
-
-                {/* Right side: Live QR Preview */}
-                <div className="p-3.5 bg-neutral-500/5 rounded-2xl border border-panel-border flex flex-col items-center justify-center text-center">
-                  <div className="text-[10px] font-bold text-text-muted uppercase tracking-wider mb-2">
-                    Live Scanner Preview (₹599)
-                  </div>
-                  <div className="p-2.5 bg-white rounded-xl shadow-xs border border-neutral-200 inline-block">
-                    <img
-                      src={generateUpiQrCodeUrl(
-                        {
-                          upiId: platformUpiId || "uniyalmanas@oksbi",
-                          payeeName: platformUpiName || "Manas Uniyal",
-                          amount: 599,
-                          note: "Test Scan - LibraryOS",
-                        },
-                        180
-                      )}
-                      alt="Live Preview QR Code"
-                      className="w-36 h-36 object-contain"
-                    />
-                  </div>
-                  <div className="text-[11px] font-mono font-bold text-text-main mt-2">
-                    {platformUpiId || "uniyalmanas@oksbi"}
-                  </div>
-                  <p className="text-[10px] text-text-muted mt-1 leading-tight max-w-[200px]">
-                    Scan this test QR with your phone to verify it opens your bank account.
-                  </p>
-                </div>
-              </div>
-
-              <div className="p-3 bg-amber-500/10 border border-amber-500/25 rounded-xl text-amber-800 dark:text-amber-200 text-[11px] leading-relaxed">
-                ℹ️ <strong>Instant Live Sync:</strong> When you hit save, all payment screens (Pay &amp; Activate Early popup, trial banners, and subscription lock walls) across all study libraries in Dehradun update in real-time.
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-panel-border">
-                <button
-                  type="button"
-                  onClick={() => setShowUpiModal(false)}
-                  className="px-4 py-2 rounded-xl border border-panel-border text-xs font-semibold hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingUpi}
-                  className="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold shadow-md shadow-amber-600/20 transition cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
-                >
-                  <span>{savingUpi ? "⏳" : "💾"}</span>
-                  {savingUpi ? "Saving Configuration..." : "Save Receiver Settings"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <PlatformUpiModal
+        isOpen={showUpiModal}
+        onClose={() => setShowUpiModal(false)}
+        platformUpiId={platformUpiId}
+        setPlatformUpiId={setPlatformUpiId}
+        platformUpiName={platformUpiName}
+        setPlatformUpiName={setPlatformUpiName}
+        platformPhone={platformPhone}
+        setPlatformPhone={setPlatformPhone}
+        savingUpi={savingUpi}
+        upiSaveFeedback={upiSaveFeedback}
+        onSubmit={handleSavePlatformUpi}
+      />
 
       {/* Change Library Logo Modal */}
       {logoModalLib && (
