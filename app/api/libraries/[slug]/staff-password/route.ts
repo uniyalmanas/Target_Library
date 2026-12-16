@@ -33,14 +33,21 @@ export async function PUT(
       );
     }
 
-    if (!new_password || !new_password.trim()) {
+    const cleanPassword = typeof new_password === "string" ? new_password.trim() : "";
+    if (!cleanPassword) {
       return NextResponse.json(
         { error: "New password cannot be empty" },
         { status: 400 }
       );
     }
 
-    const cleanPassword = new_password.trim();
+    if (cleanPassword.length < 6) {
+      return NextResponse.json(
+        { error: "Password must be at least 6 characters long." },
+        { status: 400 }
+      );
+    }
+
     const hashedPassword = await bcrypt.hash(cleanPassword, 10);
 
     // 1. Check if user row exists
