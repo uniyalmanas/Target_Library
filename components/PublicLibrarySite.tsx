@@ -56,35 +56,29 @@ const TEMPLATE_THEMES: Record<
     highlightCard: string;
     trustBg: string;
     popularRing: string;
-    scrollDotColor: string;
-    scrollGlowTop: string;
-    scrollGlowBottom: string;
   }
 > = {
   modern_minimal: {
-    pageBg: "bg-gradient-to-b from-slate-50 via-indigo-50/40 to-slate-100/90 text-slate-900",
-    heroBg: "bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white",
-    cardBg: "bg-white shadow-md shadow-slate-900/[0.04]",
-    sectionTint: "bg-indigo-50/55 border-y border-indigo-200/60",
-    border: "border-slate-200/90",
+    pageBg: "bg-[#F8FAFC] text-slate-900",
+    heroBg: "bg-[#0F172A] text-white",
+    cardBg: "bg-white shadow-xs",
+    sectionTint: "bg-slate-100/75 border-y border-slate-200/70",
+    border: "border-slate-200/85",
     heading: "text-slate-900",
     muted: "text-slate-600",
-    badge: "bg-indigo-50/90 text-indigo-800 border-indigo-200/80",
+    badge: "bg-indigo-50 text-indigo-800 border-indigo-200/80",
     primaryBtn: "bg-indigo-600 hover:bg-indigo-500 text-white",
     secondaryBtn: "bg-white hover:bg-slate-50 text-slate-900 border border-slate-200",
     accentText: "text-indigo-600",
     highlightCard: "bg-slate-950/65 backdrop-blur-xl border border-white/20 text-white",
     trustBg: "bg-slate-900 text-white",
-    popularRing: "ring-2 ring-indigo-500/40 border-indigo-500/60",
-    scrollDotColor: "rgba(79, 70, 229, 0.08)",
-    scrollGlowTop: "bg-indigo-400/15",
-    scrollGlowBottom: "bg-rose-400/10",
+    popularRing: "ring-2 ring-indigo-500/35 border-indigo-500/60",
   },
   dark_focus: {
-    pageBg: "bg-gradient-to-b from-neutral-950 via-slate-950 to-neutral-950 text-neutral-100",
-    heroBg: "bg-gradient-to-br from-neutral-950 via-slate-900 to-indigo-950 text-white",
-    cardBg: "bg-neutral-900/95 shadow-lg shadow-black/40",
-    sectionTint: "bg-slate-900/60 border-y border-neutral-800",
+    pageBg: "bg-neutral-950 text-neutral-100",
+    heroBg: "bg-neutral-950 text-white",
+    cardBg: "bg-neutral-900 shadow-sm shadow-black/30",
+    sectionTint: "bg-neutral-900/50 border-y border-neutral-800",
     border: "border-neutral-800",
     heading: "text-white",
     muted: "text-neutral-400",
@@ -94,48 +88,39 @@ const TEMPLATE_THEMES: Record<
     accentText: "text-lime-400",
     highlightCard: "bg-neutral-950/75 backdrop-blur-xl border border-white/15 text-white",
     trustBg: "bg-neutral-900 border-y border-neutral-800 text-white",
-    popularRing: "ring-2 ring-lime-400/40 border-lime-400/60",
-    scrollDotColor: "rgba(163, 230, 53, 0.06)",
-    scrollGlowTop: "bg-indigo-500/15",
-    scrollGlowBottom: "bg-lime-400/10",
+    popularRing: "ring-2 ring-lime-400/35 border-lime-400/60",
   },
   warm_classic: {
-    pageBg: "bg-gradient-to-b from-stone-50 via-amber-50/50 to-orange-50/60 text-stone-900",
-    heroBg: "bg-gradient-to-br from-stone-900 via-amber-950 to-stone-900 text-white",
-    cardBg: "bg-white shadow-md shadow-stone-900/[0.04]",
-    sectionTint: "bg-amber-100/45 border-y border-amber-200/70",
-    border: "border-stone-200",
-    heading: "text-stone-900",
-    muted: "text-stone-600",
-    badge: "bg-amber-50 text-amber-900 border-amber-200/90",
-    primaryBtn: "bg-amber-700 hover:bg-amber-600 text-white",
-    secondaryBtn: "bg-white hover:bg-stone-50 text-stone-900 border border-stone-200",
-    accentText: "text-amber-700",
+    pageBg: "bg-[#FAF9F6] text-[#1C1917]",
+    heroBg: "bg-[#18181B] text-white",
+    cardBg: "bg-white shadow-xs",
+    sectionTint: "bg-[#F3F1EC] border-y border-[#E7E4DC]",
+    border: "border-[#E7E4DC]",
+    heading: "text-[#1C1917]",
+    muted: "text-[#57534E]",
+    badge: "bg-orange-50 text-[#9A3412] border-orange-200/80",
+    primaryBtn: "bg-[#C2410C] hover:bg-[#9A3412] text-white",
+    secondaryBtn: "bg-white hover:bg-stone-50 text-[#1C1917] border border-[#E7E4DC]",
+    accentText: "text-[#C2410C]",
     highlightCard: "bg-stone-950/65 backdrop-blur-xl border border-white/20 text-white",
-    trustBg: "bg-stone-900 text-amber-50",
-    popularRing: "ring-2 ring-amber-600/35 border-amber-600/60",
-    scrollDotColor: "rgba(180, 83, 9, 0.08)",
-    scrollGlowTop: "bg-amber-400/15",
-    scrollGlowBottom: "bg-orange-400/10",
+    trustBg: "bg-[#1C1917] text-stone-100",
+    popularRing: "ring-2 ring-[#C2410C]/30 border-[#C2410C]/60",
   },
   emerald_campus: {
-    pageBg: "bg-gradient-to-b from-emerald-50/50 via-white to-teal-50/60 text-slate-900",
-    heroBg: "bg-gradient-to-br from-teal-950 via-emerald-950 to-slate-900 text-white",
-    cardBg: "bg-white shadow-md shadow-emerald-950/[0.04]",
-    sectionTint: "bg-emerald-50/70 border-y border-emerald-200/70",
-    border: "border-emerald-200/80",
+    pageBg: "bg-[#F7FBF9] text-slate-900",
+    heroBg: "bg-[#0F2421] text-white",
+    cardBg: "bg-white shadow-xs",
+    sectionTint: "bg-emerald-50/45 border-y border-emerald-200/60",
+    border: "border-emerald-200/75",
     heading: "text-slate-900",
     muted: "text-slate-600",
-    badge: "bg-emerald-50 text-emerald-900 border-emerald-200/90",
+    badge: "bg-emerald-50 text-emerald-900 border-emerald-200/80",
     primaryBtn: "bg-emerald-700 hover:bg-emerald-600 text-white",
     secondaryBtn: "bg-white hover:bg-emerald-50 text-emerald-950 border border-emerald-200",
     accentText: "text-emerald-700",
     highlightCard: "bg-teal-950/65 backdrop-blur-xl border border-white/20 text-white",
     trustBg: "bg-teal-950 text-emerald-50",
-    popularRing: "ring-2 ring-emerald-600/35 border-emerald-600/60",
-    scrollDotColor: "rgba(5, 150, 105, 0.08)",
-    scrollGlowTop: "bg-emerald-400/15",
-    scrollGlowBottom: "bg-teal-400/10",
+    popularRing: "ring-2 ring-emerald-600/30 border-emerald-600/60",
   },
 };
 
@@ -433,10 +418,6 @@ export default function PublicLibrarySite({
       : null;
   const primaryBtnStyle = customAccent ? { backgroundColor: customAccent, color: "#ffffff" } : undefined;
   const primaryCtaLabel = config.primary_cta?.trim() || "Book Seat Online →";
-  const secondaryBgImage =
-    galleryPhotos[1] || heroBackgroundImage || "/images/hero-night-focus.jpg";
-  const ctaBgImage =
-    galleryPhotos[2] || heroBackgroundImage || "/images/hero-bright-campus.jpg";
 
   // Identify the highest-value / full-day shift to highlight in Monthly Plans
   const popularShiftId = useMemo(() => {
@@ -751,26 +732,9 @@ export default function PublicLibrarySite({
         </div>
       </section>
 
-      {/* Scrolled Story Sections with Architectural Backdrop */}
-      <div className="relative flex-1 w-full overflow-hidden">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{
-            backgroundImage: `radial-gradient(${theme.scrollDotColor} 1.2px, transparent 1.2px)`,
-            backgroundSize: "24px 24px",
-          }}
-        />
-        <div
-          aria-hidden="true"
-          className={`pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[720px] h-[360px] rounded-full blur-3xl ${theme.scrollGlowTop}`}
-        />
-        <div
-          aria-hidden="true"
-          className={`pointer-events-none absolute bottom-10 right-0 w-[520px] h-[320px] rounded-full blur-3xl ${theme.scrollGlowBottom}`}
-        />
-
-        <main className="relative z-10 w-full">
+      {/* Scrolled Story Sections */}
+      <div className="flex-1 w-full">
+        <main className="w-full">
           {/* 2. WHY THIS LIBRARY (Problem/Solution + Study Spaces) */}
           <section id="why-us" className={`max-w-6xl mx-auto px-4 sm:px-6 ${forceMobile ? "py-10" : "py-12 sm:py-16"} space-y-8`}>
             <div className={`rounded-3xl border ${theme.border} ${theme.cardBg} p-6 sm:p-10 shadow-sm grid grid-cols-1 ${forceMobile ? "" : "lg:grid-cols-12"} gap-6 items-center`}>
@@ -842,15 +806,9 @@ export default function PublicLibrarySite({
             </div>
           </section>
 
-          {/* 3. FACILITIES & AMENITIES (Benefit-Led Cards on Atmospheric Band) */}
-          <section id="facilities" className={`relative overflow-hidden ${theme.sectionTint} ${forceMobile ? "py-10" : "py-12 sm:py-16"}`}>
-            <img
-              src={secondaryBgImage}
-              alt=""
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-[0.05]"
-            />
-            <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
+          {/* 3. FACILITIES & AMENITIES (Benefit-Led Cards) */}
+          <section id="facilities" className={`${theme.sectionTint} ${forceMobile ? "py-10" : "py-12 sm:py-16"}`}>
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
               <div className="max-w-2xl">
                 <div className={`text-[11px] font-bold uppercase tracking-widest ${theme.accentText}`}>
                   Designed for 10-Hour Study Days
@@ -1190,35 +1148,22 @@ export default function PublicLibrarySite({
 
           {/* 9. FINAL CONVERSION CTA SECTION */}
           <section className={`max-w-6xl mx-auto px-4 sm:px-6 ${forceMobile ? "pb-10" : "pb-14 sm:pb-20"}`}>
-            <div className={`rounded-3xl p-6 sm:p-12 text-center shadow-xl space-y-5 relative overflow-hidden ${theme.heroBg}`}>
-              <img
-                src={ctaBgImage}
-                alt=""
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-30"
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/75 to-slate-950/85"
-              />
-              <div className="relative z-10 max-w-2xl mx-auto space-y-4">
-                <span className="inline-block px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-white/15 text-white border border-white/20">
+            <div className="rounded-3xl bg-[#111827] border border-slate-800 p-7 sm:p-12 text-center shadow-xl">
+              <div className="max-w-2xl mx-auto space-y-4">
+                <span className="inline-block px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-white/10 text-slate-200 border border-white/15">
                   Limited Cubicles Available
                 </span>
                 <h2 className={`${forceMobile ? "text-2xl" : "text-2xl sm:text-4xl"} font-black tracking-tight text-white`}>
                   Your Next 10-Hour Study Day Starts Here
                 </h2>
-                <p className="text-xs sm:text-base text-slate-200 leading-relaxed">
+                <p className="text-xs sm:text-base text-slate-300 leading-relaxed">
                   Walk in for a free tour of {library.name} or reserve your preferred cubicle online in 60 seconds.
                 </p>
 
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-2">
                   <Link
                     href={`/l/${encodeURIComponent(library.slug)}/join`}
-                    style={primaryBtnStyle}
-                    className={`px-6 py-3.5 rounded-xl text-sm font-extrabold shadow-lg transition active:scale-[0.98] ${
-                      customAccent ? "" : "bg-white text-slate-950 hover:bg-slate-100"
-                    }`}
+                    className="px-6 py-3.5 rounded-xl text-sm font-extrabold bg-white hover:bg-slate-100 text-slate-950 shadow-md transition active:scale-[0.98] text-center"
                   >
                     {primaryCtaLabel}
                   </Link>
@@ -1227,7 +1172,7 @@ export default function PublicLibrarySite({
                       href={waHref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="px-5 py-3.5 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md transition"
+                      className="px-5 py-3.5 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md transition text-center"
                     >
                       Chat on WhatsApp
                     </a>
@@ -1235,7 +1180,7 @@ export default function PublicLibrarySite({
                   {telHref && (
                     <a
                       href={telHref}
-                      className="px-5 py-3.5 rounded-xl text-sm font-bold bg-white/15 hover:bg-white/25 text-white border border-white/25 transition inline-flex items-center justify-center gap-1.5"
+                      className="px-5 py-3.5 rounded-xl text-sm font-bold bg-white/10 hover:bg-white/15 text-white border border-white/25 transition inline-flex items-center justify-center gap-1.5"
                     >
                       <IconPhone className="w-4 h-4" />
                       Call Desk
@@ -1243,7 +1188,7 @@ export default function PublicLibrarySite({
                   )}
                 </div>
 
-                <p className="text-[11px] text-white/75 pt-1">
+                <p className="text-[11px] text-slate-400 pt-1">
                   Instant seat confirmation • Zero hidden charges • Digital fee receipts
                 </p>
               </div>
