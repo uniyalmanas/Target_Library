@@ -15,6 +15,7 @@ import { ShiftConfig } from "@/lib/types";
 import { getShiftDisplayLabel, sortShiftsChronologically, getShiftNameWithTiming } from "@/lib/shifts";
 import { DEFAULT_SHIFTS } from "@/lib/tenant";
 import { fetchLibrarySettingsCached } from "@/lib/clientTenantCache";
+import { getStoredSession } from "@/lib/auth";
 import StickyNotesBoard from "@/components/StickyNotesBoard";
 
 interface DueCandidate {
@@ -132,10 +133,15 @@ export function DueFeesContent({ tenantSlug }: { tenantSlug?: string }) {
   const handleVacate = async (candidate: DueCandidate) => {
     setVacatingId(candidate.receipt_no);
     try {
+      const session = getStoredSession();
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (session?.token) {
+        headers["Authorization"] = `Bearer ${session.token}`;
+      }
       const res = await fetch("/api/receipts", {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ receipt_no: candidate.receipt_no }),
+        headers,
+        body: JSON.stringify({ receipt_no: candidate.receipt_no, slug }),
       });
 
       if (res.ok) {
@@ -668,6 +674,32 @@ export function DueFeesContent({ tenantSlug }: { tenantSlug?: string }) {
           shiftLabel={shiftLabel(selectedUpiCandidate.shift_type, selectedUpiCandidate.subscription_type)}
         />
       )}
+
+      {/* Vacate Seat Confirmation Modal */}
+      <VacateConfirmModal
+        isOpen={!!vacateCandidate}
+        onClose={() => {
+          if (!vacatingId) setVacateCandidate(null);
+        }}
+        onConfirm={() => {
+          if (vacateCandidate) return handleVacate(vacateCandidate);
+        }}
+        isVacating={!!vacateCandidate && vacatingId === vacateCandidate.receipt_no}
+        candidate={
+          vacateCandidate
+            ? {
+                studentName: vacateCandidate.student_name,
+                seatNumber: vacateCandidate.seat_number,
+                studentPhone: vacateCandidate.student_phone,
+                shiftLabel: shiftLabel(vacateCandidate.shift_type, vacateCandidate.subscription_type),
+                daysOverdue: vacateCandidate.days_overdue,
+                amountPaid: vacateCandidate.amount_paid,
+                endDate: vacateCandidate.end_date,
+              }
+            : null
+        }
+      />
+
       <StickyNotesBoard slug={slug} />
     </div>
   );
