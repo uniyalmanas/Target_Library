@@ -16,8 +16,8 @@ export default function SWRProvider({ children }: { children: React.ReactNode })
     <SWRConfig
       value={{
         fetcher: swrFetcher,
-        dedupingInterval: 15000,
-        revalidateOnFocus: true,
+        dedupingInterval: 30000,
+        revalidateOnFocus: false,
         keepPreviousData: true,
         shouldRetryOnError: false,
       }}

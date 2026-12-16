@@ -4,6 +4,7 @@ import { useEffect, useState, use, useCallback } from "react";
 import Link from "next/link";
 import { Library, LibrarySettings, ShiftConfig, SeatUiStyle, SectionConfig } from "@/lib/types";
 import { FALLBACK_TARGET_LIBRARY, FALLBACK_SETTINGS, DEMO_LIBRARY, DEMO_SETTINGS, isDemoSlug, getEffectiveLogo, getLibraryAccessStatus, getDefaultSections } from "@/lib/tenant";
+import { fetchLibrarySettingsCached } from "@/lib/clientTenantCache";
 import LibraryLogo from "@/lib/LibraryLogo";
 import TenantAccessBarrier from "@/lib/TenantAccessBarrier";
 import { getStoredSession, setStoredSession, isSuperAdminAuthenticated, isOwnerAuthorizedForSlug } from "@/lib/auth";
@@ -16,7 +17,6 @@ import PosterTab from "@/components/settings/PosterTab";
 import DomainsTab from "@/components/settings/DomainsTab";
 import BackupTab from "@/components/settings/BackupTab";
 import BillingTab from "@/components/settings/BillingTab";
-import ExcelJS from "exceljs";
 
 export const PRESET_EMBLEMS = [
   { id: "academy", label: "Academy Crest", icon: "🏛️", gradient: ["#8B5CF6", "#6D28D9"] },
@@ -161,60 +161,80 @@ export default function LibraryOwnerSettingsPage({
   const [domainSaveSuccess, setDomainSaveSuccess] = useState<boolean>(false);
   const [domainErrorMessage, setDomainErrorMessage] = useState<string | null>(null);
 
-  // Fetch initial settings
+  // Fetch initial settings (hydrate instantly from client cache/localStorage if available, then refresh)
+  const applySettingsPayload = useCallback((data: { library?: Library | null; settings?: LibrarySettings | null }) => {
+    const isDemo = isDemoSlug(slug);
+    const lib = data.library || (isDemo ? DEMO_LIBRARY : FALLBACK_TARGET_LIBRARY);
+    const sett = data.settings || (isDemo ? DEMO_SETTINGS : FALLBACK_SETTINGS);
+
+    setLibrary(lib);
+    setSettings(sett);
+
+    setName(lib.name || "");
+    setPhone(lib.phone || "");
+    setCity(lib.city || (isDemo ? "Innovation Hub" : "Dehradun"));
+    setAddress(lib.address || "");
+    setUpiId(lib.upi_id || "");
+    setUpiName(lib.upi_name || "");
+    setLogoUrl(lib.logo_url || "");
+    setOwnerEmailInput(lib.owner_email || (slug === "target-library" ? "uniyalmanas@gmail.com" : ""));
+    setCustomInitials((lib.name || slug).replace(/^the\s+/i, "").slice(0, 2).toUpperCase());
+
+    setTotalSeats(sett.total_seats || 297);
+    setShifts(sortShiftsChronologically(sett.shifts_config || FALLBACK_SETTINGS.shifts_config));
+    setHasSheetEnabled(sett.has_sheet_enabled ?? true);
+    setSheetPriceMonthly(sett.sheet_price_monthly ?? 300);
+    setPriceProtectionEnabled(sett.price_protection_enabled ?? true);
+    const effectiveSections = sett.sections_config && sett.sections_config.length > 0
+      ? sett.sections_config
+      : getDefaultSections(sett.total_seats || 297);
+    setSections(effectiveSections);
+  }, [slug]);
+
   const loadSettings = useCallback(async () => {
     try {
-      const res = await fetch(`/api/libraries/${slug}/settings`);
-      if (res.ok) {
-        const data = await res.json();
-        const isDemo = isDemoSlug(slug);
-        const lib = data.library || (isDemo ? DEMO_LIBRARY : FALLBACK_TARGET_LIBRARY);
-        const sett = data.settings || (isDemo ? DEMO_SETTINGS : FALLBACK_SETTINGS);
-
-        setLibrary(lib);
-        setSettings(sett);
-
-        setName(lib.name || "");
-        setPhone(lib.phone || "");
-        setCity(lib.city || (isDemo ? "Innovation Hub" : "Dehradun"));
-        setAddress(lib.address || "");
-        setUpiId(lib.upi_id || "");
-        setUpiName(lib.upi_name || "");
-        setLogoUrl(lib.logo_url || "");
-        setOwnerEmailInput(lib.owner_email || (slug === "target-library" ? "uniyalmanas@gmail.com" : ""));
-        setCustomInitials((lib.name || slug).replace(/^the\s+/i, "").slice(0, 2).toUpperCase());
-
-        setTotalSeats(sett.total_seats || 297);
-        setShifts(sortShiftsChronologically(sett.shifts_config || FALLBACK_SETTINGS.shifts_config));
-        setHasSheetEnabled(sett.has_sheet_enabled ?? true);
-        setSheetPriceMonthly(sett.sheet_price_monthly ?? 300);
-        setPriceProtectionEnabled(sett.price_protection_enabled ?? true);
-        const effectiveSections = sett.sections_config && sett.sections_config.length > 0
-          ? sett.sections_config
-          : getDefaultSections(sett.total_seats || 297);
-        setSections(effectiveSections);
+      // 1. Instant hydration from localStorage so tab switch shows UI in 0ms
+      if (typeof window !== "undefined") {
+        try {
+          const cachedRaw = localStorage.getItem(`libraryos_cached_info_${slug}`);
+          if (cachedRaw) {
+            const parsed = JSON.parse(cachedRaw);
+            if (parsed?.library || parsed?.settings) {
+              applySettingsPayload(parsed);
+              setLoading(false);
+            }
+          }
+        } catch {}
       }
 
-      // Fetch domain and subdomain configuration
-      try {
-        const dRes = await fetch(`/api/domains/manage?slug=${slug}`);
-        if (dRes.ok) {
-          const dData = await dRes.json();
-          if (dData.config) {
-            setSubdomainInput(dData.config.subdomain || "");
-            setCustomDomainInput(dData.config.custom_domain || "");
-            setIsDomainVerified(dData.config.custom_domain_verified || false);
-          }
+      // 2. Fetch via deduplicated client cache (reuses HeaderNavbar's in-flight/recent response)
+      const cachedOrFresh = await fetchLibrarySettingsCached(slug);
+      if (cachedOrFresh) {
+        applySettingsPayload(cachedOrFresh);
+        if (typeof window !== "undefined") {
+          try {
+            localStorage.setItem(`libraryos_cached_info_${slug}`, JSON.stringify(cachedOrFresh));
+          } catch {}
         }
-      } catch {
-        // ignore
       }
     } catch (err) {
       console.error("Failed to load settings:", err);
     } finally {
       setLoading(false);
     }
-  }, [slug]);
+
+    // 3. Load domain config asynchronously in the background without blocking Settings render
+    fetch(`/api/domains/manage?slug=${encodeURIComponent(slug)}`)
+      .then((dRes) => (dRes.ok ? dRes.json() : null))
+      .then((dData) => {
+        if (dData?.config) {
+          setSubdomainInput(dData.config.subdomain || "");
+          setCustomDomainInput(dData.config.custom_domain || "");
+          setIsDomainVerified(dData.config.custom_domain_verified || false);
+        }
+      })
+      .catch(() => {});
+  }, [slug, applySettingsPayload]);
 
   const loadShiftEnrollments = useCallback(async () => {
     setLoadingShiftEnrollments(true);
@@ -582,6 +602,7 @@ export default function LibraryOwnerSettingsPage({
       "Valid Until": s.end_date || "N/A",
     }));
 
+    const ExcelJS = (await import("exceljs")).default;
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet("Enrolled Students");
     const headers = rows.length > 0 ? Object.keys(rows[0]) : ["Message"];
