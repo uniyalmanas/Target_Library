@@ -133,72 +133,104 @@ const DEFAULT_AMENITIES = [
   "Ergonomic Desks",
 ];
 
-function getAmenityBenefit(label: string): { title: string; benefit: string } {
+function getAmenityBenefit(label: string): { icon: string; chip: string; title: string; benefit: string } {
   const l = label.toLowerCase();
   if (l.includes("wi-fi") || l.includes("wifi") || l.includes("internet")) {
     return {
+      icon: "📶",
+      chip: "bg-sky-50 border-sky-200 text-sky-700",
       title: "High-Speed Fiber Wi-Fi",
       benefit: "Stream marathon lectures and download heavy test-series PDFs with zero buffering.",
     };
   }
   if (l.includes("power") || l.includes("backup") || l.includes("inverter")) {
     return {
+      icon: "⚡",
+      chip: "bg-amber-50 border-amber-200 text-amber-700",
       title: "24x7 Power & Desk Sockets",
       benefit: "Every cubicle has a dedicated plug point and full backup so your laptop never dies mid-test.",
     };
   }
   if (/\bac\b/.test(l) || l.includes("air condition")) {
     return {
+      icon: "❄️",
+      chip: "bg-cyan-50 border-cyan-200 text-cyan-700",
       title: "Silent Climate-Controlled AC",
       benefit: "Stay comfortable and alert through peak afternoon hours without fan or street noise.",
     };
   }
   if (l.includes("water") || l.includes("ro")) {
     return {
+      icon: "💧",
+      chip: "bg-blue-50 border-blue-200 text-blue-700",
       title: "Chilled & Normal RO Water",
       benefit: "Clean hydration steps away from your desk so you never waste time stepping outside.",
     };
   }
   if (l.includes("cctv") || l.includes("security") || l.includes("camera")) {
     return {
+      icon: "📹",
+      chip: "bg-rose-50 border-rose-200 text-rose-700",
       title: "24x7 CCTV & Quiet Discipline",
       benefit: "Monitored hall and attentive staff so your books and bag stay safe all day.",
     };
   }
   if (l.includes("desk") || l.includes("chair") || l.includes("ergonomic")) {
     return {
+      icon: "🪑",
+      chip: "bg-orange-50 border-orange-200 text-orange-700",
       title: "Ergonomic Cubicle Seating",
       benefit: "Wide desks with privacy partitions and supportive chairs built for 10+ hour sittings.",
     };
   }
   if (l.includes("locker")) {
     return {
+      icon: "🔐",
+      chip: "bg-violet-50 border-violet-200 text-violet-700",
       title: "Personal Book Lockers",
       benefit: "Leave heavy NCERTs and notes safely at your desk instead of carrying them daily.",
     };
   }
   if (l.includes("girl") || l.includes("women") || l.includes("female")) {
     return {
+      icon: "👩",
+      chip: "bg-pink-50 border-pink-200 text-pink-700",
       title: "Dedicated Girls Section",
       benefit: "Thoughtfully arranged seating zone with extra comfort, privacy, and peace of mind.",
     };
   }
   if (l.includes("news") || l.includes("magazine") || l.includes("book")) {
     return {
+      icon: "📰",
+      chip: "bg-emerald-50 border-emerald-200 text-emerald-700",
       title: "Daily Newspapers & Magazines",
       benefit: "Stay updated on current affairs with The Hindu, Indian Express, and monthly digests.",
     };
   }
   if (l.includes("24") || l.includes("open") || l.includes("hour")) {
     return {
+      icon: "🕒",
+      chip: "bg-indigo-50 border-indigo-200 text-indigo-700",
       title: "Extended Study Hours",
       benefit: "Early-morning to late-night access so you can study at your peak focus window.",
     };
   }
   return {
+    icon: "✨",
+    chip: "bg-amber-50 border-amber-200 text-amber-700",
     title: label,
     benefit: "Thoughtfully maintained to keep your daily 10-hour study routine smooth and distraction-free.",
   };
+}
+
+function getShiftEmoji(shiftName: string): string {
+  const n = shiftName.toLowerCase();
+  if (n.includes("full") || n.includes("all")) return "☀️";
+  if (n.includes("morning")) return "🌅";
+  if (n.includes("evening")) return "🌇";
+  if (n.includes("night")) return "🌙";
+  if (n.includes("afternoon")) return "🌤️";
+  return "⏱️";
 }
 
 function getShiftTagline(shiftName: string): string {
@@ -451,11 +483,11 @@ export default function PublicLibrarySite({
               </div>
             )}
             <div className="min-w-0">
-              <div className={`font-extrabold text-sm sm:text-base tracking-tight truncate ${theme.heading}`}>
+              <div className={`font-black text-sm sm:text-base tracking-tight truncate ${theme.heading}`}>
                 {library.name}
               </div>
               <div className={`text-[11px] flex items-center gap-1 truncate ${theme.muted}`}>
-                <IconMapPin className="w-3 h-3 shrink-0" />
+                <span>📍</span>
                 <span className="truncate">{library.city} • {totalSeats} Seats</span>
               </div>
             </div>
@@ -491,7 +523,7 @@ export default function PublicLibrarySite({
                 href={`/l/${encodeURIComponent(library.slug)}/student`}
                 className={`hidden sm:inline-flex px-3.5 py-2 rounded-xl text-xs font-semibold transition ${theme.secondaryBtn}`}
               >
-                Student Portal
+                🎓 Student Portal
               </Link>
             )}
             <Link
@@ -517,36 +549,36 @@ export default function PublicLibrarySite({
         {mobileMenuOpen && (
           <div className={`${forceMobile ? "block" : "md:hidden"} border-t ${theme.border} ${theme.cardBg} px-4 py-3 space-y-1.5 text-xs font-semibold shadow-lg`}>
             <a href="#why-us" onClick={() => setMobileMenuOpen(false)} className={`block py-2 px-3 rounded-xl ${theme.heading} hover:bg-black/5`}>
-              Why {library.name}
+              🎯 Why {library.name}
             </a>
             <a href="#facilities" onClick={() => setMobileMenuOpen(false)} className={`block py-2 px-3 rounded-xl ${theme.heading} hover:bg-black/5`}>
-              Facilities &amp; Cubicles
+              ✨ Facilities &amp; Cubicles
             </a>
             {shifts.length > 0 && (
               <a href="#timings" onClick={() => setMobileMenuOpen(false)} className={`block py-2 px-3 rounded-xl ${theme.heading} hover:bg-black/5`}>
-                Shift Timings
+                🕒 Shift Timings
               </a>
             )}
             {showPricing && shifts.length > 0 && (
               <a href="#plans" onClick={() => setMobileMenuOpen(false)} className={`block py-2 px-3 rounded-xl ${theme.heading} hover:bg-black/5`}>
-                Monthly Plans &amp; Fees
+                💳 Monthly Plans &amp; Fees
               </a>
             )}
             <a href="#location" onClick={() => setMobileMenuOpen(false)} className={`block py-2 px-3 rounded-xl ${theme.heading} hover:bg-black/5`}>
-              Location &amp; Directions
+              📍 Location &amp; Directions
             </a>
             <div className="pt-2 mt-2 border-t border-black/5 grid grid-cols-2 gap-2">
               <Link
                 href={`/l/${encodeURIComponent(library.slug)}/student`}
                 className={`py-2.5 px-3 rounded-xl text-center font-bold ${theme.secondaryBtn}`}
               >
-                Student Portal
+                🎓 Student Portal
               </Link>
               <Link
                 href={`/l/${encodeURIComponent(library.slug)}`}
                 className={`py-2.5 px-3 rounded-xl text-center font-bold ${theme.secondaryBtn}`}
               >
-                Staff Login
+                🔐 Staff Login
               </Link>
             </div>
           </div>
@@ -581,12 +613,12 @@ export default function PublicLibrarySite({
         >
           <div className={`${forceMobile ? "" : "lg:col-span-7"} space-y-5`}>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-white/15 backdrop-blur-md text-white border border-white/25">
-                <IconShield className="w-3.5 h-3.5 text-emerald-300" />
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-500/20 backdrop-blur-md text-emerald-200 border border-emerald-400/30">
+                <span>✅</span>
                 Verified Study Sanctuary
               </span>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-black/35 backdrop-blur-md text-white/95 border border-white/15">
-                <IconClock className="w-3.5 h-3.5 text-amber-300" />
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-amber-500/20 backdrop-blur-md text-amber-100 border border-amber-400/30">
+                <span>🕒</span>
                 {timings}
               </span>
             </div>
@@ -620,7 +652,7 @@ export default function PublicLibrarySite({
                     rel="noopener noreferrer"
                     className="px-4 py-3 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md transition text-center flex items-center justify-center gap-1.5"
                   >
-                    WhatsApp Inquiry
+                    <span>💬</span> WhatsApp Inquiry
                   </a>
                 )}
                 <button
@@ -631,7 +663,7 @@ export default function PublicLibrarySite({
                     waHref ? "" : "col-span-2"
                   } px-4 py-3 rounded-xl text-xs sm:text-sm font-bold bg-white/10 hover:bg-white/20 backdrop-blur-md text-white border border-white/25 transition cursor-pointer text-center inline-flex items-center justify-center gap-1.5`}
                 >
-                  <IconMapPin className="w-3.5 h-3.5" />
+                  <span>📍</span>
                   {geoLoading
                     ? "Locating..."
                     : distanceKm !== null
@@ -710,22 +742,22 @@ export default function PublicLibrarySite({
       <section className={`py-5 px-4 ${theme.trustBg}`}>
         <div className={`max-w-6xl mx-auto grid ${forceMobile ? "grid-cols-2" : "grid-cols-2 md:grid-cols-4"} gap-4 text-center`}>
           <div className="py-1">
-            <div className="text-xl sm:text-2xl font-black tracking-tight">{totalSeats}+</div>
-            <div className="text-[11px] opacity-75 uppercase tracking-wider font-semibold">Dedicated Cubicles</div>
+            <div className="text-xl sm:text-2xl font-black tracking-tight tabular-nums text-amber-300">🪑 {totalSeats}+</div>
+            <div className="text-[11px] opacity-80 uppercase tracking-wider font-semibold mt-0.5">Dedicated Cubicles</div>
           </div>
           <div className="py-1">
-            <div className="text-xl sm:text-2xl font-black tracking-tight">{shifts.length} Shifts</div>
-            <div className="text-[11px] opacity-75 uppercase tracking-wider font-semibold">Flexible Timings</div>
+            <div className="text-xl sm:text-2xl font-black tracking-tight tabular-nums text-sky-300">🕒 {shifts.length} Shifts</div>
+            <div className="text-[11px] opacity-80 uppercase tracking-wider font-semibold mt-0.5">Flexible Timings</div>
           </div>
           <div className="py-1">
-            <div className="text-xl sm:text-2xl font-black tracking-tight">
+            <div className="text-xl sm:text-2xl font-black tracking-tight tabular-nums text-emerald-300">
               ₹{Number.isFinite(startingPrice) ? startingPrice : 600}
             </div>
-            <div className="text-[11px] opacity-75 uppercase tracking-wider font-semibold">Starting Monthly</div>
+            <div className="text-[11px] opacity-80 uppercase tracking-wider font-semibold mt-0.5">Starting Monthly</div>
           </div>
           <div className="py-1">
-            <div className="text-xl sm:text-2xl font-black tracking-tight">100%</div>
-            <div className="text-[11px] opacity-75 uppercase tracking-wider font-semibold truncate px-1">
+            <div className="text-xl sm:text-2xl font-black tracking-tight tabular-nums text-rose-300">🎯 100%</div>
+            <div className="text-[11px] opacity-80 uppercase tracking-wider font-semibold truncate px-1 mt-0.5">
               {config.target_students || "Exam-Focused Quiet Zone"}
             </div>
           </div>
@@ -738,34 +770,38 @@ export default function PublicLibrarySite({
           {/* 2. WHY THIS LIBRARY (Problem/Solution + Study Spaces) */}
           <section id="why-us" className={`max-w-6xl mx-auto px-4 sm:px-6 ${forceMobile ? "py-10" : "py-12 sm:py-16"} space-y-8`}>
             <div className={`rounded-3xl border ${theme.border} ${theme.cardBg} p-6 sm:p-10 shadow-sm grid grid-cols-1 ${forceMobile ? "" : "lg:grid-cols-12"} gap-6 items-center`}>
-              <div className={`${forceMobile ? "" : "lg:col-span-7"} space-y-3`}>
-                <div className={`text-[11px] font-bold uppercase tracking-widest ${theme.accentText}`}>
-                  Why Serious Aspirants Choose Us
-                </div>
-                <h2 className={`text-xl sm:text-3xl font-black tracking-tight leading-tight ${theme.heading}`}>
+              <div className={`${forceMobile ? "" : "lg:col-span-7"} space-y-3.5`}>
+                <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider border ${theme.badge}`}>
+                  <span>🎯</span> Why Serious Aspirants Choose Us
+                </span>
+                <h2 className={`text-2xl sm:text-3xl font-black tracking-tight leading-[1.15] ${theme.heading}`}>
                   Stop Losing Study Hours to Noise, Heat, and Home Distractions
                 </h2>
                 <p className={`text-sm sm:text-base leading-relaxed whitespace-pre-line ${theme.muted}`}>
                   {about}
                 </p>
                 {config.landmark && (
-                  <div className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border ${theme.badge}`}>
-                    <IconMapPin className="w-3.5 h-3.5 shrink-0" />
+                  <div className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold border ${theme.badge}`}>
+                    <span>📍</span>
                     <span>{config.landmark}</span>
                   </div>
                 )}
               </div>
 
               <div className={`${forceMobile ? "" : "lg:col-span-5"} grid grid-cols-1 gap-3`}>
-                <div className={`p-4 rounded-2xl border ${theme.border} bg-black/[0.02] dark:bg-white/[0.02]`}>
-                  <div className={`text-xs font-extrabold ${theme.heading}`}>Pin-Drop Silence All Day</div>
-                  <p className={`text-xs mt-1 ${theme.muted}`}>
+                <div className={`p-4 rounded-2xl border ${theme.border} bg-amber-50/40 dark:bg-white/[0.03]`}>
+                  <div className={`text-xs font-extrabold flex items-center gap-1.5 ${theme.heading}`}>
+                    <span>🤫</span> Pin-Drop Silence All Day
+                  </div>
+                  <p className={`text-xs mt-1 leading-relaxed ${theme.muted}`}>
                     A hall full of peers preparing for UPSC, State PSC, and competitive exams keeps you naturally disciplined.
                   </p>
                 </div>
-                <div className={`p-4 rounded-2xl border ${theme.border} bg-black/[0.02] dark:bg-white/[0.02]`}>
-                  <div className={`text-xs font-extrabold ${theme.heading}`}>Your Own Consistent Desk</div>
-                  <p className={`text-xs mt-1 ${theme.muted}`}>
+                <div className={`p-4 rounded-2xl border ${theme.border} bg-emerald-50/40 dark:bg-white/[0.03]`}>
+                  <div className={`text-xs font-extrabold flex items-center gap-1.5 ${theme.heading}`}>
+                    <span>🪑</span> Your Own Consistent Desk
+                  </div>
+                  <p className={`text-xs mt-1 leading-relaxed ${theme.muted}`}>
                     Walk in, plug in your laptop, and start revising immediately—zero setup friction.
                   </p>
                 </div>
@@ -776,10 +812,10 @@ export default function PublicLibrarySite({
             <div id="gallery" className="space-y-4">
               <div className="flex items-end justify-between gap-2">
                 <div>
-                  <div className={`text-[11px] font-bold uppercase tracking-widest ${theme.accentText}`}>
-                    See Your Study Space
-                  </div>
-                  <h3 className={`text-lg sm:text-xl font-black tracking-tight mt-0.5 ${theme.heading}`}>
+                  <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider border ${theme.badge}`}>
+                    <span>📸</span> See Your Study Space
+                  </span>
+                  <h3 className={`text-lg sm:text-xl font-black tracking-tight mt-1.5 ${theme.heading}`}>
                     Quiet Cubicles Built for Long Sittings
                   </h3>
                 </div>
@@ -810,10 +846,10 @@ export default function PublicLibrarySite({
           <section id="facilities" className={`${theme.sectionTint} ${forceMobile ? "py-10" : "py-12 sm:py-16"}`}>
             <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
               <div className="max-w-2xl">
-                <div className={`text-[11px] font-bold uppercase tracking-widest ${theme.accentText}`}>
-                  Designed for 10-Hour Study Days
-                </div>
-                <h2 className={`text-xl sm:text-2xl font-black tracking-tight mt-0.5 ${theme.heading}`}>
+                <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider border ${theme.badge}`}>
+                  <span>✨</span> Designed for 10-Hour Study Days
+                </span>
+                <h2 className={`text-xl sm:text-2xl font-black tracking-tight mt-2 ${theme.heading}`}>
                   Every Facility You Need Under One Roof
                 </h2>
                 <p className={`text-xs sm:text-sm mt-1 ${theme.muted}`}>
@@ -827,13 +863,13 @@ export default function PublicLibrarySite({
                   return (
                     <div
                       key={item}
-                      className={`rounded-2xl border ${theme.border} ${theme.cardBg} p-5 shadow-sm space-y-2`}
+                      className={`rounded-2xl border ${theme.border} ${theme.cardBg} p-5 space-y-2.5 hover:shadow-md transition`}
                     >
                       <div className="flex items-center gap-2.5">
-                        <span className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 ${theme.badge}`}>
-                          <IconCheck className="w-3.5 h-3.5" />
+                        <span className={`w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 text-sm ${info.chip}`}>
+                          {info.icon}
                         </span>
-                        <h3 className={`font-extrabold text-sm ${theme.heading}`}>{info.title}</h3>
+                        <h3 className={`font-extrabold text-sm tracking-tight ${theme.heading}`}>{info.title}</h3>
                       </div>
                       <p className={`text-xs leading-relaxed ${theme.muted}`}>{info.benefit}</p>
                     </div>
@@ -848,10 +884,10 @@ export default function PublicLibrarySite({
             <section id="timings" className={`max-w-6xl mx-auto px-4 sm:px-6 ${forceMobile ? "py-10" : "py-12 sm:py-16"} space-y-6`}>
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                 <div>
-                  <div className={`text-[11px] font-bold uppercase tracking-widest ${theme.accentText}`}>
-                    Daily Schedule
-                  </div>
-                  <h2 className={`text-xl sm:text-2xl font-black tracking-tight mt-0.5 ${theme.heading}`}>
+                  <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider border ${theme.badge}`}>
+                    <span>🕒</span> Daily Schedule
+                  </span>
+                  <h2 className={`text-xl sm:text-2xl font-black tracking-tight mt-2 ${theme.heading}`}>
                     Shift Timings That Fit Your Routine
                   </h2>
                   <p className={`text-xs sm:text-sm mt-1 ${theme.muted}`}>
@@ -864,11 +900,11 @@ export default function PublicLibrarySite({
                 {shifts.map((shift) => (
                   <div
                     key={shift.id}
-                    className={`rounded-2xl border ${theme.border} ${theme.cardBg} p-5 shadow-sm space-y-2.5`}
+                    className={`rounded-2xl border ${theme.border} ${theme.cardBg} p-5 space-y-2.5`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className={`font-extrabold text-sm ${theme.heading}`}>{shift.name}</span>
-                      <IconClock className={`w-4 h-4 shrink-0 ${theme.accentText}`} />
+                      <span className="text-base shrink-0">{getShiftEmoji(shift.name)}</span>
                     </div>
                     <div className={`text-xs font-bold ${theme.accentText}`}>
                       {formatShiftTiming(shift)}
@@ -888,10 +924,10 @@ export default function PublicLibrarySite({
               <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
                 <div className={`flex flex-col ${forceMobile ? "" : "lg:flex-row lg:items-end"} justify-between gap-4`}>
                   <div>
-                    <div className={`text-[11px] font-bold uppercase tracking-widest ${theme.accentText}`}>
-                      Monthly Plans &amp; Pricing
-                    </div>
-                    <h2 className={`text-xl sm:text-2xl font-black tracking-tight mt-0.5 ${theme.heading}`}>
+                    <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider border ${theme.badge}`}>
+                      <span>💳</span> Monthly Plans &amp; Pricing
+                    </span>
+                    <h2 className={`text-xl sm:text-2xl font-black tracking-tight mt-2 ${theme.heading}`}>
                       Transparent Plans, Zero Hidden Fees
                     </h2>
                     <p className={`text-xs sm:text-sm mt-1 ${theme.muted}`}>
@@ -900,10 +936,10 @@ export default function PublicLibrarySite({
                   </div>
 
                   {/* Interactive Fee Estimator */}
-                  <div className={`rounded-2xl border ${theme.border} ${theme.cardBg} p-3.5 shadow-sm flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3`}>
+                  <div className={`rounded-2xl border ${theme.border} ${theme.cardBg} p-3.5 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3`}>
                     <div className="flex items-center justify-between gap-2">
-                      <span className={`text-xs font-bold ${theme.heading}`}>Fee Estimator</span>
-                      <span className={`text-sm font-black sm:hidden ${theme.accentText}`}>
+                      <span className={`text-xs font-bold ${theme.heading}`}>🧮 Fee Estimator</span>
+                      <span className={`text-sm font-black tabular-nums sm:hidden ${theme.accentText}`}>
                         ₹{calcTotal.toLocaleString("en-IN")}
                       </span>
                     </div>
@@ -952,7 +988,7 @@ export default function PublicLibrarySite({
                       >
                         {isPopular && (
                           <span className={`self-start px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${theme.badge}`}>
-                            Most Popular
+                            🔥 Most Popular
                           </span>
                         )}
                         <div>
@@ -993,25 +1029,25 @@ export default function PublicLibrarySite({
             >
               <div className={`${forceMobile ? "" : "lg:col-span-5"} space-y-4`}>
                 <div>
-                  <div className={`text-[11px] font-bold uppercase tracking-widest ${theme.accentText}`}>
-                    Easy to Reach
-                  </div>
-                  <h2 className={`text-lg sm:text-2xl font-black tracking-tight mt-0.5 ${theme.heading}`}>
+                  <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider border ${theme.badge}`}>
+                    <span>📍</span> Easy to Reach
+                  </span>
+                  <h2 className={`text-lg sm:text-2xl font-black tracking-tight mt-2 ${theme.heading}`}>
                     Location &amp; Directions
                   </h2>
                 </div>
                 <p className={`text-sm flex items-start gap-2 ${theme.muted}`}>
-                  <IconMapPin className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span className="shrink-0">🗺️</span>
                   <span>{library.address || `${library.city}, India`}</span>
                 </p>
                 {config.landmark && (
                   <p className={`text-xs font-semibold ${theme.accentText}`}>
-                    Landmark: {config.landmark}
+                    📌 Landmark: {config.landmark}
                   </p>
                 )}
                 {library.phone && (
                   <p className={`text-sm font-bold flex items-center gap-2 ${theme.heading}`}>
-                    <IconPhone className="w-4 h-4 shrink-0" />
+                    <span>📞</span>
                     <span>{library.phone}</span>
                   </p>
                 )}
@@ -1058,10 +1094,10 @@ export default function PublicLibrarySite({
             <section id="stories" className={`${theme.sectionTint} ${forceMobile ? "py-10" : "py-12 sm:py-16"}`}>
               <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-5">
                 <div>
-                  <div className={`text-[11px] font-bold uppercase tracking-widest ${theme.accentText}`}>
-                    Aspirant Community
-                  </div>
-                  <h2 className={`text-xl sm:text-2xl font-black tracking-tight mt-0.5 ${theme.heading}`}>
+                  <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider border ${theme.badge}`}>
+                    <span>🏆</span> Aspirant Community
+                  </span>
+                  <h2 className={`text-xl sm:text-2xl font-black tracking-tight mt-2 ${theme.heading}`}>
                     What Our Members Say
                   </h2>
                 </div>
@@ -1109,10 +1145,10 @@ export default function PublicLibrarySite({
 
           {/* 8. FAQ ACCORDION */}
           <section id="faq" className={`max-w-4xl mx-auto px-4 sm:px-6 ${forceMobile ? "py-10" : "py-12 sm:py-16"} space-y-5`}>
-            <div className="text-center space-y-1">
-              <div className={`text-[11px] font-bold uppercase tracking-widest ${theme.accentText}`}>
-                Got Questions?
-              </div>
+            <div className="text-center space-y-1.5">
+              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider border ${theme.badge}`}>
+                <span>❓</span> Got Questions?
+              </span>
               <h2 className={`text-xl sm:text-2xl font-black tracking-tight ${theme.heading}`}>
                 Frequently Asked Questions
               </h2>
@@ -1150,8 +1186,8 @@ export default function PublicLibrarySite({
           <section className={`max-w-6xl mx-auto px-4 sm:px-6 ${forceMobile ? "pb-10" : "pb-14 sm:pb-20"}`}>
             <div className="rounded-3xl bg-[#111827] border border-slate-800 p-7 sm:p-12 text-center shadow-xl">
               <div className="max-w-2xl mx-auto space-y-4">
-                <span className="inline-block px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-white/10 text-slate-200 border border-white/15">
-                  Limited Cubicles Available
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-amber-500/20 text-amber-200 border border-amber-400/30">
+                  <span>🚀</span> Limited Cubicles Available
                 </span>
                 <h2 className={`${forceMobile ? "text-2xl" : "text-2xl sm:text-4xl"} font-black tracking-tight text-white`}>
                   Your Next 10-Hour Study Day Starts Here
@@ -1174,7 +1210,7 @@ export default function PublicLibrarySite({
                       rel="noopener noreferrer"
                       className="px-5 py-3.5 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md transition text-center"
                     >
-                      Chat on WhatsApp
+                      💬 Chat on WhatsApp
                     </a>
                   )}
                   {telHref && (
@@ -1182,8 +1218,7 @@ export default function PublicLibrarySite({
                       href={telHref}
                       className="px-5 py-3.5 rounded-xl text-sm font-bold bg-white/10 hover:bg-white/15 text-white border border-white/25 transition inline-flex items-center justify-center gap-1.5"
                     >
-                      <IconPhone className="w-4 h-4" />
-                      Call Desk
+                      <span>📞</span> Call Desk
                     </a>
                   )}
                 </div>
@@ -1234,8 +1269,7 @@ export default function PublicLibrarySite({
             href={telHref}
             className="flex-1 min-h-[44px] rounded-xl bg-slate-100 text-slate-900 font-bold text-xs flex items-center justify-center gap-1.5"
           >
-            <IconPhone className="w-3.5 h-3.5" />
-            Call
+            <span>📞</span> Call
           </a>
         )}
         {waHref && (
@@ -1245,15 +1279,15 @@ export default function PublicLibrarySite({
             rel="noopener noreferrer"
             className="flex-1 min-h-[44px] rounded-xl bg-emerald-600 text-white font-bold text-xs flex items-center justify-center gap-1.5"
           >
-            WhatsApp
+            <span>💬</span> WhatsApp
           </a>
         )}
         <Link
           href={`/l/${encodeURIComponent(library.slug)}/join`}
           style={primaryBtnStyle}
-          className={`flex-[1.3] min-h-[44px] rounded-xl font-extrabold text-xs flex items-center justify-center ${theme.primaryBtn}`}
+          className={`flex-[1.3] min-h-[44px] rounded-xl font-extrabold text-xs flex items-center justify-center gap-1 ${theme.primaryBtn}`}
         >
-          Book Seat →
+          <span>🪑</span> Book Seat →
         </Link>
       </div>
 
