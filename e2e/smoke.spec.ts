@@ -32,4 +32,16 @@ test.describe("LibraryOS Production Smoke Suite", () => {
     await expect(page).toHaveURL(/\/l\/demo-library/);
     await expect(page.locator("body")).not.toContainText(/Something went wrong/i);
   });
+
+  test("Public library subdomain site renders cleanly on mobile (375px)", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/l/demo-library/site");
+    await expect(page.locator("header")).toBeVisible();
+    await page.getByRole("button", { name: /Toggle menu/i }).click();
+    await expect(page.getByRole("link", { name: /Student Portal/i }).first()).toBeVisible();
+    const hasOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+    );
+    expect(hasOverflow).toBe(false);
+  });
 });

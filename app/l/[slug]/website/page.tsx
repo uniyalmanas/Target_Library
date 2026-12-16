@@ -90,6 +90,8 @@ export default function LibraryWebsiteBuilderPage({
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
   const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile">("mobile");
+  const [mobilePane, setMobilePane] = useState<"edit" | "preview">("edit");
+  const [customAmenityInput, setCustomAmenityInput] = useState("");
 
   const [libraryName, setLibraryName] = useState("");
   const [libraryCity, setLibraryCity] = useState("India");
@@ -372,9 +374,38 @@ export default function LibraryWebsiteBuilderPage({
         </div>
       )}
 
+      {/* Mobile-only Edit vs Live Preview Switcher */}
+      <div className="xl:hidden sticky top-14 z-30 bg-card-bg/95 backdrop-blur-md border border-panel-border rounded-2xl p-1.5 grid grid-cols-2 gap-1.5 shadow-sm">
+        <button
+          type="button"
+          onClick={() => setMobilePane("edit")}
+          className={`py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+            mobilePane === "edit"
+              ? "bg-rose-600 text-white shadow-xs"
+              : "text-text-muted hover:text-text-main"
+          }`}
+        >
+          ✏️ Edit Website
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobilePane("preview")}
+          className={`py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+            mobilePane === "preview"
+              ? "bg-indigo-600 text-white shadow-xs"
+              : "text-text-muted hover:text-text-main"
+          }`}
+        >
+          👁️ Live Preview
+        </button>
+      </div>
+
       {/* Split Screen: Editor Left + Live Preview Right */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        <form onSubmit={handleSave} className="xl:col-span-6 space-y-5">
+        <form
+          onSubmit={handleSave}
+          className={`xl:col-span-6 space-y-5 ${mobilePane === "preview" ? "hidden xl:block" : ""}`}
+        >
           {/* 1. Quick Tap-to-Pick Owner Interview */}
           <div className="bg-card-bg border border-panel-border rounded-2xl p-5 space-y-4">
             <h2 className="text-sm font-extrabold text-text-main">1. Quick Setup (Tap to Pick)</h2>
@@ -651,7 +682,7 @@ export default function LibraryWebsiteBuilderPage({
           <div className="bg-card-bg border border-panel-border rounded-2xl p-5 space-y-3">
             <h2 className="text-sm font-extrabold text-text-main">5. Facilities &amp; Amenities</h2>
             <div className="flex flex-wrap gap-1.5">
-              {AMENITY_PRESETS.map((item) => {
+              {Array.from(new Set([...AMENITY_PRESETS, ...amenities])).map((item) => {
                 const active = amenities.includes(item);
                 return (
                   <button
@@ -669,6 +700,29 @@ export default function LibraryWebsiteBuilderPage({
                   </button>
                 );
               })}
+            </div>
+            <div className="flex gap-2 pt-1">
+              <input
+                type="text"
+                value={customAmenityInput}
+                onChange={(e) => setCustomAmenityInput(e.target.value)}
+                placeholder="Add custom facility (e.g. Silent Pod, Parking)"
+                className="flex-1 px-3 py-1.5 rounded-xl bg-background border border-panel-border text-xs text-text-main"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  const clean = customAmenityInput.trim();
+                  if (!clean) return;
+                  if (!amenities.includes(clean)) {
+                    setAmenities((prev) => [...prev, clean]);
+                  }
+                  setCustomAmenityInput("");
+                }}
+                className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer shrink-0"
+              >
+                + Add
+              </button>
             </div>
           </div>
 
@@ -797,7 +851,11 @@ export default function LibraryWebsiteBuilderPage({
         </form>
 
         {/* Live Split-Screen Preview */}
-        <div className="xl:col-span-6 xl:sticky xl:top-20 space-y-3">
+        <div
+          className={`xl:col-span-6 xl:sticky xl:top-20 space-y-3 ${
+            mobilePane === "edit" ? "hidden xl:block" : ""
+          }`}
+        >
           <div className="flex items-center justify-between bg-card-bg border border-panel-border rounded-2xl px-4 py-2.5">
             <span className="text-xs font-extrabold text-text-main">
               👁️ Live Preview (Updates Instantly)
@@ -832,7 +890,7 @@ export default function LibraryWebsiteBuilderPage({
             <div
               className={`max-h-[78vh] overflow-y-auto transition-all ${
                 previewDevice === "mobile"
-                  ? "w-[375px] my-3 rounded-2xl border border-panel-border shadow-md overflow-x-hidden"
+                  ? "w-full max-w-[375px] my-3 rounded-2xl border border-panel-border shadow-md overflow-x-hidden"
                   : "w-full"
               }`}
             >
@@ -849,6 +907,7 @@ export default function LibraryWebsiteBuilderPage({
                 shifts={shifts}
                 config={liveConfig}
                 previewMode
+                forceMobile={previewDevice === "mobile"}
               />
             </div>
           </div>
