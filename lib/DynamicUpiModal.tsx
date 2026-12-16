@@ -37,6 +37,7 @@ export default function DynamicUpiModal({
   const [copied, setCopied] = useState(false);
   const [copiedQr, setCopiedQr] = useState(false);
   const [copyingQr, setCopyingQr] = useState(false);
+  const [sharingQr, setSharingQr] = useState(false);
   const [copiedMsg, setCopiedMsg] = useState(false);
 
   // Close on Escape key
@@ -106,28 +107,33 @@ export default function DynamicUpiModal({
     document.body.removeChild(a);
   };
 
+  const createQrPngBlob = async (): Promise<Blob> => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error("Failed to load QR image"));
+      img.src = upiQrCodeUrl;
+    });
+
+    const canvas = document.createElement("canvas");
+    canvas.width = img.naturalWidth || 300;
+    canvas.height = img.naturalHeight || 300;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Could not get canvas context");
+    ctx.drawImage(img, 0, 0);
+
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/png")
+    );
+    if (!blob) throw new Error("Could not create image blob");
+    return blob;
+  };
+
   const handleCopyQrImage = async () => {
     try {
       setCopyingQr(true);
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      await new Promise<void>((resolve, reject) => {
-        img.onload = () => resolve();
-        img.onerror = () => reject(new Error("Failed to load QR image"));
-        img.src = upiQrCodeUrl;
-      });
-
-      const canvas = document.createElement("canvas");
-      canvas.width = img.naturalWidth || 300;
-      canvas.height = img.naturalHeight || 300;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) throw new Error("Could not get canvas context");
-      ctx.drawImage(img, 0, 0);
-
-      const blob = await new Promise<Blob | null>((resolve) =>
-        canvas.toBlob(resolve, "image/png")
-      );
-      if (!blob) throw new Error("Could not create image blob");
+      const blob = await createQrPngBlob();
 
       if (navigator.clipboard && window.ClipboardItem) {
         await navigator.clipboard.write([
@@ -143,6 +149,36 @@ export default function DynamicUpiModal({
       handleDownloadQr();
     } finally {
       setCopyingQr(false);
+    }
+  };
+
+  const handleShareQrWithMessage = async () => {
+    try {
+      setSharingQr(true);
+      const blob = await createQrPngBlob();
+      const fileName = `Seat_${candidate.seat_number}_${candidate.student_name.replace(/\s+/g, "_")}_UPI_QR.png`;
+      const qrFile = new File([blob], fileName, { type: "image/png" });
+
+      if (
+        typeof navigator !== "undefined" &&
+        typeof navigator.share === "function" &&
+        (!navigator.canShare || navigator.canShare({ files: [qrFile] }))
+      ) {
+        await navigator.share({
+          title: `Seat #${candidate.seat_number} Fee Payment QR`,
+          text: whatsappMessage,
+          files: [qrFile],
+        });
+        return;
+      }
+
+      // Fallback on desktop browsers where Web Share files aren't supported
+      await handleCopyAndOpenWhatsApp();
+    } catch (err: any) {
+      if (err?.name === "AbortError") return;
+      await handleCopyAndOpenWhatsApp();
+    } finally {
+      setSharingQr(false);
     }
   };
 
@@ -285,19 +321,30 @@ export default function DynamicUpiModal({
 
           {/* Actions Grid */}
           <div className="space-y-2 pt-1">
-            {/* Primary Action: Copy QR & Open WhatsApp */}
+            {/* Primary Actions: 1-Tap Share QR + Message (Mobile) & Copy QR + Open WhatsApp (Desktop) */}
             {cleanPhone ? (
-              <div className="space-y-1.5">
+              <div className="space-y-2">
+                {typeof navigator !== "undefined" && typeof navigator.share === "function" && (
+                  <button
+                    type="button"
+                    disabled={sharingQr}
+                    onClick={handleShareQrWithMessage}
+                    className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs shadow-md shadow-emerald-600/20 transition active:scale-95 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                    title="Attaches QR image + fee message together via your phone's Share menu (WhatsApp)"
+                  >
+                    <span>📲</span> {sharingQr ? "Preparing QR..." : "Share QR Image + Message (Mobile)"}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={handleCopyAndOpenWhatsApp}
-                  className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs shadow-md shadow-emerald-600/20 transition active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-3 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-extrabold text-xs shadow-md shadow-emerald-700/20 transition active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
                   title="Copies QR image to clipboard and opens WhatsApp chat"
                 >
-                  <span>💬</span> Copy QR &amp; Open WhatsApp
+                  <span>💬</span> Copy QR &amp; Open WhatsApp (Desktop)
                 </button>
                 <p className="text-[10px] text-text-muted">
-                  Tip: When WhatsApp opens, press <kbd className="px-1 py-0.5 rounded bg-neutral-500/10 font-mono text-[9px] font-bold">Ctrl+V</kbd> to paste the QR code photo into the chat!
+                  On PC: press <kbd className="px-1 py-0.5 rounded bg-neutral-500/10 font-mono text-[9px] font-bold">Ctrl+V</kbd> in WhatsApp to paste the QR image with your message. On Phone: tap <strong>Share QR Image + Message</strong> and pick WhatsApp.
                 </p>
               </div>
             ) : (
