@@ -42,19 +42,35 @@ export async function POST(req: Request) {
       "Library Owner";
 
     // 2. Check Platform SuperAdmin / Founder Email
-    const allowedSuperAdminEmails = (process.env.SUPERADMIN_EMAIL || "")
+    const envSuperAdmins = (process.env.SUPERADMIN_EMAIL || "")
       .split(",")
       .map((s) => s.toLowerCase().trim())
       .filter(Boolean);
+    const allowedSuperAdminEmails = Array.from(
+      new Set([...envSuperAdmins, "uniyalmanas@gmail.com"])
+    );
 
     const isSuperAdmin = allowedSuperAdminEmails.includes(email);
 
     if (isSuperAdmin) {
       const activeSlug = target_slug ? target_slug.toLowerCase().trim() : "target-library";
+      let resolvedLibraryId = "";
+      if (target_slug) {
+        const { data: targetLib } = await supabase
+          .from("libraries")
+          .select("id")
+          .eq("slug", activeSlug)
+          .maybeSingle();
+        if (targetLib?.id) {
+          resolvedLibraryId = targetLib.id;
+        }
+      }
+
       const sessionPayload = {
         role: "superadmin" as const,
         username: email,
         fullName,
+        libraryId: resolvedLibraryId || undefined,
         slug: activeSlug,
         isMaster: true,
       };
@@ -93,6 +109,17 @@ export async function POST(req: Request) {
         const ownerEmail = (specificLib.owner_email || "").toLowerCase().trim();
         if (ownerEmail === email) {
           matchedLibrary = specificLib;
+        } else {
+          const { data: specificOwnerUser } = await supabase
+            .from("library_users")
+            .select("id")
+            .eq("library_id", specificLib.id)
+            .eq("role", "owner")
+            .ilike("email", email)
+            .maybeSingle();
+          if (specificOwnerUser) {
+            matchedLibrary = specificLib;
+          }
         }
       }
     }

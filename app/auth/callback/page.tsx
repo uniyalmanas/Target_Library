@@ -18,6 +18,7 @@ function AuthCallbackContent() {
 
   useEffect(() => {
     let isMounted = true;
+    let resolved = false;
 
     async function handleAuth() {
       try {
@@ -40,8 +41,8 @@ function AuthCallbackContent() {
 
         if (!session?.access_token) {
           // Listen for onAuthStateChange in case session is still resolving
-          const { data: authListener } = supabase.auth.onAuthStateChange(async (event, currentSession) => {
-            if (currentSession?.access_token && isMounted) {
+          const { data: authListener } = supabase.auth.onAuthStateChange(async (_event, currentSession) => {
+            if (currentSession?.access_token && isMounted && !resolved) {
               authListener.subscription.unsubscribe();
               await verifyWithBackend(currentSession.access_token);
             }
@@ -49,7 +50,7 @@ function AuthCallbackContent() {
 
           // Timeout after 10 seconds if no session received
           setTimeout(() => {
-            if (isMounted && status === "processing") {
+            if (isMounted && !resolved) {
               setStatus("error");
               setErrorMessage("Google authentication timed out. No active session received.");
             }
@@ -60,6 +61,7 @@ function AuthCallbackContent() {
         await verifyWithBackend(session.access_token);
       } catch (err: any) {
         if (isMounted) {
+          resolved = true;
           setStatus("error");
           setErrorMessage(err.message || "Failed to complete Google authentication.");
         }
@@ -67,6 +69,8 @@ function AuthCallbackContent() {
     }
 
     async function verifyWithBackend(accessToken: string) {
+      if (resolved) return;
+      resolved = true;
       try {
         const res = await fetch("/api/auth/google-session", {
           method: "POST",
@@ -188,7 +192,7 @@ function AuthCallbackContent() {
                 href={destinationUrl}
                 className="inline-block w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs shadow-md transition text-center"
               >
-                Open SuperAdmin Console Now &rarr;
+                {userRole === "superadmin" ? "Open Console Now" : "Open Library Dashboard"} &rarr;
               </a>
             </div>
           </>
@@ -206,6 +210,12 @@ function AuthCallbackContent() {
               </p>
             </div>
             <div className="pt-2 flex flex-col gap-2">
+              <Link
+                href="/signup"
+                className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition text-center"
+              >
+                Register New Library with Google
+              </Link>
               <Link
                 href="/login"
                 className="w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition text-center"

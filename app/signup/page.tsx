@@ -272,8 +272,13 @@ function SignupContent() {
       setErrorMessage("Please enter both Library Name and a unique Web Slug.");
       return;
     }
-    if (!ownerPassword.trim() || !staffPassword.trim()) {
-      setErrorMessage("Please set both an Owner Password and a Staff Password.");
+    const hasVerifiedEmail = Boolean(googleEmail || verifiedOtpEmail);
+    if (!staffPassword.trim()) {
+      setErrorMessage("Please set a Reception Staff Password.");
+      return;
+    }
+    if (!hasVerifiedEmail && !ownerPassword.trim()) {
+      setErrorMessage("Please set an Owner Password (or verify your Google/Email account above).");
       return;
     }
 
@@ -724,13 +729,13 @@ function SignupContent() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider block mb-1">
-                    👑 Owner Master Password *
+                    👑 Owner Master Password {googleEmail || verifiedOtpEmail ? "(Optional)" : "*"}
                   </label>
                   <div className="relative">
                     <input
                       type={showOwnerPassword ? "text" : "password"}
-                      required
-                      placeholder="Owner secret passcode"
+                      required={!(googleEmail || verifiedOtpEmail)}
+                      placeholder={googleEmail || verifiedOtpEmail ? "Optional — or set later in Settings" : "Owner secret passcode"}
                       value={ownerPassword}
                       onChange={(e) => setOwnerPassword(e.target.value)}
                       className="w-full bg-background border border-panel-border rounded-xl pl-3.5 pr-10 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-sky-500"

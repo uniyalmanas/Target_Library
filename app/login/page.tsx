@@ -48,6 +48,9 @@ function LoginContent() {
         provider: "google",
         options: {
           redirectTo: redirectUrl,
+          queryParams: {
+            prompt: "select_account",
+          },
         },
       });
 

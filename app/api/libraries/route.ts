@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import crypto from "crypto";
 import bcrypt from "bcryptjs";
 import { supabase } from "@/lib/supabase";
 import { FALLBACK_TARGET_LIBRARY, DEFAULT_LIBRARY_SLUG, DEFAULT_SHIFTS } from "@/lib/tenant";
@@ -141,9 +142,9 @@ export async function POST(req: Request) {
 
     const rawOwnerPass = typeof owner_password === "string" ? owner_password.trim() : "";
     const rawStaffPass = typeof staff_password === "string" ? staff_password.trim() : "";
-    if (rawOwnerPass.length < 6 || rawStaffPass.length < 6) {
+    if (rawStaffPass.length < 6) {
       return NextResponse.json(
-        { error: "Owner and Staff passwords are required and must be at least 6 characters." },
+        { error: "Staff password is required and must be at least 6 characters." },
         { status: 400 }
       );
     }
@@ -176,6 +177,22 @@ export async function POST(req: Request) {
         );
       }
     }
+
+    const hasVerifiedEmail = Boolean(verifiedGoogleEmail || verifiedOtpEmail);
+    if (!hasVerifiedEmail && rawOwnerPass.length < 6) {
+      return NextResponse.json(
+        { error: "Owner password must be at least 6 characters (or verify your Google/Email account first)." },
+        { status: 400 }
+      );
+    }
+    if (rawOwnerPass.length > 0 && rawOwnerPass.length < 6) {
+      return NextResponse.json(
+        { error: "Owner password must be at least 6 characters." },
+        { status: 400 }
+      );
+    }
+
+    const effectiveOwnerPass = rawOwnerPass || crypto.randomBytes(32).toString("hex");
 
     const effectiveOwnerEmail =
       verifiedGoogleEmail ||
@@ -274,7 +291,7 @@ export async function POST(req: Request) {
 
     // 3. Create default Owner and Staff accounts with bcrypt hash
     const [hashedOwner, hashedStaff] = await Promise.all([
-      bcrypt.hash(rawOwnerPass, 10),
+      bcrypt.hash(effectiveOwnerPass, 10),
       bcrypt.hash(rawStaffPass, 10),
     ]);
 
