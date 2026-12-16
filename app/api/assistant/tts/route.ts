@@ -4,6 +4,7 @@ import { requireStaff } from "@/lib/serverAuth";
 import { checkRateLimit } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 30;
 
 function pcmL16ToWav(pcmBuffer: Buffer, sampleRate = 24000, channels = 1): Buffer {
   const byteRate = sampleRate * channels * 2;
@@ -32,7 +33,7 @@ function cleanTextForSpeech(raw: string): string {
     .replace(/₹\s*(\d+)/g, "$1 rupees ")
     .replace(/\s+/g, " ")
     .trim()
-    .slice(0, 600);
+    .slice(0, 320);
 }
 
 export async function POST(req: Request) {
@@ -66,28 +67,39 @@ export async function POST(req: Request) {
 
     const ai = new GoogleGenAI({
       apiKey,
-      httpOptions: { apiVersion: "v1beta", timeout: 12000 },
+      httpOptions: { apiVersion: "v1beta", timeout: 22000 },
     });
 
-    const response = await Promise.race([
-      ai.models.generateContent({
-        model: "gemini-3.1-flash-tts-preview",
-        contents: `Speak this naturally and clearly in Indian English or Hindi as written: ${text}`,
-        config: {
-          responseModalities: ["AUDIO"],
-          speechConfig: {
-            voiceConfig: {
-              prebuiltVoiceConfig: { voiceName: "Kore" },
+    let inlineData: { data?: string; mimeType?: string } | undefined;
+    for (const ttsModel of ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"]) {
+      try {
+        const response = await Promise.race([
+          ai.models.generateContent({
+            model: ttsModel,
+            contents: `Speak this warmly and naturally in Indian English or Hindi as written: ${text}`,
+            config: {
+              responseModalities: ["AUDIO"],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: { voiceName: "Aoede" },
+                },
+              },
             },
-          },
-        },
-      }),
-      new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error("TTS timed out")), 12000)
-      ),
-    ]);
+          }),
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error(`${ttsModel} timed out`)), 20000)
+          ),
+        ]);
+        const part = response.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+        if (part?.data) {
+          inlineData = part;
+          break;
+        }
+      } catch {
+        // try next TTS model
+      }
+    }
 
-    const inlineData = response.candidates?.[0]?.content?.parts?.[0]?.inlineData;
     if (!inlineData?.data) {
       return NextResponse.json({ error: "No audio returned" }, { status: 503 });
     }

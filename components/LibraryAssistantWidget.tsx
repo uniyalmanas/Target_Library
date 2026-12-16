@@ -90,21 +90,6 @@ export default function LibraryAssistantWidget() {
     };
   }, [stopAudio]);
 
-  const speakWithBrowserFallback = useCallback((text: string) => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-      setSpeakingIdx(null);
-      return;
-    }
-    const clean = text.replace(/\*\*/g, "").replace(/[#`_]/g, "").slice(0, 500);
-    const utterance = new SpeechSynthesisUtterance(clean);
-    const hasDevanagari = /[\u0900-\u097F]/.test(clean);
-    utterance.lang = hasDevanagari ? "hi-IN" : "en-IN";
-    utterance.rate = 1.02;
-    utterance.onend = () => setSpeakingIdx(null);
-    utterance.onerror = () => setSpeakingIdx(null);
-    window.speechSynthesis.speak(utterance);
-  }, []);
-
   const speakText = useCallback(
     async (text: string, msgIdx?: number) => {
       if (!slug) return;
@@ -119,7 +104,7 @@ export default function LibraryAssistantWidget() {
         }
 
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 14000);
+        const timer = setTimeout(() => controller.abort(), 25000);
         const res = await fetch("/api/assistant/tts", {
           method: "POST",
           headers,
@@ -129,7 +114,7 @@ export default function LibraryAssistantWidget() {
         clearTimeout(timer);
 
         if (!res.ok) {
-          speakWithBrowserFallback(text);
+          setSpeakingIdx(null);
           return;
         }
 
@@ -143,14 +128,14 @@ export default function LibraryAssistantWidget() {
         };
         audio.onerror = () => {
           URL.revokeObjectURL(url);
-          speakWithBrowserFallback(text);
+          setSpeakingIdx(null);
         };
         await audio.play();
       } catch {
-        speakWithBrowserFallback(text);
+        setSpeakingIdx(null);
       }
     },
-    [slug, stopAudio, speakWithBrowserFallback]
+    [slug, stopAudio]
   );
 
   if (!slug) return null;
@@ -333,7 +318,7 @@ export default function LibraryAssistantWidget() {
                     }
                     className="mt-1 text-[10px] font-semibold text-text-muted hover:text-rose-600 flex items-center gap-1 cursor-pointer"
                   >
-                    <span>{speakingIdx === idx ? "⏹️ Stop" : "🔊 Listen"}</span>
+                    <span>{speakingIdx === idx ? "⏹️ Playing / Stop" : "🔊 Listen (AI Voice)"}</span>
                   </button>
                 )}
               </div>
