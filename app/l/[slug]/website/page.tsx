@@ -271,6 +271,20 @@ export default function LibraryWebsiteBuilderPage({
     }
   };
 
+  const handleHeroPhotoFile = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    try {
+      const compressed = await compressImageToDataUrl(files[0], 1400, 0.82);
+      setHeroStyle("photo");
+      setHeroImage(compressed);
+    } catch (err: unknown) {
+      setFeedback({
+        type: "error",
+        message: err instanceof Error ? err.message : "Failed to process hero background image",
+      });
+    }
+  };
+
   const liveConfig: WebsiteConfig = {
     enabled: true,
     template_id: templateId,
@@ -586,12 +600,21 @@ export default function LibraryWebsiteBuilderPage({
               ))}
             </div>
 
-            {/* Hero Background Image Presets */}
+            {/* Hero Background Image Presets + Custom Office Photo Upload */}
             <div className="space-y-2.5 pt-2 border-t border-panel-border">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-xs font-bold text-text-muted">Hero Background Style</span>
-                <div className="flex items-center gap-2">
-                  <label className="text-xs font-semibold text-text-muted">Brand Accent:</label>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <label className="px-3 py-1 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold cursor-pointer transition">
+                    📷 Upload Office Photo
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => handleHeroPhotoFile(e.target.files)}
+                    />
+                  </label>
+                  <label className="text-xs font-semibold text-text-muted">Accent:</label>
                   <input
                     type="color"
                     value={accentColor || "#4f46e5"}
@@ -640,6 +663,20 @@ export default function LibraryWebsiteBuilderPage({
                     </button>
                   );
                 })}
+
+                {heroStyle === "photo" &&
+                  heroImage &&
+                  !PRESET_HERO_BACKGROUNDS.some((b) => b.url === heroImage) && (
+                    <div className="rounded-xl overflow-hidden border border-indigo-500 ring-2 ring-indigo-500/40 text-left">
+                      <div className="aspect-[16/10] w-full overflow-hidden bg-slate-900">
+                        <img src={heroImage} alt="Custom office hero" className="w-full h-full object-cover" />
+                      </div>
+                      <div className="px-2 py-1.5 text-[10px] font-bold text-indigo-600 dark:text-indigo-400 truncate bg-background">
+                        Your Office Photo
+                      </div>
+                    </div>
+                  )}
+
                 <button
                   type="button"
                   onClick={() => {

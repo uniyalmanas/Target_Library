@@ -428,6 +428,10 @@ export default function PublicLibrarySite({
       : null;
   const primaryBtnStyle = customAccent ? { backgroundColor: customAccent, color: "#ffffff" } : undefined;
   const primaryCtaLabel = config.primary_cta?.trim() || "Book Seat Online →";
+  const secondaryBgImage =
+    galleryPhotos[1] || heroBackgroundImage || "/images/hero-night-focus.jpg";
+  const ctaBgImage =
+    galleryPhotos[2] || heroBackgroundImage || "/images/hero-bright-campus.jpg";
 
   // Identify the highest-value / full-day shift to highlight in Monthly Plans
   const popularShiftId = useMemo(() => {
@@ -833,9 +837,15 @@ export default function PublicLibrarySite({
             </div>
           </section>
 
-          {/* 3. FACILITIES & AMENITIES (Benefit-Led Cards) */}
-          <section id="facilities" className={`${theme.sectionTint} ${forceMobile ? "py-10" : "py-12 sm:py-16"}`}>
-            <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
+          {/* 3. FACILITIES & AMENITIES (Benefit-Led Cards on Atmospheric Band) */}
+          <section id="facilities" className={`relative overflow-hidden ${theme.sectionTint} ${forceMobile ? "py-10" : "py-12 sm:py-16"}`}>
+            <img
+              src={secondaryBgImage}
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-[0.05]"
+            />
+            <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
               <div className="max-w-2xl">
                 <div className={`text-[11px] font-bold uppercase tracking-widest ${theme.accentText}`}>
                   Designed for 10-Hour Study Days
@@ -1167,6 +1177,16 @@ export default function PublicLibrarySite({
           {/* 9. FINAL CONVERSION CTA SECTION */}
           <section className={`max-w-6xl mx-auto px-4 sm:px-6 ${forceMobile ? "pb-10" : "pb-14 sm:pb-20"}`}>
             <div className={`rounded-3xl p-6 sm:p-12 text-center shadow-xl space-y-5 relative overflow-hidden ${theme.heroBg}`}>
+              <img
+                src={ctaBgImage}
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-30"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/75 to-slate-950/85"
+              />
               <div className="relative z-10 max-w-2xl mx-auto space-y-4">
                 <span className="inline-block px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-white/15 text-white border border-white/20">
                   Limited Cubicles Available
