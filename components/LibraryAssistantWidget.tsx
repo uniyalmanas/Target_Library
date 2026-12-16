@@ -81,15 +81,19 @@ export default function LibraryAssistantWidget() {
         headers["Authorization"] = `Bearer ${session.token}`;
       }
 
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 20000);
       const res = await fetch("/api/assistant", {
         method: "POST",
         headers,
+        signal: controller.signal,
         body: JSON.stringify({
           slug,
           message: text,
           history: messages.slice(-6),
         }),
       });
+      clearTimeout(timer);
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {

@@ -9,11 +9,98 @@ import { checkRateLimit } from "@/lib/rateLimit";
 export const dynamic = "force-dynamic";
 
 const MODEL_FALLBACK_ORDER = [
-  "gemini-3.8-flash",
   "gemini-flash-latest",
   "gemini-flash-lite-latest",
   "gemma-4-31b-it",
 ];
+
+function buildDeterministicFallbackReply(ctx: any, question: string): string {
+  const q = question.toLowerCase();
+  const lines: string[] = [];
+
+  if (ctx.targeted_lookup?.seats?.length > 0) {
+    for (const s of ctx.targeted_lookup.seats) {
+      lines.push(`**Seat #${s.seat}:**`);
+      if (!s.receipts || s.receipts.length === 0) {
+        lines.push(`• Currently FREE (no active or 45-day overdue receipts).`);
+      } else {
+        for (const r of s.receipts) {
+          lines.push(
+            `• [${r.status}] **${r.name || "Unknown"}** (ID #${r.student_id}${r.phone ? `, ${r.phone}` : ""}) — ${r.dates}, ₹${r.amount_paid} (Rec #${r.receipt_no})`
+          );
+        }
+      }
+    }
+  }
+
+  if (ctx.targeted_lookup?.students?.length > 0) {
+    lines.push(`**Matching Students:**`);
+    for (const st of ctx.targeted_lookup.students.slice(0, 8)) {
+      lines.push(
+        `• **#${st.student_id} ${st.name}** (${st.phone || "no phone"}) — Seat #${st.seat} [${st.status}] ${st.dates}, ₹${st.amount_paid} (Rec #${st.receipt_no})`
+      );
+    }
+  }
+
+  if (lines.length > 0) return lines.join("\n");
+
+  if (q.includes("clash") || q.includes("duplicate") || q.includes("conflict") || q.includes("error")) {
+    const dual = ctx.health_alerts?.dual_seat_students || [];
+    const clashes = ctx.health_alerts?.full_day_seat_clashes || [];
+    lines.push(`**Live Seat Health Check (${ctx.library.name}):**`);
+    lines.push(`• Students on multiple seats: **${dual.length}**`);
+    for (const d of dual.slice(0, 5)) {
+      lines.push(
+        `  - #${d.student_id} **${d.name}** (${d.phone || "no phone"}): ${d.seats.map((s: any) => `Seat #${s.seat} [${s.status}]`).join(" & ")}`
+      );
+    }
+    lines.push(`• Full-day seat clashes: **${clashes.length}**`);
+    for (const c of clashes.slice(0, 5)) {
+      lines.push(
+        `  - Seat #${c.seat}: ${c.occupants.map((o: any) => `#${o.student_id} ${o.name} [${o.status}]`).join(" vs ")}`
+      );
+    }
+    return lines.join("\n");
+  }
+
+  if (q.includes("overdue") || q.includes("due")) {
+    lines.push(`**Overdue Summary (${ctx.stats.overdue_receipts} overdue receipts):**`);
+    for (const r of (ctx.most_overdue_sample || []).slice(0, 8)) {
+      lines.push(
+        `• Seat #${r.seat} — **${r.name}** (#${r.student_id}, ${r.phone || "no phone"}) expired ${r.end_date} (₹${r.amount_paid})`
+      );
+    }
+    return lines.join("\n");
+  }
+
+  if (q.includes("cash") || q.includes("upi") || q.includes("collection") || q.includes("today") || q.includes("month")) {
+    const t = ctx.stats.collections_today_by_start_date;
+    const m = ctx.stats.collections_this_month_by_start_date;
+    return [
+      `**Collections Summary (${ctx.today_ist}):**`,
+      `• **Today:** ₹${t.total} (${t.count} receipts — Cash: ₹${t.cash}, UPI: ₹${t.upi})`,
+      `• **This Month:** ₹${m.total} (${m.count} receipts — Cash: ₹${m.cash}, UPI: ₹${m.upi})`,
+      `• **Active:** ${ctx.stats.active_receipts} | **Overdue:** ${ctx.stats.overdue_receipts}`,
+    ].join("\n");
+  }
+
+  if (q.includes("family")) {
+    return [
+      `**How to Admit a Family Member (Same Phone):**`,
+      `1. Go to **New Receipt** and enter the 10-digit phone number.`,
+      `2. Existing relatives on that phone will appear automatically.`,
+      `3. Click **"+ New Family Member (Same Phone)"**, enter the new student's name, and submit — they will get their own unique Student ID.`,
+    ].join("\n");
+  }
+
+  return [
+    `**${ctx.library.name} Live Snapshot (${ctx.today_ist}):**`,
+    `• Active Seats: **${ctx.stats.active_receipts}** | Overdue: **${ctx.stats.overdue_receipts}**`,
+    `• Today's Collections: **₹${ctx.stats.collections_today_by_start_date.total}** (Cash ₹${ctx.stats.collections_today_by_start_date.cash} / UPI ₹${ctx.stats.collections_today_by_start_date.upi})`,
+    `• Dual-seat alerts: **${ctx.health_alerts.dual_seat_students.length}** | Clashes: **${ctx.health_alerts.full_day_seat_clashes.length}**`,
+    `\nTry asking about a specific seat (e.g. *"Check Seat #72"*), student name/phone, overdue list, or today's collections!`,
+  ].join("\n");
+}
 
 interface ChatMessage {
   role: "user" | "assistant";
@@ -301,22 +388,30 @@ ${JSON.stringify(liveContext)}`;
       `Librarian: ${message}`,
     ].join("\n\n");
 
-    const ai = new GoogleGenAI({ apiKey });
+    const ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: { apiVersion: "v1beta", timeout: 5500 },
+    });
     let replyText = "";
     let usedModel = "";
     let lastError = "";
 
     for (const model of MODEL_FALLBACK_ORDER) {
       try {
-        const res = await ai.models.generateContent({
-          model,
-          contents: conversationText,
-          config: {
-            systemInstruction,
-            temperature: 0.2,
-            maxOutputTokens: 700,
-          },
-        });
+        const res = await Promise.race([
+          ai.models.generateContent({
+            model,
+            contents: conversationText,
+            config: {
+              systemInstruction,
+              temperature: 0.2,
+              maxOutputTokens: 550,
+            },
+          }),
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error(`Model ${model} timed out`)), 5500)
+          ),
+        ]);
         const text = res.text?.trim();
         if (text) {
           replyText = text;
@@ -325,18 +420,13 @@ ${JSON.stringify(liveContext)}`;
         }
       } catch (err: any) {
         lastError = err?.message || String(err);
-        // Continue to next fallback model on 404 / 503 / 429 / transient errors
+        // Continue to next fallback model on 404 / 503 / 429 / timeout
       }
     }
 
     if (!replyText) {
-      return NextResponse.json(
-        {
-          error: "AI service is temporarily busy. Please try again in a few seconds.",
-          details: lastError.slice(0, 150),
-        },
-        { status: 503 }
-      );
+      replyText = buildDeterministicFallbackReply(liveContext, message);
+      usedModel = "live-db-fallback";
     }
 
     return NextResponse.json({
