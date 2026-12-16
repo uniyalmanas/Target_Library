@@ -62,9 +62,11 @@ export default function SaaSMarketingLandingPage() {
       <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-lg border-b border-panel-border px-4 md:px-8 py-3.5 transition-all">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
           <Link href="/" className="flex items-center gap-2.5 group">
-            <span className="text-2xl p-2 rounded-2xl bg-rose-500/10 border border-rose-500/20 group-hover:scale-105 transition-transform">
-              📚
-            </span>
+            <img
+              src="/libraryos-logo.png"
+              alt="LibraryOS"
+              className="w-10 h-10 rounded-xl object-contain bg-white p-0.5 border border-panel-border shadow-xs group-hover:scale-105 transition-transform"
+            />
             <div>
               <span className="font-extrabold text-base tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-rose-600 to-amber-500">
                 LIBRARYOS
@@ -117,62 +119,83 @@ export default function SaaSMarketingLandingPage() {
         </div>
       </header>
 
-      {/* 2. Hero Section */}
-      <section className="relative pt-16 pb-20 px-4 md:px-8 max-w-7xl mx-auto text-center space-y-7 overflow-hidden">
-        {/* Glow orb in center */}
-        <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-rose-500/10 blur-3xl rounded-full pointer-events-none -z-10" />
+      {/* 2. Hero Section with Full-Bleed Architectural Background */}
+      <section className="relative overflow-hidden bg-slate-950 text-white">
+        <img
+          src="/images/hero-modern-hall.jpg"
+          alt="Modern study library interior"
+          className="absolute inset-0 w-full h-full object-cover"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-b from-slate-950/88 via-slate-950/78 to-slate-950/92"
+        />
 
-        {/* Micro badge */}
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-extrabold shadow-xs animate-in fade-in slide-in-from-top-2">
-          <span>⚡</span> India&apos;s #1 Study Library Operating System
-        </div>
-
-        {/* Big Headline */}
-        <h1 className="text-3xl sm:text-5xl md:text-6xl font-black tracking-tight max-w-4xl mx-auto leading-[1.12]">
-          Ditch the Paper Registers.{" "}
-          <span className="text-transparent bg-clip-text bg-gradient-to-r from-rose-600 via-amber-500 to-rose-500">
-            Run Your Study Library
-          </span>{" "}
-          on Auto-Pilot.
-        </h1>
-
-        {/* Subtitle */}
-        <p className="text-sm md:text-base text-text-muted max-w-2xl mx-auto leading-relaxed">
-          The all-in-one platform built for Indian self-study rooms. Prevent double-shift seat clashes, collect fees instantly with <strong>0% UPI Soundbox billing</strong>, and issue verified Apple Wallet passes via WhatsApp.
-        </p>
-
-        {/* Primary Hero CTAs */}
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 pt-2">
-          <Link
-            href="/signup"
-            className="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-sm shadow-lg shadow-rose-600/25 transition-all active:scale-95 text-center"
-          >
-            Launch Your Library (21-Day Free Trial) 🚀
-          </Link>
-
-          <Link
-            href="/l/demo-library"
-            className="w-full sm:w-auto px-6 py-3.5 rounded-2xl border border-panel-border bg-card-bg hover:bg-neutral-500/10 text-xs font-bold transition text-center flex items-center justify-center gap-2"
-          >
-            <span>👀</span> Explore Live Demo Desk ↗
-          </Link>
-        </div>
-
-        {/* Trust metrics */}
-        <div className="pt-6 border-t border-panel-border/60 max-w-3xl mx-auto flex items-center justify-center gap-6 sm:gap-12 flex-wrap text-text-muted text-xs">
-          <div>
-            <span className="font-extrabold text-text-main text-sm">50 to 500+</span>
-            <span className="block text-[11px]">Seats Capacity</span>
+        <div className="relative z-10 pt-16 pb-20 sm:pt-20 sm:pb-24 px-4 md:px-8 max-w-7xl mx-auto text-center space-y-7">
+          {/* Official Brand + Micro badge */}
+          <div className="flex flex-col items-center gap-3">
+            <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-amber-200 text-xs font-extrabold shadow-sm">
+              <img
+                src="/libraryos-logo.png"
+                alt="LibraryOS Official Logo"
+                className="w-5 h-5 rounded-md object-contain bg-white p-0.5"
+              />
+              <span>⚡ India&apos;s #1 Study Library Operating System</span>
+            </div>
           </div>
-          <div className="w-1 h-1 rounded-full bg-neutral-500/40"></div>
-          <div>
-            <span className="font-extrabold text-emerald-600 dark:text-emerald-400 text-sm">0% Gateway Fee</span>
-            <span className="block text-[11px]">Direct Soundbox UPI</span>
+
+          {/* Big Headline */}
+          <h1 className="text-3xl sm:text-5xl md:text-6xl font-black tracking-tight max-w-4xl mx-auto leading-[1.12] text-white">
+            Ditch the Paper Registers.{" "}
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-rose-400 via-amber-300 to-rose-400">
+              Run Your Study Library
+            </span>{" "}
+            on Auto-Pilot.
+          </h1>
+
+          {/* Subtitle */}
+          <p className="text-sm md:text-base text-slate-200 max-w-2xl mx-auto leading-relaxed">
+            The all-in-one platform built for Indian self-study rooms. Prevent double-shift seat clashes, collect fees instantly with <strong className="text-white">0% UPI Soundbox billing</strong>, launch your own library website, and issue digital passes via WhatsApp.
+          </p>
+
+          {/* Primary Hero CTAs */}
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 pt-2">
+            <Link
+              href="/signup"
+              className="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-sm shadow-lg shadow-rose-600/30 transition-all active:scale-95 text-center"
+            >
+              Launch Your Library (21-Day Free Trial) 🚀
+            </Link>
+
+            <Link
+              href="/l/demo-library"
+              className="w-full sm:w-auto px-6 py-3.5 rounded-2xl border border-white/25 bg-white/10 hover:bg-white/20 backdrop-blur-md text-white text-xs font-bold transition text-center flex items-center justify-center gap-2"
+            >
+              <span>👀</span> Explore Live Demo Desk ↗
+            </Link>
           </div>
-          <div className="w-1 h-1 rounded-full bg-neutral-500/40"></div>
-          <div>
-            <span className="font-extrabold text-text-main text-sm">Instant</span>
-            <span className="block text-[11px]">WhatsApp Passes</span>
+
+          {/* Trust metrics */}
+          <div className="pt-6 border-t border-white/15 max-w-3xl mx-auto flex items-center justify-center gap-6 sm:gap-12 flex-wrap text-slate-300 text-xs">
+            <div>
+              <span className="font-extrabold text-white text-sm">50 to 500+</span>
+              <span className="block text-[11px] text-slate-300">Seats Capacity</span>
+            </div>
+            <div className="w-1 h-1 rounded-full bg-white/30"></div>
+            <div>
+              <span className="font-extrabold text-emerald-300 text-sm">0% Gateway Fee</span>
+              <span className="block text-[11px] text-slate-300">Direct Soundbox UPI</span>
+            </div>
+            <div className="w-1 h-1 rounded-full bg-white/30"></div>
+            <div>
+              <span className="font-extrabold text-amber-300 text-sm">Free Subdomain</span>
+              <span className="block text-[11px] text-slate-300">Custom Library Website</span>
+            </div>
+            <div className="w-1 h-1 rounded-full bg-white/30"></div>
+            <div>
+              <span className="font-extrabold text-white text-sm">Instant</span>
+              <span className="block text-[11px] text-slate-300">WhatsApp Passes</span>
+            </div>
           </div>
         </div>
       </section>
@@ -326,9 +349,53 @@ export default function SaaSMarketingLandingPage() {
             <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-2xl flex items-center justify-center">
               📱
             </div>
-            <h3 className="font-black text-base text-text-main">Apple Wallet Passes</h3>
+            <h3 className="font-black text-base text-text-main">Digital ID &amp; Student Portal</h3>
             <p className="text-xs text-text-muted leading-relaxed">
-              Glassmorphic digital wallet membership cards with live QR verification codes, sent straight to the student&apos;s WhatsApp.
+              Printable student ID cards, digital fee receipts, and a self-service portal sent straight to the student&apos;s WhatsApp.
+            </p>
+          </div>
+
+          {/* Pillar 5 */}
+          <div className="bg-card-bg border border-panel-border rounded-3xl p-6 shadow-sm space-y-3 hover:border-indigo-500/30 transition-all">
+            <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-2xl flex items-center justify-center">
+              🌐
+            </div>
+            <h3 className="font-black text-base text-text-main">Free Library Website</h3>
+            <p className="text-xs text-text-muted leading-relaxed">
+              Get an instant branded subdomain site with your own photos, shift fee calculator, Google Maps, and WhatsApp inquiry button.
+            </p>
+          </div>
+
+          {/* Pillar 6 */}
+          <div className="bg-card-bg border border-panel-border rounded-3xl p-6 shadow-sm space-y-3 hover:border-rose-500/30 transition-all">
+            <div className="w-12 h-12 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-2xl flex items-center justify-center">
+              🔔
+            </div>
+            <h3 className="font-black text-base text-text-main">Due-Fee &amp; Renewal Alerts</h3>
+            <p className="text-xs text-text-muted leading-relaxed">
+              Spot expiring seats and pending dues in one click, and send polite pre-filled WhatsApp renewal reminders in seconds.
+            </p>
+          </div>
+
+          {/* Pillar 7 */}
+          <div className="bg-card-bg border border-panel-border rounded-3xl p-6 shadow-sm space-y-3 hover:border-emerald-500/30 transition-all">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-2xl flex items-center justify-center">
+              📊
+            </div>
+            <h3 className="font-black text-base text-text-main">Owner Revenue &amp; Expenses</h3>
+            <p className="text-xs text-text-muted leading-relaxed">
+              Track monthly collections, rent/electricity expenses, and net profit with strict Owner vs. Staff password separation.
+            </p>
+          </div>
+
+          {/* Pillar 8 */}
+          <div className="bg-card-bg border border-panel-border rounded-3xl p-6 shadow-sm space-y-3 hover:border-sky-500/30 transition-all">
+            <div className="w-12 h-12 rounded-2xl bg-sky-500/10 border border-sky-500/20 text-2xl flex items-center justify-center">
+              💾
+            </div>
+            <h3 className="font-black text-base text-text-main">1-Click Excel &amp; DB Backups</h3>
+            <p className="text-xs text-text-muted leading-relaxed">
+              Import your existing student register in minutes and export formatted Excel (.xlsx), CSV, or full JSON snapshots anytime.
             </p>
           </div>
         </div>
@@ -556,7 +623,12 @@ export default function SaaSMarketingLandingPage() {
       <footer className="border-t border-panel-border bg-background py-10 px-4 md:px-8 text-xs text-text-muted">
         <div className="max-w-7xl mx-auto flex flex-col gap-4">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5">
+              <img
+                src="/libraryos-logo.png"
+                alt="LibraryOS"
+                className="w-7 h-7 rounded-lg object-contain bg-white p-0.5 border border-panel-border"
+              />
               <span className="font-extrabold text-sm text-text-main tracking-widest">LIBRARYOS</span>
               <span>• The Operating System for Indian Study Libraries</span>
             </div>
