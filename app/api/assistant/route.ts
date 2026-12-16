@@ -1,0 +1,353 @@
+import { NextResponse } from "next/server";
+import { GoogleGenAI } from "@google/genai";
+import { supabase } from "@/lib/supabase";
+import { requireStaff } from "@/lib/serverAuth";
+import { resolveLibraryId, getLibraryBySlug, getLibrarySettings, isDemoSlug } from "@/lib/tenant";
+import { computeEndDate, getTodayIST } from "@/lib/dates";
+import { checkRateLimit } from "@/lib/rateLimit";
+
+export const dynamic = "force-dynamic";
+
+const MODEL_FALLBACK_ORDER = [
+  "gemini-3.8-flash",
+  "gemini-flash-latest",
+  "gemini-flash-lite-latest",
+  "gemma-4-31b-it",
+];
+
+interface ChatMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+/**
+ * Extracts explicit seat numbers or 10-digit phone numbers / student IDs from the user's message
+ * so the server can attach exact live Supabase rows to the prompt in a single fast round-trip.
+ */
+function extractLookupHints(text: string) {
+  const seatMatches = [...text.matchAll(/(?:seat|desk|#)\s*#?\s*(\d{1,4})/gi)].map((m) => Number(m[1]));
+  const phoneMatches = [...text.matchAll(/\b([6-9]\d{9})\b/g)].map((m) => m[1]);
+  const idMatches = [...text.matchAll(/(?:id|student)\s*#?\s*(\d{1,6})/gi)].map((m) => Number(m[1]));
+
+  // Also grab potential name tokens (words >= 3 chars excluding common stop words)
+  const stopWords = new Set([
+    "who", "what", "when", "where", "why", "how", "seat", "seats", "student", "students",
+    "check", "find", "show", "tell", "about", "with", "from", "this", "that", "have", "has",
+    "today", "month", "overdue", "due", "fees", "fee", "cash", "upi", "total", "collection",
+    "collections", "library", "vacate", "family", "member", "members", "phone", "number",
+    "clash", "clashes", "duplicate", "duplicates", "issue", "problem", "error", "please",
+    "give", "list", "all", "are", "the", "for", "and", "can", "you", "their", "them",
+  ]);
+  const words = text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 3 && !/^\d+$/.test(w) && !stopWords.has(w));
+
+  return {
+    seats: [...new Set(seatMatches)].slice(0, 5),
+    phones: [...new Set(phoneMatches)].slice(0, 3),
+    studentIds: [...new Set(idMatches)].slice(0, 5),
+    nameKeywords: [...new Set(words)].slice(0, 3),
+  };
+}
+
+async function gatherLiveLibraryContext(libraryId: string, slug: string, latestQuestion: string) {
+  const today = getTodayIST();
+  const cutoff45 = computeEndDate(today, -45);
+  const hints = extractLookupHints(latestQuestion);
+
+  const [lib, settings, visibleReceiptsRes, recentLogsRes] = await Promise.all([
+    getLibraryBySlug(slug),
+    getLibrarySettings(libraryId),
+    supabase
+      .from("receipts")
+      .select(
+        "receipt_no, student_id, seat_id, subscription_type, shift_type, amount_paid, expected_amount, payment_mode, start_date, end_date, is_vacated, members(student_id, name, phone)"
+      )
+      .eq("library_id", libraryId)
+      .neq("is_vacated", true)
+      .gte("end_date", cutoff45)
+      .order("receipt_no", { ascending: false }),
+    supabase
+      .from("audit_logs")
+      .select("action, actor_role, entity_type, entity_id, summary, created_at")
+      .eq("library_id", libraryId)
+      .order("created_at", { ascending: false })
+      .limit(10),
+  ]);
+
+  const visible = (visibleReceiptsRes.data || []).filter((r: any) => !r.is_cancelled);
+  const active = visible.filter((r: any) => r.end_date >= today);
+  const overdue = visible.filter((r: any) => r.end_date < today);
+
+  // Compute today's collections & monthly collections from active/recent receipts
+  const monthPrefix = today.slice(0, 7);
+  const todayReceipts = visible.filter((r: any) => r.start_date === today);
+  const monthReceipts = visible.filter((r: any) => String(r.start_date || "").startsWith(monthPrefix));
+
+  const sumByMode = (arr: any[]) =>
+    arr.reduce(
+      (acc, r) => {
+        const amt = Number(r.amount_paid) || 0;
+        acc.total += amt;
+        if (r.payment_mode === "online") acc.upi += amt;
+        else acc.cash += amt;
+        return acc;
+      },
+      { total: 0, cash: 0, upi: 0, count: arr.length }
+    );
+
+  // Detect any multi-seat students or full-day clashes
+  const nonFloating = visible.filter((r: any) => r.shift_type !== "floating");
+  const byStudent = new Map<number, any[]>();
+  const bySeat = new Map<number, any[]>();
+  for (const r of nonFloating) {
+    if (!byStudent.has(r.student_id)) byStudent.set(r.student_id, []);
+    byStudent.get(r.student_id)!.push(r);
+    if (!bySeat.has(r.seat_id)) bySeat.set(r.seat_id, []);
+    bySeat.get(r.seat_id)!.push(r);
+  }
+
+  const dualSeatStudents: any[] = [];
+  for (const [sid, list] of byStudent.entries()) {
+    const distinctSeats = [...new Set(list.map((x) => x.seat_id))];
+    if (distinctSeats.length > 1) {
+      dualSeatStudents.push({
+        student_id: sid,
+        name: list[0]?.members?.name,
+        phone: list[0]?.members?.phone,
+        seats: list.map((x) => ({
+          seat: x.seat_id,
+          receipt_no: x.receipt_no,
+          status: x.end_date >= today ? "ACTIVE" : "OVERDUE",
+          dates: `${x.start_date} to ${x.end_date}`,
+        })),
+      });
+    }
+  }
+
+  const fullDayClashes: any[] = [];
+  for (const [seatId, list] of bySeat.entries()) {
+    const distinctStudents = new Set(list.map((x) => x.student_id));
+    if (distinctStudents.size > 1 && list.some((x) => x.subscription_type === "full_day")) {
+      fullDayClashes.push({
+        seat: seatId,
+        occupants: list.map((x) => ({
+          receipt_no: x.receipt_no,
+          student_id: x.student_id,
+          name: x.members?.name,
+          phone: x.members?.phone,
+          status: x.end_date >= today ? "ACTIVE" : "OVERDUE",
+          dates: `${x.start_date} to ${x.end_date}`,
+        })),
+      });
+    }
+  }
+
+  // Targeted lookups based on question hints
+  const targetedSeats = hints.seats.map((seatNum) => ({
+    seat: seatNum,
+    receipts: (bySeat.get(seatNum) || []).map((x) => ({
+      receipt_no: x.receipt_no,
+      student_id: x.student_id,
+      name: x.members?.name,
+      phone: x.members?.phone,
+      plan: x.subscription_type,
+      shift: x.shift_type,
+      amount_paid: x.amount_paid,
+      status: x.end_date >= today ? "ACTIVE" : "OVERDUE",
+      dates: `${x.start_date} to ${x.end_date}`,
+    })),
+  }));
+
+  const matchedStudents: any[] = [];
+  if (hints.phones.length > 0 || hints.studentIds.length > 0 || hints.nameKeywords.length > 0) {
+    const seenIds = new Set<number>();
+    for (const r of visible) {
+      const m = r.members as any;
+      if (!m) continue;
+      const phoneMatch = hints.phones.some((p) => String(m.phone || "").includes(p));
+      const idMatch = hints.studentIds.includes(Number(r.student_id));
+      const nameMatch = hints.nameKeywords.some((kw) =>
+        String(m.name || "").toLowerCase().includes(kw)
+      );
+      if ((phoneMatch || idMatch || nameMatch) && !seenIds.has(r.receipt_no)) {
+        seenIds.add(r.receipt_no);
+        matchedStudents.push({
+          student_id: r.student_id,
+          name: m.name,
+          phone: m.phone,
+          seat: r.shift_type === "floating" ? "Floating" : r.seat_id,
+          receipt_no: r.receipt_no,
+          status: r.end_date >= today ? "ACTIVE" : "OVERDUE",
+          dates: `${r.start_date} to ${r.end_date}`,
+          amount_paid: r.amount_paid,
+        });
+      }
+    }
+  }
+
+  const topOverdue = overdue
+    .slice()
+    .sort((a: any, b: any) => String(a.end_date).localeCompare(String(b.end_date)))
+    .slice(0, 15)
+    .map((r: any) => ({
+      seat: r.shift_type === "floating" ? "Floating" : r.seat_id,
+      student_id: r.student_id,
+      name: r.members?.name,
+      phone: r.members?.phone,
+      end_date: r.end_date,
+      amount_paid: r.amount_paid,
+      receipt_no: r.receipt_no,
+    }));
+
+  return {
+    today_ist: today,
+    library: {
+      name: lib.name,
+      slug: lib.slug,
+      total_seats: settings?.total_seats || 297,
+    },
+    stats: {
+      active_receipts: active.length,
+      overdue_receipts: overdue.length,
+      collections_today_by_start_date: sumByMode(todayReceipts),
+      collections_this_month_by_start_date: sumByMode(monthReceipts),
+    },
+    health_alerts: {
+      dual_seat_students: dualSeatStudents.slice(0, 10),
+      full_day_seat_clashes: fullDayClashes.slice(0, 10),
+    },
+    targeted_lookup: {
+      seats: targetedSeats,
+      students: matchedStudents.slice(0, 20),
+    },
+    most_overdue_sample: topOverdue,
+    recent_audit_logs: (recentLogsRes.data || []).slice(0, 8),
+  };
+}
+
+export async function POST(req: Request) {
+  try {
+    const body = await req.json();
+    const slug = String(body?.slug || "").trim();
+    const message = String(body?.message || "").trim();
+    const history = Array.isArray(body?.history) ? (body.history as ChatMessage[]).slice(-6) : [];
+
+    if (!slug || !message) {
+      return NextResponse.json({ error: "Missing slug or message." }, { status: 400 });
+    }
+
+    if (isDemoSlug(slug)) {
+      return NextResponse.json({
+        reply:
+          "You are in **Demo Lounge**. In a real library account, I can look up live seats, overdue students, fee totals, seat clashes, and guide staff step-by-step!",
+        model: "demo",
+      });
+    }
+
+    const auth = requireStaff(req, slug);
+    if (!auth.authorized) {
+      return NextResponse.json(
+        { error: auth.error || "Staff authorization required." },
+        { status: auth.status || 401 }
+      );
+    }
+
+    const rate = checkRateLimit(`assistant:${slug}:${auth.session?.role || "staff"}`, {
+      windowMs: 60 * 1000,
+      maxAttempts: 25,
+      lockoutDurationMs: 60 * 1000,
+    });
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: "Too many questions too quickly. Please wait a few seconds." },
+        { status: 429 }
+      );
+    }
+
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return NextResponse.json(
+        { error: "GEMINI_API_KEY is not configured on the server yet." },
+        { status: 503 }
+      );
+    }
+
+    const libraryId = await resolveLibraryId(slug, auth.session);
+    const liveContext = await gatherLiveLibraryContext(libraryId, slug, message);
+
+    const systemInstruction = `You are the built-in LibraryOS AI Assistant for "${liveContext.library.name}" (slug: ${liveContext.library.slug}).
+You help librarians and library owners with:
+1. Answering questions about their LIVE library data (seats, students, overdue fees, collections, seat clashes, recent audit logs) using ONLY the LIVE_DATABASE_CONTEXT JSON provided below.
+2. Explaining how to use LibraryOS features accurately:
+   - Family phone sharing: Enter the 10-digit phone; if another relative uses it, click "+ New Family Member (Same Phone)" so each person gets a unique Student ID.
+   - Wrong Student ID protection: If an existing ID is typed with a different name/phone, click "Clear ID" to register as a new student.
+   - Moving seats: Issuing a receipt on a new seat auto-vacates expired old seats and prompts to vacate active old seats.
+   - Sending QR on WhatsApp: In Due Fees, click "⚡ UPI QR", then use "Share QR Image + Message (Mobile)" on phone/tablet or "Copy QR & Open WhatsApp (Desktop)" + Ctrl+V on PC.
+   - Vacating a seat: Go to Due Fees (or click the seat on Desk) -> click "Vacate" -> confirm in popup.
+
+Strict rules:
+- NEVER invent student names, phone numbers, receipt numbers, or amounts that are not in LIVE_DATABASE_CONTEXT. If something isn't in the context, say you couldn't find a matching active/45-day record and suggest searching in Members or Logs.
+- Keep answers concise, warm, practical, and easy to read for an Indian library desk manager (bullet points work great).
+- Never claim you modified the database — you are a read-only assistant.
+
+LIVE_DATABASE_CONTEXT:
+${JSON.stringify(liveContext)}`;
+
+    const conversationText = [
+      ...history.map((h) => `${h.role === "user" ? "Librarian" : "Assistant"}: ${h.content}`),
+      `Librarian: ${message}`,
+    ].join("\n\n");
+
+    const ai = new GoogleGenAI({ apiKey });
+    let replyText = "";
+    let usedModel = "";
+    let lastError = "";
+
+    for (const model of MODEL_FALLBACK_ORDER) {
+      try {
+        const res = await ai.models.generateContent({
+          model,
+          contents: conversationText,
+          config: {
+            systemInstruction,
+            temperature: 0.2,
+            maxOutputTokens: 700,
+          },
+        });
+        const text = res.text?.trim();
+        if (text) {
+          replyText = text;
+          usedModel = model;
+          break;
+        }
+      } catch (err: any) {
+        lastError = err?.message || String(err);
+        // Continue to next fallback model on 404 / 503 / 429 / transient errors
+      }
+    }
+
+    if (!replyText) {
+      return NextResponse.json(
+        {
+          error: "AI service is temporarily busy. Please try again in a few seconds.",
+          details: lastError.slice(0, 150),
+        },
+        { status: 503 }
+      );
+    }
+
+    return NextResponse.json({
+      reply: replyText,
+      model: usedModel,
+    });
+  } catch (err: any) {
+    console.error("POST /api/assistant error:", err);
+    return NextResponse.json(
+      { error: err?.message || "Failed to process assistant request." },
+      { status: 500 }
+    );
+  }
+}

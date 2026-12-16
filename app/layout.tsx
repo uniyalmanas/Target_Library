@@ -5,6 +5,7 @@ import TenantFooter from "@/lib/TenantFooter";
 import AuthGate from "@/lib/AuthGate";
 import PWAInstallPrompt from "@/lib/PWAInstallPrompt";
 import SWRProvider from "@/lib/SWRProvider";
+import LibraryAssistantWidget from "@/components/LibraryAssistantWidget";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
@@ -110,6 +111,7 @@ export default function RootLayout({
         </main>
         
         <TenantFooter />
+        <LibraryAssistantWidget />
         <PWAInstallPrompt />
       </body>
     </html>
