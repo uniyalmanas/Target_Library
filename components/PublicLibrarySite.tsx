@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ShiftConfig, WebsiteConfig, WebsiteTemplateId } from "@/lib/types";
 import { formatShiftTiming } from "@/lib/shifts";
@@ -45,6 +45,7 @@ const TEMPLATE_THEMES: Record<
     pageBg: string;
     heroBg: string;
     cardBg: string;
+    sectionTint: string;
     border: string;
     heading: string;
     muted: string;
@@ -63,6 +64,7 @@ const TEMPLATE_THEMES: Record<
     pageBg: "bg-gradient-to-b from-slate-50 via-indigo-50/35 to-slate-100/80 text-slate-900",
     heroBg: "bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white",
     cardBg: "bg-white/95 backdrop-blur-sm",
+    sectionTint: "bg-indigo-50/45 border-y border-indigo-100/80",
     border: "border-slate-200/80",
     heading: "text-slate-900",
     muted: "text-slate-600",
@@ -72,7 +74,7 @@ const TEMPLATE_THEMES: Record<
     accentText: "text-indigo-600",
     highlightCard: "bg-slate-950/65 backdrop-blur-xl border border-white/20 text-white",
     trustBg: "bg-slate-900 text-white",
-    scrollDotColor: "rgba(79, 70, 229, 0.08)",
+    scrollDotColor: "rgba(79, 70, 229, 0.07)",
     scrollGlowTop: "bg-indigo-400/15",
     scrollGlowBottom: "bg-rose-400/10",
   },
@@ -80,6 +82,7 @@ const TEMPLATE_THEMES: Record<
     pageBg: "bg-gradient-to-b from-neutral-950 via-slate-950 to-neutral-950 text-neutral-100",
     heroBg: "bg-gradient-to-br from-neutral-950 via-slate-900 to-indigo-950 text-white",
     cardBg: "bg-neutral-900/90 backdrop-blur-sm",
+    sectionTint: "bg-slate-900/50 border-y border-neutral-800",
     border: "border-neutral-800",
     heading: "text-white",
     muted: "text-neutral-400",
@@ -89,7 +92,7 @@ const TEMPLATE_THEMES: Record<
     accentText: "text-lime-400",
     highlightCard: "bg-neutral-950/75 backdrop-blur-xl border border-white/15 text-white",
     trustBg: "bg-neutral-900 border-y border-neutral-800 text-white",
-    scrollDotColor: "rgba(163, 230, 53, 0.07)",
+    scrollDotColor: "rgba(163, 230, 53, 0.06)",
     scrollGlowTop: "bg-indigo-500/15",
     scrollGlowBottom: "bg-lime-400/10",
   },
@@ -97,6 +100,7 @@ const TEMPLATE_THEMES: Record<
     pageBg: "bg-gradient-to-b from-stone-50 via-amber-50/45 to-orange-50/50 text-stone-900",
     heroBg: "bg-gradient-to-br from-stone-900 via-amber-950 to-stone-900 text-white",
     cardBg: "bg-white/95 backdrop-blur-sm",
+    sectionTint: "bg-amber-50/60 border-y border-amber-200/60",
     border: "border-stone-200/90",
     heading: "text-stone-900",
     muted: "text-stone-600",
@@ -106,7 +110,7 @@ const TEMPLATE_THEMES: Record<
     accentText: "text-amber-700",
     highlightCard: "bg-stone-950/65 backdrop-blur-xl border border-white/20 text-white",
     trustBg: "bg-stone-900 text-amber-50",
-    scrollDotColor: "rgba(180, 83, 9, 0.08)",
+    scrollDotColor: "rgba(180, 83, 9, 0.07)",
     scrollGlowTop: "bg-amber-400/15",
     scrollGlowBottom: "bg-orange-400/10",
   },
@@ -114,6 +118,7 @@ const TEMPLATE_THEMES: Record<
     pageBg: "bg-gradient-to-b from-emerald-50/40 via-white to-teal-50/50 text-slate-900",
     heroBg: "bg-gradient-to-br from-teal-950 via-emerald-950 to-slate-900 text-white",
     cardBg: "bg-white/95 backdrop-blur-sm",
+    sectionTint: "bg-emerald-50/55 border-y border-emerald-200/60",
     border: "border-emerald-200/70",
     heading: "text-slate-900",
     muted: "text-slate-600",
@@ -123,7 +128,7 @@ const TEMPLATE_THEMES: Record<
     accentText: "text-emerald-700",
     highlightCard: "bg-teal-950/65 backdrop-blur-xl border border-white/20 text-white",
     trustBg: "bg-teal-950 text-emerald-50",
-    scrollDotColor: "rgba(5, 150, 105, 0.08)",
+    scrollDotColor: "rgba(5, 150, 105, 0.07)",
     scrollGlowTop: "bg-emerald-400/15",
     scrollGlowBottom: "bg-teal-400/10",
   },
@@ -137,6 +142,84 @@ const DEFAULT_AMENITIES = [
   "CCTV Security",
   "Ergonomic Desks",
 ];
+
+function getAmenityBenefit(label: string): { title: string; benefit: string } {
+  const l = label.toLowerCase();
+  if (l.includes("wi-fi") || l.includes("wifi") || l.includes("internet")) {
+    return {
+      title: "High-Speed Fiber Wi-Fi",
+      benefit: "Stream marathon lectures and download heavy test-series PDFs with zero buffering.",
+    };
+  }
+  if (l.includes("ac") || l.includes("air condition")) {
+    return {
+      title: "Silent Climate-Controlled AC",
+      benefit: "Stay comfortable and alert through peak afternoon hours without fan or street noise.",
+    };
+  }
+  if (l.includes("power") || l.includes("backup") || l.includes("inverter")) {
+    return {
+      title: "24x7 Power & Desk Sockets",
+      benefit: "Every cubicle has a dedicated plug point and full backup so your laptop never dies mid-test.",
+    };
+  }
+  if (l.includes("water") || l.includes("ro")) {
+    return {
+      title: "Chilled & Normal RO Water",
+      benefit: "Clean hydration steps away from your desk so you never waste time stepping outside.",
+    };
+  }
+  if (l.includes("cctv") || l.includes("security") || l.includes("camera")) {
+    return {
+      title: "24x7 CCTV & Quiet Discipline",
+      benefit: "Monitored hall and attentive staff so your books and bag stay safe all day.",
+    };
+  }
+  if (l.includes("desk") || l.includes("chair") || l.includes("ergonomic")) {
+    return {
+      title: "Ergonomic Cubicle Seating",
+      benefit: "Wide desks with privacy partitions and supportive chairs built for 10+ hour sittings.",
+    };
+  }
+  if (l.includes("locker")) {
+    return {
+      title: "Personal Book Lockers",
+      benefit: "Leave heavy NCERTs and notes safely at your desk instead of carrying them daily.",
+    };
+  }
+  if (l.includes("girl") || l.includes("women") || l.includes("female")) {
+    return {
+      title: "Dedicated Girls Section",
+      benefit: "Thoughtfully arranged seating zone with extra comfort, privacy, and peace of mind.",
+    };
+  }
+  if (l.includes("news") || l.includes("magazine") || l.includes("book")) {
+    return {
+      title: "Daily Newspapers & Magazines",
+      benefit: "Stay updated on current affairs with The Hindu, Indian Express, and monthly digests.",
+    };
+  }
+  if (l.includes("24") || l.includes("open") || l.includes("hour")) {
+    return {
+      title: "Extended Study Hours",
+      benefit: "Early-morning to late-night access so you can study at your peak focus window.",
+    };
+  }
+  return {
+    title: label,
+    benefit: "Thoughtfully maintained to keep your daily 10-hour study routine smooth and distraction-free.",
+  };
+}
+
+function getShiftTagline(shiftName: string): string {
+  const n = shiftName.toLowerCase();
+  if (n.includes("full") || n.includes("all")) return "Best for full-time serious exam prep";
+  if (n.includes("morning")) return "Ideal for fresh early-day revision";
+  if (n.includes("evening")) return "Great after college or coaching classes";
+  if (n.includes("night")) return "Ultra-quiet late-hour deep work";
+  if (n.includes("afternoon")) return "Peaceful mid-day mock test slot";
+  return "Flexible self-study slot";
+}
 
 function IconCheck({ className = "w-4 h-4" }: { className?: string }) {
   return (
@@ -223,7 +306,6 @@ export default function PublicLibrarySite({
       ? customPhotos
       : PRESET_HERO_BACKGROUNDS.map((b) => b.url);
 
-  // Use explicit hero_image, or first custom photo when hero_style === 'photo', or default architectural photo unless gradient-only is chosen
   const heroBackgroundImage =
     config.hero_style === "gradient" && !config.hero_image
       ? null
@@ -241,7 +323,7 @@ export default function PublicLibrarySite({
 
   const about =
     config.about?.trim() ||
-    `${library.name} provides a calm, distraction-free study sanctuary with ergonomic seating, personal power sockets, climate-controlled halls, and flexible shift timings tailored for focused preparation in ${library.city}.`;
+    `Preparing from a noisy PG or crowded home costs hours of concentration every week. ${library.name} gives you a calm, climate-controlled study sanctuary in ${library.city} with your own dedicated cubicle, personal power socket, and disciplined peer environment so you can consistently put in 8–12 focused hours a day.`;
 
   const timings = config.timings?.trim() || "Open Daily • 6:00 AM – 12:00 AM";
   const amenities =
@@ -320,15 +402,15 @@ export default function PublicLibrarySite({
   const defaultFaqItems = [
     {
       q: "Can I visit and see the study hall before joining?",
-      a: `Yes! Visit ${library.name} during ${timings} for a free tour, or tap "Book Seat Online" to reserve a trial slot.`,
+      a: `Yes! Walk in anytime during ${timings} for a free tour of the reading hall, or tap "Book Seat Online" to reserve a trial desk.`,
     },
     {
-      q: "How do I book or reserve my seat?",
-      a: `Click "${config.primary_cta?.trim() || "Book Seat Online"}", choose your preferred shift, and submit your admission request in 60 seconds—no app download needed.`,
+      q: "How do I reserve my preferred cubicle?",
+      a: `Click "${config.primary_cta?.trim() || "Book Seat Online"}", pick your preferred shift, and submit your admission request in 60 seconds—no app download required.`,
     },
     {
-      q: "What facilities are included in the monthly fee?",
-      a: `Your seat includes ${amenities.slice(0, 5).join(", ")}, and access to your live digital Student Portal for receipts and renewal alerts.`,
+      q: "What is included in the monthly fee?",
+      a: `Every plan includes ${amenities.slice(0, 5).join(", ")}, plus access to your live Student Portal for digital receipts and renewal reminders.`,
     },
   ];
   const faqItems =
@@ -347,6 +429,13 @@ export default function PublicLibrarySite({
   const primaryBtnStyle = customAccent ? { backgroundColor: customAccent, color: "#ffffff" } : undefined;
   const primaryCtaLabel = config.primary_cta?.trim() || "Book Seat Online →";
 
+  // Identify the highest-value / full-day shift to highlight in Monthly Plans
+  const popularShiftId = useMemo(() => {
+    const full = shifts.find((s) => s.name.toLowerCase().includes("full"));
+    if (full) return full.id;
+    return shifts[Math.min(1, Math.max(0, shifts.length - 1))]?.id;
+  }, [shifts]);
+
   return (
     <div
       className={`min-h-screen flex flex-col overflow-x-hidden ${
@@ -354,7 +443,7 @@ export default function PublicLibrarySite({
       } ${theme.pageBg}`}
     >
       {/* Sticky Public Header */}
-      <header className={`border-b ${theme.border} backdrop-blur-xl sticky top-0 z-30 ${theme.cardBg}/95`}>
+      <header className={`border-b ${theme.border} backdrop-blur-xl sticky top-0 z-30 ${theme.cardBg}`}>
         <div className="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-3 min-w-0">
             {library.logo_url ? (
@@ -384,17 +473,22 @@ export default function PublicLibrarySite({
 
           {!forceMobile && (
             <nav className="hidden md:flex items-center gap-6 text-xs font-semibold">
+              <a href="#why-us" className={`${theme.muted} hover:opacity-80 transition`}>
+                Why Us
+              </a>
               <a href="#facilities" className={`${theme.muted} hover:opacity-80 transition`}>
                 Facilities
               </a>
+              {shifts.length > 0 && (
+                <a href="#timings" className={`${theme.muted} hover:opacity-80 transition`}>
+                  Timings
+                </a>
+              )}
               {showPricing && shifts.length > 0 && (
                 <a href="#plans" className={`${theme.muted} hover:opacity-80 transition`}>
                   Plans &amp; Fees
                 </a>
               )}
-              <a href="#gallery" className={`${theme.muted} hover:opacity-80 transition`}>
-                Spaces
-              </a>
               <a href="#location" className={`${theme.muted} hover:opacity-80 transition`}>
                 Location
               </a>
@@ -432,35 +526,24 @@ export default function PublicLibrarySite({
         {/* Mobile Navigation Drawer */}
         {mobileMenuOpen && (
           <div className={`${forceMobile ? "block" : "md:hidden"} border-t ${theme.border} ${theme.cardBg} px-4 py-3 space-y-1.5 text-xs font-semibold shadow-lg`}>
-            <a
-              href="#facilities"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`block py-2 px-3 rounded-xl ${theme.heading} hover:bg-black/5`}
-            >
-              Facilities &amp; About
+            <a href="#why-us" onClick={() => setMobileMenuOpen(false)} className={`block py-2 px-3 rounded-xl ${theme.heading} hover:bg-black/5`}>
+              Why {library.name}
             </a>
-            {showPricing && shifts.length > 0 && (
-              <a
-                href="#plans"
-                onClick={() => setMobileMenuOpen(false)}
-                className={`block py-2 px-3 rounded-xl ${theme.heading} hover:bg-black/5`}
-              >
-                Shifts &amp; Fee Calculator
+            <a href="#facilities" onClick={() => setMobileMenuOpen(false)} className={`block py-2 px-3 rounded-xl ${theme.heading} hover:bg-black/5`}>
+              Facilities &amp; Cubicles
+            </a>
+            {shifts.length > 0 && (
+              <a href="#timings" onClick={() => setMobileMenuOpen(false)} className={`block py-2 px-3 rounded-xl ${theme.heading} hover:bg-black/5`}>
+                Shift Timings
               </a>
             )}
-            <a
-              href="#gallery"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`block py-2 px-3 rounded-xl ${theme.heading} hover:bg-black/5`}
-            >
-              Study Hall Spaces
-            </a>
-            <a
-              href="#location"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`block py-2 px-3 rounded-xl ${theme.heading} hover:bg-black/5`}
-            >
-              Map &amp; Directions
+            {showPricing && shifts.length > 0 && (
+              <a href="#plans" onClick={() => setMobileMenuOpen(false)} className={`block py-2 px-3 rounded-xl ${theme.heading} hover:bg-black/5`}>
+                Monthly Plans &amp; Fees
+              </a>
+            )}
+            <a href="#location" onClick={() => setMobileMenuOpen(false)} className={`block py-2 px-3 rounded-xl ${theme.heading} hover:bg-black/5`}>
+              Location &amp; Directions
             </a>
             <div className="pt-2 mt-2 border-t border-black/5 grid grid-cols-2 gap-2">
               <Link
@@ -480,7 +563,7 @@ export default function PublicLibrarySite({
         )}
       </header>
 
-      {/* Architectural Hero Section */}
+      {/* 1. HERO SECTION */}
       <section className={`relative overflow-hidden ${theme.heroBg}`}>
         {heroBackgroundImage ? (
           <>
@@ -510,7 +593,7 @@ export default function PublicLibrarySite({
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-white/15 backdrop-blur-md text-white border border-white/25">
                 <IconShield className="w-3.5 h-3.5 text-emerald-300" />
-                Verified Study Library
+                Verified Study Sanctuary
               </span>
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-black/35 backdrop-blur-md text-white/95 border border-white/15">
                 <IconClock className="w-3.5 h-3.5 text-amber-300" />
@@ -638,7 +721,7 @@ export default function PublicLibrarySite({
         <div className={`max-w-6xl mx-auto grid ${forceMobile ? "grid-cols-2" : "grid-cols-2 md:grid-cols-4"} gap-4 text-center`}>
           <div className="py-1">
             <div className="text-xl sm:text-2xl font-black tracking-tight">{totalSeats}+</div>
-            <div className="text-[11px] opacity-75 uppercase tracking-wider font-semibold">Dedicated Seats</div>
+            <div className="text-[11px] opacity-75 uppercase tracking-wider font-semibold">Dedicated Cubicles</div>
           </div>
           <div className="py-1">
             <div className="text-xl sm:text-2xl font-black tracking-tight">{shifts.length} Shifts</div>
@@ -659,8 +742,8 @@ export default function PublicLibrarySite({
         </div>
       </section>
 
+      {/* Scrolled Story Sections with Architectural Backdrop */}
       <div className="relative flex-1 w-full overflow-hidden">
-        {/* Subtle Architectural Dot-Grid & Ambient Glow Backdrop */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
@@ -678,307 +761,461 @@ export default function PublicLibrarySite({
           className={`pointer-events-none absolute bottom-10 right-0 w-[520px] h-[320px] rounded-full blur-3xl ${theme.scrollGlowBottom}`}
         />
 
-      <main className={`relative z-10 max-w-6xl mx-auto px-4 sm:px-6 ${forceMobile ? "py-8 space-y-10" : "py-12 sm:py-16 space-y-14 sm:space-y-16"} w-full`}>
-        {/* Study Hall Spaces / Photo Gallery */}
-        <section id="gallery" className="space-y-5">
-          <div className="flex items-end justify-between gap-2">
-            <div>
-              <div className={`text-[11px] font-bold uppercase tracking-widest ${theme.accentText}`}>
-                Study Environment
-              </div>
-              <h2 className={`text-xl sm:text-2xl font-black tracking-tight mt-0.5 ${theme.heading}`}>
-                Inside {library.name}
-              </h2>
-            </div>
-            <span className={`text-xs ${theme.muted}`}>Tap photo to expand</span>
-          </div>
-
-          <div className={`grid ${forceMobile ? "grid-cols-1 gap-3" : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"}`}>
-            {galleryPhotos.slice(0, 6).map((src, idx) => (
-              <button
-                type="button"
-                key={`${src.slice(0, 32)}-${idx}`}
-                onClick={() => setLightboxPhoto(src)}
-                className={`group relative rounded-2xl overflow-hidden border ${theme.border} ${theme.cardBg} aspect-[16/10] shadow-sm cursor-pointer`}
-              >
-                <img
-                  src={src}
-                  alt={`${library.name} reading hall ${idx + 1}`}
-                  loading="lazy"
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-              </button>
-            ))}
-          </div>
-        </section>
-
-        {/* About & Facilities */}
-        <section id="facilities" className={`grid grid-cols-1 ${forceMobile ? "" : "md:grid-cols-5"} gap-5 sm:gap-6`}>
-          <div className={`${forceMobile ? "" : "md:col-span-3"} rounded-3xl border ${theme.border} ${theme.cardBg} p-6 sm:p-8 shadow-sm space-y-4`}>
-            <div>
-              <div className={`text-[11px] font-bold uppercase tracking-widest ${theme.accentText}`}>
-                Why Choose Us
-              </div>
-              <h2 className={`text-lg sm:text-2xl font-black tracking-tight mt-0.5 ${theme.heading}`}>
-                Built for Deep, Uninterrupted Focus
-              </h2>
-            </div>
-            <p className={`text-sm sm:text-base leading-relaxed whitespace-pre-line ${theme.muted}`}>
-              {about}
-            </p>
-            {config.landmark && (
-              <div className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border ${theme.badge}`}>
-                <IconMapPin className="w-3.5 h-3.5 shrink-0" />
-                <span>Landmark: {config.landmark}</span>
-              </div>
-            )}
-          </div>
-
-          <div className={`${forceMobile ? "" : "md:col-span-2"} rounded-3xl border ${theme.border} ${theme.cardBg} p-6 sm:p-8 shadow-sm space-y-4`}>
-            <h2 className={`text-lg sm:text-xl font-black tracking-tight ${theme.heading}`}>
-              Facilities &amp; Amenities
-            </h2>
-            <div className="grid grid-cols-2 gap-2.5">
-              {amenities.map((item) => (
-                <div
-                  key={item}
-                  className={`px-3 py-2.5 rounded-xl text-xs font-semibold border flex items-center gap-2 ${theme.badge}`}
-                >
-                  <IconCheck className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">{item}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Shift Plans + Interactive Fee Calculator */}
-        {showPricing && shifts.length > 0 && (
-          <section id="plans" className="space-y-6">
-            <div className={`flex flex-col ${forceMobile ? "" : "lg:flex-row lg:items-end"} justify-between gap-4`}>
-              <div>
+        <main className="relative z-10 w-full">
+          {/* 2. WHY THIS LIBRARY (Problem/Solution + Study Spaces) */}
+          <section id="why-us" className={`max-w-6xl mx-auto px-4 sm:px-6 ${forceMobile ? "py-10" : "py-12 sm:py-16"} space-y-8`}>
+            <div className={`rounded-3xl border ${theme.border} ${theme.cardBg} p-6 sm:p-10 shadow-sm grid grid-cols-1 ${forceMobile ? "" : "lg:grid-cols-12"} gap-6 items-center`}>
+              <div className={`${forceMobile ? "" : "lg:col-span-7"} space-y-3`}>
                 <div className={`text-[11px] font-bold uppercase tracking-widest ${theme.accentText}`}>
-                  Transparent Pricing
+                  Why Serious Aspirants Choose Us
                 </div>
-                <h2 className={`text-xl sm:text-2xl font-black tracking-tight mt-0.5 ${theme.heading}`}>
-                  Shift Timings &amp; Monthly Plans
+                <h2 className={`text-xl sm:text-3xl font-black tracking-tight leading-tight ${theme.heading}`}>
+                  Stop Losing Study Hours to Noise, Heat, and Home Distractions
                 </h2>
-              </div>
-
-              {/* Interactive Fee Calculator */}
-              <div className={`rounded-2xl border ${theme.border} ${theme.cardBg} p-3.5 shadow-sm flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3`}>
-                <div className="flex items-center justify-between gap-2">
-                  <span className={`text-xs font-bold ${theme.heading}`}>Fee Estimator</span>
-                  <span className={`text-sm font-black sm:hidden ${theme.accentText}`}>
-                    ₹{calcTotal.toLocaleString("en-IN")}
-                  </span>
-                </div>
-                <select
-                  value={calcShiftId}
-                  onChange={(e) => setCalcShiftId(e.target.value)}
-                  className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs font-semibold"
-                >
-                  {shifts.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} (₹{s.base_price}/mo)
-                    </option>
-                  ))}
-                </select>
-                <div className="grid grid-cols-4 sm:flex items-center gap-1">
-                  {[1, 3, 6, 12].map((m) => (
-                    <button
-                      type="button"
-                      key={m}
-                      onClick={() => setCalcMonths(m)}
-                      className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                        calcMonths === m
-                          ? theme.primaryBtn
-                          : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                      }`}
-                    >
-                      {m}m
-                    </button>
-                  ))}
-                </div>
-                <span className={`hidden sm:inline text-sm font-black ${theme.accentText}`}>
-                  ₹{calcTotal.toLocaleString("en-IN")}
-                </span>
-              </div>
-            </div>
-
-            <div className={`grid grid-cols-1 ${forceMobile ? "" : "sm:grid-cols-2 lg:grid-cols-4"} gap-4`}>
-              {shifts.map((shift) => (
-                <div
-                  key={shift.id}
-                  className={`rounded-2xl border ${theme.border} ${theme.cardBg} p-5 shadow-sm flex flex-col justify-between gap-4 hover:shadow-md transition`}
-                >
-                  <div>
-                    <div className={`font-extrabold text-sm ${theme.heading}`}>{shift.name}</div>
-                    <div className={`text-xs mt-1.5 flex items-center gap-1.5 ${theme.muted}`}>
-                      <IconClock className="w-3.5 h-3.5 shrink-0" />
-                      <span>{formatShiftTiming(shift)}</span>
-                    </div>
+                <p className={`text-sm sm:text-base leading-relaxed whitespace-pre-line ${theme.muted}`}>
+                  {about}
+                </p>
+                {config.landmark && (
+                  <div className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border ${theme.badge}`}>
+                    <IconMapPin className="w-3.5 h-3.5 shrink-0" />
+                    <span>{config.landmark}</span>
                   </div>
-                  <div className="space-y-3 pt-3 border-t border-black/5 dark:border-white/5">
-                    <div className="flex items-baseline justify-between">
-                      <span className={`text-2xl font-black ${theme.heading}`}>
-                        ₹{Number(shift.base_price || 0).toLocaleString("en-IN")}
-                      </span>
-                      <span className={`text-[11px] font-medium ${theme.muted}`}>/ month</span>
-                    </div>
-                    <Link
-                      href={`/l/${encodeURIComponent(library.slug)}/join`}
-                      style={primaryBtnStyle}
-                      className={`w-full py-2.5 rounded-xl text-xs font-bold text-center block transition ${theme.primaryBtn}`}
-                    >
-                      Select Shift →
-                    </Link>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* Geolocation & Embedded Map */}
-        <section
-          id="location"
-          className={`rounded-3xl border ${theme.border} ${theme.cardBg} p-6 sm:p-8 shadow-sm grid grid-cols-1 ${
-            forceMobile ? "" : "lg:grid-cols-12"
-          } gap-6 items-center`}
-        >
-          <div className={`${forceMobile ? "" : "lg:col-span-5"} space-y-4`}>
-            <div>
-              <div className={`text-[11px] font-bold uppercase tracking-widest ${theme.accentText}`}>
-                Visit Us
+                )}
               </div>
-              <h2 className={`text-lg sm:text-xl font-black tracking-tight mt-0.5 ${theme.heading}`}>
-                Location &amp; Directions
-              </h2>
-            </div>
-            <p className={`text-sm flex items-start gap-2 ${theme.muted}`}>
-              <IconMapPin className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>{library.address || `${library.city}, India`}</span>
-            </p>
-            {config.landmark && (
-              <p className={`text-xs font-semibold ${theme.accentText}`}>
-                Nearby Landmark: {config.landmark}
-              </p>
-            )}
-            {library.phone && (
-              <p className={`text-sm font-bold flex items-center gap-2 ${theme.heading}`}>
-                <IconPhone className="w-4 h-4 shrink-0" />
-                <span>{library.phone}</span>
-              </p>
-            )}
-            {distanceKm !== null && (
-              <div className={`inline-block px-3 py-1.5 rounded-xl text-xs font-bold border ${theme.badge}`}>
-                Approx. {distanceKm} km from your current location
-              </div>
-            )}
-            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 pt-1">
-              <a
-                href={directionsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={primaryBtnStyle}
-                className={`px-4 py-2.5 rounded-xl text-xs font-bold transition text-center ${theme.primaryBtn}`}
-              >
-                Open Google Maps
-              </a>
-              <button
-                type="button"
-                onClick={handleCheckDistance}
-                className={`px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer text-center ${theme.secondaryBtn}`}
-              >
-                Check My Distance
-              </button>
-            </div>
-          </div>
 
-          <div className={forceMobile ? "" : "lg:col-span-7"}>
-            <div className={`rounded-2xl overflow-hidden border ${theme.border} h-56 sm:h-72 bg-slate-100`}>
-              <iframe
-                title={`${library.name} map`}
-                src={mapEmbedUrl}
-                loading="lazy"
-                className="w-full h-full border-0"
-                referrerPolicy="no-referrer-when-downgrade"
-              />
-            </div>
-          </div>
-        </section>
-
-        {/* Student Testimonials / Toppers */}
-        {testimonials.length > 0 && (
-          <section className="space-y-4">
-            <div>
-              <div className={`text-[11px] font-bold uppercase tracking-widest ${theme.accentText}`}>
-                Community
-              </div>
-              <h2 className={`text-xl sm:text-2xl font-black tracking-tight mt-0.5 ${theme.heading}`}>
-                Student Stories &amp; Results
-              </h2>
-            </div>
-            <div className={`grid grid-cols-1 ${forceMobile ? "" : "md:grid-cols-3"} gap-4`}>
-              {testimonials.map((t, idx) => (
-                <div
-                  key={`${t.name}-${idx}`}
-                  className={`rounded-2xl border ${theme.border} ${theme.cardBg} p-5 shadow-sm flex flex-col justify-between gap-3`}
-                >
-                  <div className="text-amber-400 text-xs tracking-widest">★★★★★</div>
-                  <p className={`text-xs sm:text-sm italic leading-relaxed ${theme.muted}`}>
-                    &ldquo;{t.quote}&rdquo;
+              <div className={`${forceMobile ? "" : "lg:col-span-5"} grid grid-cols-1 gap-3`}>
+                <div className={`p-4 rounded-2xl border ${theme.border} bg-black/[0.02] dark:bg-white/[0.02]`}>
+                  <div className={`text-xs font-extrabold ${theme.heading}`}>Pin-Drop Silence All Day</div>
+                  <p className={`text-xs mt-1 ${theme.muted}`}>
+                    A hall full of peers preparing for UPSC, State PSC, and competitive exams keeps you naturally disciplined.
                   </p>
-                  <div className="pt-2 border-t border-black/5 dark:border-white/5 flex items-center justify-between gap-2">
-                    <span className={`font-extrabold text-xs ${theme.heading}`}>{t.name}</span>
-                    {t.exam && (
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${theme.badge}`}>
-                        {t.exam}
-                      </span>
-                    )}
-                  </div>
                 </div>
-              ))}
+                <div className={`p-4 rounded-2xl border ${theme.border} bg-black/[0.02] dark:bg-white/[0.02]`}>
+                  <div className={`text-xs font-extrabold ${theme.heading}`}>Your Own Consistent Desk</div>
+                  <p className={`text-xs mt-1 ${theme.muted}`}>
+                    Walk in, plug in your laptop, and start revising immediately—zero setup friction.
+                  </p>
+                </div>
+              </div>
             </div>
-          </section>
-        )}
 
-        {/* FAQ Accordion */}
-        <section className="space-y-4">
-          <h2 className={`text-xl font-black tracking-tight ${theme.heading}`}>
-            Frequently Asked Questions
-          </h2>
-          <div className="space-y-2.5">
-            {faqItems.map((item, idx) => {
-              const isOpen = openFaq === idx;
-              return (
-                <div
-                  key={item.q}
-                  className={`rounded-2xl border ${theme.border} ${theme.cardBg} overflow-hidden`}
-                >
+            {/* See Your Study Space Gallery */}
+            <div id="gallery" className="space-y-4">
+              <div className="flex items-end justify-between gap-2">
+                <div>
+                  <div className={`text-[11px] font-bold uppercase tracking-widest ${theme.accentText}`}>
+                    See Your Study Space
+                  </div>
+                  <h3 className={`text-lg sm:text-xl font-black tracking-tight mt-0.5 ${theme.heading}`}>
+                    Quiet Cubicles Built for Long Sittings
+                  </h3>
+                </div>
+                <span className={`text-xs ${theme.muted}`}>Tap photo to expand</span>
+              </div>
+
+              <div className={`grid ${forceMobile ? "grid-cols-1 gap-3" : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"}`}>
+                {galleryPhotos.slice(0, 6).map((src, idx) => (
                   <button
                     type="button"
-                    onClick={() => setOpenFaq(isOpen ? -1 : idx)}
-                    className="w-full px-4 sm:px-5 py-3.5 sm:py-4 text-left flex items-center justify-between gap-3 cursor-pointer"
+                    key={`${src.slice(0, 32)}-${idx}`}
+                    onClick={() => setLightboxPhoto(src)}
+                    className={`group relative rounded-2xl overflow-hidden border ${theme.border} ${theme.cardBg} aspect-[16/10] shadow-sm cursor-pointer`}
                   >
-                    <span className={`font-bold text-xs sm:text-sm ${theme.heading}`}>{item.q}</span>
-                    <span className={`text-xs font-black shrink-0 ${theme.accentText}`}>
-                      {isOpen ? "−" : "+"}
-                    </span>
+                    <img
+                      src={src}
+                      alt={`${library.name} study cubicle view ${idx + 1}`}
+                      loading="lazy"
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
                   </button>
-                  {isOpen && (
-                    <div className={`px-4 sm:px-5 pb-4 text-xs sm:text-sm leading-relaxed ${theme.muted}`}>
-                      {item.a}
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* 3. FACILITIES & AMENITIES (Benefit-Led Cards) */}
+          <section id="facilities" className={`${theme.sectionTint} ${forceMobile ? "py-10" : "py-12 sm:py-16"}`}>
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
+              <div className="max-w-2xl">
+                <div className={`text-[11px] font-bold uppercase tracking-widest ${theme.accentText}`}>
+                  Designed for 10-Hour Study Days
+                </div>
+                <h2 className={`text-xl sm:text-2xl font-black tracking-tight mt-0.5 ${theme.heading}`}>
+                  Every Facility You Need Under One Roof
+                </h2>
+                <p className={`text-xs sm:text-sm mt-1 ${theme.muted}`}>
+                  Everything here is tuned so you never have to break momentum during your revision schedule.
+                </p>
+              </div>
+
+              <div className={`grid grid-cols-1 ${forceMobile ? "" : "sm:grid-cols-2 lg:grid-cols-3"} gap-4`}>
+                {amenities.map((item) => {
+                  const info = getAmenityBenefit(item);
+                  return (
+                    <div
+                      key={item}
+                      className={`rounded-2xl border ${theme.border} ${theme.cardBg} p-5 shadow-sm space-y-2`}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <span className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 ${theme.badge}`}>
+                          <IconCheck className="w-3.5 h-3.5" />
+                        </span>
+                        <h3 className={`font-extrabold text-sm ${theme.heading}`}>{info.title}</h3>
+                      </div>
+                      <p className={`text-xs leading-relaxed ${theme.muted}`}>{info.benefit}</p>
                     </div>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+
+          {/* 4. SHIFT TIMINGS (Separate Schedule Section) */}
+          {shifts.length > 0 && (
+            <section id="timings" className={`max-w-6xl mx-auto px-4 sm:px-6 ${forceMobile ? "py-10" : "py-12 sm:py-16"} space-y-6`}>
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <div>
+                  <div className={`text-[11px] font-bold uppercase tracking-widest ${theme.accentText}`}>
+                    Daily Schedule
+                  </div>
+                  <h2 className={`text-xl sm:text-2xl font-black tracking-tight mt-0.5 ${theme.heading}`}>
+                    Shift Timings That Fit Your Routine
+                  </h2>
+                  <p className={`text-xs sm:text-sm mt-1 ${theme.muted}`}>
+                    Pick a single focused slot or reserve a full-day cubicle. Open {timings}.
+                  </p>
+                </div>
+              </div>
+
+              <div className={`grid grid-cols-1 ${forceMobile ? "" : "sm:grid-cols-2 lg:grid-cols-4"} gap-4`}>
+                {shifts.map((shift) => (
+                  <div
+                    key={shift.id}
+                    className={`rounded-2xl border ${theme.border} ${theme.cardBg} p-5 shadow-sm space-y-2.5`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={`font-extrabold text-sm ${theme.heading}`}>{shift.name}</span>
+                      <IconClock className={`w-4 h-4 shrink-0 ${theme.accentText}`} />
+                    </div>
+                    <div className={`text-xs font-bold ${theme.accentText}`}>
+                      {formatShiftTiming(shift)}
+                    </div>
+                    <p className={`text-[11px] leading-relaxed ${theme.muted}`}>
+                      {getShiftTagline(shift.name)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* 5. MONTHLY PLANS & PRICING (Separate Pricing Section + Estimator) */}
+          {showPricing && shifts.length > 0 && (
+            <section id="plans" className={`${theme.sectionTint} ${forceMobile ? "py-10" : "py-12 sm:py-16"}`}>
+              <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
+                <div className={`flex flex-col ${forceMobile ? "" : "lg:flex-row lg:items-end"} justify-between gap-4`}>
+                  <div>
+                    <div className={`text-[11px] font-bold uppercase tracking-widest ${theme.accentText}`}>
+                      Monthly Plans &amp; Pricing
+                    </div>
+                    <h2 className={`text-xl sm:text-2xl font-black tracking-tight mt-0.5 ${theme.heading}`}>
+                      Transparent Plans, Zero Hidden Fees
+                    </h2>
+                    <p className={`text-xs sm:text-sm mt-1 ${theme.muted}`}>
+                      All facilities included. Estimate multi-month fees instantly below.
+                    </p>
+                  </div>
+
+                  {/* Interactive Fee Estimator */}
+                  <div className={`rounded-2xl border ${theme.border} ${theme.cardBg} p-3.5 shadow-sm flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={`text-xs font-bold ${theme.heading}`}>Fee Estimator</span>
+                      <span className={`text-sm font-black sm:hidden ${theme.accentText}`}>
+                        ₹{calcTotal.toLocaleString("en-IN")}
+                      </span>
+                    </div>
+                    <select
+                      value={calcShiftId}
+                      onChange={(e) => setCalcShiftId(e.target.value)}
+                      className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs font-semibold"
+                    >
+                      {shifts.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name} (₹{s.base_price}/mo)
+                        </option>
+                      ))}
+                    </select>
+                    <div className="grid grid-cols-4 sm:flex items-center gap-1">
+                      {[1, 3, 6, 12].map((m) => (
+                        <button
+                          type="button"
+                          key={m}
+                          onClick={() => setCalcMonths(m)}
+                          className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                            calcMonths === m
+                              ? theme.primaryBtn
+                              : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                          }`}
+                        >
+                          {m}m
+                        </button>
+                      ))}
+                    </div>
+                    <span className={`hidden sm:inline text-sm font-black ${theme.accentText}`}>
+                      ₹{calcTotal.toLocaleString("en-IN")}
+                    </span>
+                  </div>
+                </div>
+
+                <div className={`grid grid-cols-1 ${forceMobile ? "" : "sm:grid-cols-2 lg:grid-cols-4"} gap-4`}>
+                  {shifts.map((shift) => {
+                    const isPopular = shift.id === popularShiftId;
+                    return (
+                      <div
+                        key={shift.id}
+                        className={`rounded-2xl border ${
+                          isPopular ? "ring-2 ring-indigo-500/40 border-indigo-500/50" : theme.border
+                        } ${theme.cardBg} p-5 shadow-sm flex flex-col justify-between gap-4 hover:shadow-md transition relative`}
+                      >
+                        {isPopular && (
+                          <span className={`self-start px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${theme.badge}`}>
+                            Most Popular
+                          </span>
+                        )}
+                        <div>
+                          <div className={`font-extrabold text-base ${theme.heading}`}>{shift.name}</div>
+                          <div className={`text-xs mt-1 ${theme.muted}`}>
+                            {formatShiftTiming(shift)}
+                          </div>
+                        </div>
+                        <div className="space-y-3 pt-3 border-t border-black/5 dark:border-white/5">
+                          <div className="flex items-baseline justify-between">
+                            <span className={`text-3xl font-black ${theme.heading}`}>
+                              ₹{Number(shift.base_price || 0).toLocaleString("en-IN")}
+                            </span>
+                            <span className={`text-[11px] font-medium ${theme.muted}`}>/ month</span>
+                          </div>
+                          <Link
+                            href={`/l/${encodeURIComponent(library.slug)}/join`}
+                            style={primaryBtnStyle}
+                            className={`w-full py-2.5 rounded-xl text-xs font-bold text-center block transition ${theme.primaryBtn}`}
+                          >
+                            Book {shift.name} →
+                          </Link>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* 6. LOCATION & DIRECTIONS */}
+          <section id="location" className={`max-w-6xl mx-auto px-4 sm:px-6 ${forceMobile ? "py-10" : "py-12 sm:py-16"}`}>
+            <div
+              className={`rounded-3xl border ${theme.border} ${theme.cardBg} p-6 sm:p-8 shadow-sm grid grid-cols-1 ${
+                forceMobile ? "" : "lg:grid-cols-12"
+              } gap-6 items-center`}
+            >
+              <div className={`${forceMobile ? "" : "lg:col-span-5"} space-y-4`}>
+                <div>
+                  <div className={`text-[11px] font-bold uppercase tracking-widest ${theme.accentText}`}>
+                    Easy to Reach
+                  </div>
+                  <h2 className={`text-lg sm:text-2xl font-black tracking-tight mt-0.5 ${theme.heading}`}>
+                    Location &amp; Directions
+                  </h2>
+                </div>
+                <p className={`text-sm flex items-start gap-2 ${theme.muted}`}>
+                  <IconMapPin className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{library.address || `${library.city}, India`}</span>
+                </p>
+                {config.landmark && (
+                  <p className={`text-xs font-semibold ${theme.accentText}`}>
+                    Landmark: {config.landmark}
+                  </p>
+                )}
+                {library.phone && (
+                  <p className={`text-sm font-bold flex items-center gap-2 ${theme.heading}`}>
+                    <IconPhone className="w-4 h-4 shrink-0" />
+                    <span>{library.phone}</span>
+                  </p>
+                )}
+                {distanceKm !== null && (
+                  <div className={`inline-block px-3 py-1.5 rounded-xl text-xs font-bold border ${theme.badge}`}>
+                    Approx. {distanceKm} km from your current location
+                  </div>
+                )}
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 pt-1">
+                  <a
+                    href={directionsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={primaryBtnStyle}
+                    className={`px-4 py-2.5 rounded-xl text-xs font-bold transition text-center ${theme.primaryBtn}`}
+                  >
+                    Open Google Maps
+                  </a>
+                  <button
+                    type="button"
+                    onClick={handleCheckDistance}
+                    className={`px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer text-center ${theme.secondaryBtn}`}
+                  >
+                    Check My Distance
+                  </button>
+                </div>
+              </div>
+
+              <div className={forceMobile ? "" : "lg:col-span-7"}>
+                <div className={`rounded-2xl overflow-hidden border ${theme.border} h-56 sm:h-72 bg-slate-100`}>
+                  <iframe
+                    title={`${library.name} map`}
+                    src={mapEmbedUrl}
+                    loading="lazy"
+                    className="w-full h-full border-0"
+                    referrerPolicy="no-referrer-when-downgrade"
+                  />
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* 7. STUDENT STORIES & RESULTS */}
+          {testimonials.length > 0 && (
+            <section id="stories" className={`${theme.sectionTint} ${forceMobile ? "py-10" : "py-12 sm:py-16"}`}>
+              <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-5">
+                <div>
+                  <div className={`text-[11px] font-bold uppercase tracking-widest ${theme.accentText}`}>
+                    Aspirant Community
+                  </div>
+                  <h2 className={`text-xl sm:text-2xl font-black tracking-tight mt-0.5 ${theme.heading}`}>
+                    What Our Members Say
+                  </h2>
+                </div>
+                <div className={`grid grid-cols-1 ${forceMobile ? "" : "md:grid-cols-3"} gap-4`}>
+                  {testimonials.map((t, idx) => (
+                    <div
+                      key={`${t.name}-${idx}`}
+                      className={`rounded-2xl border ${theme.border} ${theme.cardBg} p-5 shadow-sm flex flex-col justify-between gap-4`}
+                    >
+                      <div className="space-y-2.5">
+                        <div className="text-amber-400 text-xs tracking-widest">★★★★★</div>
+                        <p className={`text-xs sm:text-sm leading-relaxed ${theme.muted}`}>
+                          &ldquo;{t.quote}&rdquo;
+                        </p>
+                      </div>
+                      <div className="pt-3 border-t border-black/5 dark:border-white/5 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className={`w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-black shrink-0 ${theme.badge}`}>
+                            {t.name.slice(0, 2).toUpperCase()}
+                          </span>
+                          <span className={`font-extrabold text-xs truncate ${theme.heading}`}>{t.name}</span>
+                        </div>
+                        {t.exam && (
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${theme.badge}`}>
+                            {t.exam}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* 8. FAQ ACCORDION */}
+          <section id="faq" className={`max-w-4xl mx-auto px-4 sm:px-6 ${forceMobile ? "py-10" : "py-12 sm:py-16"} space-y-5`}>
+            <div className="text-center space-y-1">
+              <div className={`text-[11px] font-bold uppercase tracking-widest ${theme.accentText}`}>
+                Got Questions?
+              </div>
+              <h2 className={`text-xl sm:text-2xl font-black tracking-tight ${theme.heading}`}>
+                Frequently Asked Questions
+              </h2>
+            </div>
+            <div className="space-y-2.5">
+              {faqItems.map((item, idx) => {
+                const isOpen = openFaq === idx;
+                return (
+                  <div
+                    key={item.q}
+                    className={`rounded-2xl border ${theme.border} ${theme.cardBg} overflow-hidden shadow-2xs`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setOpenFaq(isOpen ? -1 : idx)}
+                      className="w-full px-4 sm:px-5 py-3.5 sm:py-4 text-left flex items-center justify-between gap-3 cursor-pointer"
+                    >
+                      <span className={`font-bold text-xs sm:text-sm ${theme.heading}`}>{item.q}</span>
+                      <span className={`text-xs font-black shrink-0 ${theme.accentText}`}>
+                        {isOpen ? "−" : "+"}
+                      </span>
+                    </button>
+                    {isOpen && (
+                      <div className={`px-4 sm:px-5 pb-4 text-xs sm:text-sm leading-relaxed ${theme.muted}`}>
+                        {item.a}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* 9. FINAL CONVERSION CTA SECTION */}
+          <section className={`max-w-6xl mx-auto px-4 sm:px-6 ${forceMobile ? "pb-10" : "pb-14 sm:pb-20"}`}>
+            <div className={`rounded-3xl p-6 sm:p-12 text-center shadow-xl space-y-5 relative overflow-hidden ${theme.heroBg}`}>
+              <div className="relative z-10 max-w-2xl mx-auto space-y-4">
+                <span className="inline-block px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-white/15 text-white border border-white/20">
+                  Limited Cubicles Available
+                </span>
+                <h2 className={`${forceMobile ? "text-2xl" : "text-2xl sm:text-4xl"} font-black tracking-tight text-white`}>
+                  Your Next 10-Hour Study Day Starts Here
+                </h2>
+                <p className="text-xs sm:text-base text-slate-200 leading-relaxed">
+                  Walk in for a free tour of {library.name} or reserve your preferred cubicle online in 60 seconds.
+                </p>
+
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-2">
+                  <Link
+                    href={`/l/${encodeURIComponent(library.slug)}/join`}
+                    style={primaryBtnStyle}
+                    className={`px-6 py-3.5 rounded-xl text-sm font-extrabold shadow-lg transition active:scale-[0.98] ${
+                      customAccent ? "" : "bg-white text-slate-950 hover:bg-slate-100"
+                    }`}
+                  >
+                    {primaryCtaLabel}
+                  </Link>
+                  {waHref && (
+                    <a
+                      href={waHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-5 py-3.5 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md transition"
+                    >
+                      Chat on WhatsApp
+                    </a>
+                  )}
+                  {telHref && (
+                    <a
+                      href={telHref}
+                      className="px-5 py-3.5 rounded-xl text-sm font-bold bg-white/15 hover:bg-white/25 text-white border border-white/25 transition inline-flex items-center justify-center gap-1.5"
+                    >
+                      <IconPhone className="w-4 h-4" />
+                      Call Desk
+                    </a>
                   )}
                 </div>
-              );
-            })}
-          </div>
-        </section>
-      </main>
+
+                <p className="text-[11px] text-white/75 pt-1">
+                  Instant seat confirmation • Zero hidden charges • Digital fee receipts
+                </p>
+              </div>
+            </div>
+          </section>
+        </main>
       </div>
 
       {/* Clean Public Footer */}
