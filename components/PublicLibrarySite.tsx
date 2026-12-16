@@ -55,34 +55,36 @@ const TEMPLATE_THEMES: Record<
     accentText: string;
     highlightCard: string;
     trustBg: string;
+    popularRing: string;
     scrollDotColor: string;
     scrollGlowTop: string;
     scrollGlowBottom: string;
   }
 > = {
   modern_minimal: {
-    pageBg: "bg-gradient-to-b from-slate-50 via-indigo-50/35 to-slate-100/80 text-slate-900",
+    pageBg: "bg-gradient-to-b from-slate-50 via-indigo-50/40 to-slate-100/90 text-slate-900",
     heroBg: "bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white",
-    cardBg: "bg-white/95 backdrop-blur-sm",
-    sectionTint: "bg-indigo-50/45 border-y border-indigo-100/80",
-    border: "border-slate-200/80",
+    cardBg: "bg-white shadow-md shadow-slate-900/[0.04]",
+    sectionTint: "bg-indigo-50/55 border-y border-indigo-200/60",
+    border: "border-slate-200/90",
     heading: "text-slate-900",
     muted: "text-slate-600",
-    badge: "bg-indigo-50/80 text-indigo-800 border-indigo-200/70",
+    badge: "bg-indigo-50/90 text-indigo-800 border-indigo-200/80",
     primaryBtn: "bg-indigo-600 hover:bg-indigo-500 text-white",
     secondaryBtn: "bg-white hover:bg-slate-50 text-slate-900 border border-slate-200",
     accentText: "text-indigo-600",
     highlightCard: "bg-slate-950/65 backdrop-blur-xl border border-white/20 text-white",
     trustBg: "bg-slate-900 text-white",
-    scrollDotColor: "rgba(79, 70, 229, 0.07)",
+    popularRing: "ring-2 ring-indigo-500/40 border-indigo-500/60",
+    scrollDotColor: "rgba(79, 70, 229, 0.08)",
     scrollGlowTop: "bg-indigo-400/15",
     scrollGlowBottom: "bg-rose-400/10",
   },
   dark_focus: {
     pageBg: "bg-gradient-to-b from-neutral-950 via-slate-950 to-neutral-950 text-neutral-100",
     heroBg: "bg-gradient-to-br from-neutral-950 via-slate-900 to-indigo-950 text-white",
-    cardBg: "bg-neutral-900/90 backdrop-blur-sm",
-    sectionTint: "bg-slate-900/50 border-y border-neutral-800",
+    cardBg: "bg-neutral-900/95 shadow-lg shadow-black/40",
+    sectionTint: "bg-slate-900/60 border-y border-neutral-800",
     border: "border-neutral-800",
     heading: "text-white",
     muted: "text-neutral-400",
@@ -92,43 +94,46 @@ const TEMPLATE_THEMES: Record<
     accentText: "text-lime-400",
     highlightCard: "bg-neutral-950/75 backdrop-blur-xl border border-white/15 text-white",
     trustBg: "bg-neutral-900 border-y border-neutral-800 text-white",
+    popularRing: "ring-2 ring-lime-400/40 border-lime-400/60",
     scrollDotColor: "rgba(163, 230, 53, 0.06)",
     scrollGlowTop: "bg-indigo-500/15",
     scrollGlowBottom: "bg-lime-400/10",
   },
   warm_classic: {
-    pageBg: "bg-gradient-to-b from-stone-50 via-amber-50/45 to-orange-50/50 text-stone-900",
+    pageBg: "bg-gradient-to-b from-stone-50 via-amber-50/50 to-orange-50/60 text-stone-900",
     heroBg: "bg-gradient-to-br from-stone-900 via-amber-950 to-stone-900 text-white",
-    cardBg: "bg-white/95 backdrop-blur-sm",
-    sectionTint: "bg-amber-50/60 border-y border-amber-200/60",
-    border: "border-stone-200/90",
+    cardBg: "bg-white shadow-md shadow-stone-900/[0.04]",
+    sectionTint: "bg-amber-100/45 border-y border-amber-200/70",
+    border: "border-stone-200",
     heading: "text-stone-900",
     muted: "text-stone-600",
-    badge: "bg-amber-50 text-amber-900 border-amber-200/80",
+    badge: "bg-amber-50 text-amber-900 border-amber-200/90",
     primaryBtn: "bg-amber-700 hover:bg-amber-600 text-white",
     secondaryBtn: "bg-white hover:bg-stone-50 text-stone-900 border border-stone-200",
     accentText: "text-amber-700",
     highlightCard: "bg-stone-950/65 backdrop-blur-xl border border-white/20 text-white",
     trustBg: "bg-stone-900 text-amber-50",
-    scrollDotColor: "rgba(180, 83, 9, 0.07)",
+    popularRing: "ring-2 ring-amber-600/35 border-amber-600/60",
+    scrollDotColor: "rgba(180, 83, 9, 0.08)",
     scrollGlowTop: "bg-amber-400/15",
     scrollGlowBottom: "bg-orange-400/10",
   },
   emerald_campus: {
-    pageBg: "bg-gradient-to-b from-emerald-50/40 via-white to-teal-50/50 text-slate-900",
+    pageBg: "bg-gradient-to-b from-emerald-50/50 via-white to-teal-50/60 text-slate-900",
     heroBg: "bg-gradient-to-br from-teal-950 via-emerald-950 to-slate-900 text-white",
-    cardBg: "bg-white/95 backdrop-blur-sm",
-    sectionTint: "bg-emerald-50/55 border-y border-emerald-200/60",
-    border: "border-emerald-200/70",
+    cardBg: "bg-white shadow-md shadow-emerald-950/[0.04]",
+    sectionTint: "bg-emerald-50/70 border-y border-emerald-200/70",
+    border: "border-emerald-200/80",
     heading: "text-slate-900",
     muted: "text-slate-600",
-    badge: "bg-emerald-50 text-emerald-900 border-emerald-200/80",
+    badge: "bg-emerald-50 text-emerald-900 border-emerald-200/90",
     primaryBtn: "bg-emerald-700 hover:bg-emerald-600 text-white",
     secondaryBtn: "bg-white hover:bg-emerald-50 text-emerald-950 border border-emerald-200",
     accentText: "text-emerald-700",
     highlightCard: "bg-teal-950/65 backdrop-blur-xl border border-white/20 text-white",
     trustBg: "bg-teal-950 text-emerald-50",
-    scrollDotColor: "rgba(5, 150, 105, 0.07)",
+    popularRing: "ring-2 ring-emerald-600/35 border-emerald-600/60",
+    scrollDotColor: "rgba(5, 150, 105, 0.08)",
     scrollGlowTop: "bg-emerald-400/15",
     scrollGlowBottom: "bg-teal-400/10",
   },
@@ -151,16 +156,16 @@ function getAmenityBenefit(label: string): { title: string; benefit: string } {
       benefit: "Stream marathon lectures and download heavy test-series PDFs with zero buffering.",
     };
   }
-  if (l.includes("ac") || l.includes("air condition")) {
-    return {
-      title: "Silent Climate-Controlled AC",
-      benefit: "Stay comfortable and alert through peak afternoon hours without fan or street noise.",
-    };
-  }
   if (l.includes("power") || l.includes("backup") || l.includes("inverter")) {
     return {
       title: "24x7 Power & Desk Sockets",
       benefit: "Every cubicle has a dedicated plug point and full backup so your laptop never dies mid-test.",
+    };
+  }
+  if (/\bac\b/.test(l) || l.includes("air condition")) {
+    return {
+      title: "Silent Climate-Controlled AC",
+      benefit: "Stay comfortable and alert through peak afternoon hours without fan or street noise.",
     };
   }
   if (l.includes("water") || l.includes("ro")) {
@@ -348,8 +353,8 @@ export default function PublicLibrarySite({
     .join(", ");
   const hasCoords = typeof config.latitude === "number" && typeof config.longitude === "number";
   const mapEmbedUrl = hasCoords
-    ? `https://maps.google.com/maps?q=${config.latitude},${config.longitude}&z=16&output=embed`
-    : `https://maps.google.com/maps?q=${encodeURIComponent(mapQuery)}&z=15&output=embed`;
+    ? `https://www.google.com/maps?q=${config.latitude},${config.longitude}&z=16&output=embed`
+    : `https://www.google.com/maps?q=${encodeURIComponent(mapQuery)}&z=15&output=embed`;
   const directionsUrl =
     config.google_maps_url?.trim() ||
     (hasCoords
@@ -984,8 +989,8 @@ export default function PublicLibrarySite({
                       <div
                         key={shift.id}
                         className={`rounded-2xl border ${
-                          isPopular ? "ring-2 ring-indigo-500/40 border-indigo-500/50" : theme.border
-                        } ${theme.cardBg} p-5 shadow-sm flex flex-col justify-between gap-4 hover:shadow-md transition relative`}
+                          isPopular ? theme.popularRing : theme.border
+                        } ${theme.cardBg} p-5 flex flex-col justify-between gap-4 hover:shadow-lg transition relative`}
                       >
                         {isPopular && (
                           <span className={`self-start px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${theme.badge}`}>
@@ -1082,7 +1087,6 @@ export default function PublicLibrarySite({
                   <iframe
                     title={`${library.name} map`}
                     src={mapEmbedUrl}
-                    loading="lazy"
                     className="w-full h-full border-0"
                     referrerPolicy="no-referrer-when-downgrade"
                   />
@@ -1103,7 +1107,17 @@ export default function PublicLibrarySite({
                     What Our Members Say
                   </h2>
                 </div>
-                <div className={`grid grid-cols-1 ${forceMobile ? "" : "md:grid-cols-3"} gap-4`}>
+                <div
+                  className={`grid grid-cols-1 ${
+                    forceMobile
+                      ? ""
+                      : testimonials.length === 1
+                      ? "max-w-xl"
+                      : testimonials.length === 2
+                      ? "md:grid-cols-2"
+                      : "md:grid-cols-3"
+                  } gap-4`}
+                >
                   {testimonials.map((t, idx) => (
                     <div
                       key={`${t.name}-${idx}`}

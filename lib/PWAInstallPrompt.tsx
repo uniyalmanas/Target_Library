@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { usePathname } from "next/navigation";
 import Image from "next/image";
 
 interface BeforeInstallPromptEvent extends Event {
@@ -16,6 +17,8 @@ export function triggerPWAInstall() {
 }
 
 export default function PWAInstallPrompt() {
+  const pathname = usePathname() || "";
+  const isPublicSitePage = pathname.endsWith("/site") || pathname.endsWith("/join");
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isStandalone, setIsStandalone] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
@@ -125,6 +128,8 @@ export default function PWAInstallPrompt() {
     const threeDaysFromNow = Date.now() + 3 * 24 * 60 * 60 * 1000;
     localStorage.setItem("pwa_prompt_dismissed_until", threeDaysFromNow.toString());
   };
+
+  if (isPublicSitePage) return null;
 
   return (
     <>
