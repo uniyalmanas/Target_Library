@@ -861,12 +861,12 @@ export default function TenantDeskPage({
               href="/signup"
               className="w-full sm:w-auto px-4 py-2.5 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs shadow-md shadow-rose-600/20 transition active:scale-95 text-center shrink-0"
             >
-              Launch Your Own Library (7-Day Trial) 🚀
+              Launch Your Own Library (21-Day Trial) 🚀
             </Link>
           </div>
         )}
 
-        {/* Testing Phase: 7-Day Free Trial Notice Banner */}
+        {/* Testing Phase: 21-Day Free Trial Notice Banner */}
         {access.isTrial && !access.isBlocked && !isDemoSlug(slug) && (
           <div className="bg-gradient-to-r from-amber-500/10 via-amber-500/15 to-amber-500/10 border border-amber-500/30 rounded-3xl p-4 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3 text-xs animate-in fade-in">
             <div className="flex items-center gap-3">
@@ -875,7 +875,7 @@ export default function TenantDeskPage({
               </span>
               <div>
                 <div className="font-extrabold text-sm text-text-main flex items-center gap-2">
-                  <span>Testing Phase: 7-Day Free Trial</span>
+                  <span>Testing Phase: 21-Day Free Trial</span>
                   <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-amber-500/25 text-amber-700 dark:text-amber-300">
                     {access.trialDaysRemaining} Day{access.trialDaysRemaining === 1 ? "" : "s"} Remaining
                   </span>

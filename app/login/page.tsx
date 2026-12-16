@@ -7,6 +7,7 @@ import { setStoredSession, getStoredSession, clearStoredSession, setSuperAdminMa
 import { Library } from "@/lib/types";
 import LibraryLogo from "@/lib/LibraryLogo";
 import { supabase } from "@/lib/supabase";
+import { SUPPORT_EMAIL, SUPPORT_WHATSAPP_DISPLAY, whatsappLink } from "@/lib/site";
 
 
 function LoginContent() {
@@ -787,27 +788,42 @@ function LoginContent() {
               </button>
             </div>
 
-            {/* Recovery Option 2: Contact Founder */}
+            {/* Recovery Option 2: Contact Support */}
             <div className="p-4 rounded-2xl bg-neutral-500/5 border border-panel-border space-y-2.5">
               <div className="flex items-center gap-2">
                 <span className="text-base">💬</span>
                 <span className="font-extrabold text-xs text-text-main">
-                  Method 2: Contact Platform Founder (Manas Uniyal)
+                  Method 2: Contact LibraryOS Support
                 </span>
               </div>
               <p className="text-[11px] text-text-muted leading-relaxed">
-                Need manual passcode verification or immediate reset? Reach out directly via WhatsApp:
+                Need manual passcode verification or account recovery? Contact support with your library name and workspace slug.
               </p>
-              <a
-                href={`https://wa.me/919876543210?text=${encodeURIComponent(
-                  `Hi Manas, I am the owner of ${library?.name || activeSlug || "my library"} (/l/${activeSlug || "target-library"}). I forgot my library passcode. Please assist me in resetting it.`
-                )}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition flex items-center justify-center gap-1.5 shadow-xs"
-              >
-                <span>💬</span> WhatsApp Founder (+91 9876543210)
-              </a>
+              <div className="flex flex-col gap-2">
+                <a
+                  href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`Passcode reset help - ${library?.name || activeSlug || "my library"}`)}&body=${encodeURIComponent(`Hi LibraryOS Support,\n\nI need help resetting/accessing my library account.\n\nLibrary: ${library?.name || "N/A"}\nWorkspace: /l/${activeSlug || slugInput || "N/A"}\nRole: ${role}\n\nPlease assist me with verification and reset.`)}`}
+                  className="w-full py-2.5 px-3 rounded-xl bg-foreground hover:opacity-90 text-background font-bold text-xs transition flex items-center justify-center gap-1.5 shadow-xs"
+                >
+                  <span>✉️</span> Email Support ({SUPPORT_EMAIL})
+                </a>
+                {whatsappLink(`Hi, I need passcode help for ${library?.name || activeSlug || "my library"} (/l/${activeSlug || slugInput || "workspace"}).`) && (
+                  <a
+                    href={whatsappLink(`Hi, I need passcode help for ${library?.name || activeSlug || "my library"} (/l/${activeSlug || slugInput || "workspace"}).`) || "#"}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition flex items-center justify-center gap-1.5 shadow-xs"
+                  >
+                    <span>💬</span> WhatsApp Support{SUPPORT_WHATSAPP_DISPLAY ? ` (${SUPPORT_WHATSAPP_DISPLAY})` : ""}
+                  </a>
+                )}
+                <Link
+                  href="/contact"
+                  onClick={() => setShowForgotModal(false)}
+                  className="text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:underline text-center"
+                >
+                  View contact &amp; support options &rarr;
+                </Link>
+              </div>
             </div>
 
             {/* Note for Staff */}

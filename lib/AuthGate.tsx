@@ -11,6 +11,12 @@ function isPathPublic(pathname: string): boolean {
     pathname === "/" ||
     pathname === "/login" ||
     pathname === "/signup" ||
+    pathname === "/contact" ||
+    pathname === "/terms" ||
+    pathname === "/privacy" ||
+    pathname === "/refund" ||
+    pathname === "/robots.txt" ||
+    pathname === "/sitemap.xml" ||
     pathname === "/auth/callback" ||
     pathname.startsWith("/auth/") ||
     pathname.startsWith("/receipts/") ||

@@ -322,7 +322,7 @@ export interface LibraryAccessInfo {
  * Calculates access status for a library instance:
  * - Target Library: Lifetime fixed active client (never blocked)
  * - Demo Lounge: Always active sandbox (never blocked)
- * - 7-Day Trial: Free access for 7 days. If unpaid after 7 days, access is BLOCKED (data preserved).
+ * - 21-Day Trial: Free access for 21 days. If unpaid after 21 days, access is BLOCKED (data preserved).
  * - Active Paid: Access valid until subscription_ends_at. If unpaid, access is BLOCKED.
  * - Suspended/Blocked: Access is BLOCKED.
  */
@@ -376,7 +376,7 @@ export function getLibraryAccessStatus(library?: Library | null): LibraryAccessI
     };
   }
 
-  // Check 7-day trial
+  // Check 21-day trial
   if (
     library.subscription_status === "trial" ||
     (!library.subscription_ends_at && library.trial_ends_at)
@@ -388,7 +388,7 @@ export function getLibraryAccessStatus(library?: Library | null): LibraryAccessI
     const daysLeft = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
 
     if (diffMs <= 0) {
-      // 7-day trial ended and fee not paid -> ACCESS IS BLOCKED (data preserved)
+      // 21-day trial ended and fee not paid -> ACCESS IS BLOCKED (data preserved)
       return {
         isBlocked: true,
         status: "trial_expired",

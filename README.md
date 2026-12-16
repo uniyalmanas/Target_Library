@@ -61,9 +61,9 @@ Whether managing a 50-seat quiet study hall or a 300-seat multi-shift reading li
 
 ---
 
-### 🛡️ 6. 7-Day Free Trial Access Enforcement & Data Preservation
+### 🛡️ 6. 21-Day Free Trial Access Enforcement & Data Preservation
 - **Commercial Access Rules**:
-  - New tenant libraries receive an automatic **7-Day Free Trial**.
+  - New tenant libraries receive an automatic **21-Day Free Trial**.
   - If the monthly fee (₹600/mo) is not paid after 7 days, **workspace access is locked**.
 - **100% Data Preservation Guarantee**:
   - **Zero Data Deletion**: Member ledgers, receipt histories, seat configurations, and shifts remain 100% intact and untouched in the database.
@@ -76,7 +76,7 @@ Whether managing a 50-seat quiet study hall or a 300-seat multi-shift reading li
 - **KPI Metrics Cards**:
   - Verified Paid MRR & Annual Run Rate
   - Total Registered Libraries
-  - Testing / 7-Day Trial count
+  - Testing / 21-Day Trial count
   - Blocked / Expired count
 - **1-Click Founder Actions**:
   - `💵 Paid +30d`: Activates subscription for 30 days upon receiving UPI payment.

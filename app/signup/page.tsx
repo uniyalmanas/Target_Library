@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { setStoredSession } from "@/lib/auth";
+import { SITE_URL } from "@/lib/site";
 
 function SignupContent() {
   const router = useRouter();
@@ -345,7 +346,7 @@ function SignupContent() {
     }
   };
 
-  const origin = typeof window !== "undefined" ? window.location.origin : "https://library-ms-three.vercel.app";
+  const origin = typeof window !== "undefined" ? window.location.origin : SITE_URL;
 
   return (
     <main className="min-h-screen bg-background text-foreground py-10 px-4">

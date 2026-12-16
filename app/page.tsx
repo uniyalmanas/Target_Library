@@ -147,7 +147,7 @@ export default function SaaSMarketingLandingPage() {
             href="/signup"
             className="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-sm shadow-lg shadow-rose-600/25 transition-all active:scale-95 text-center"
           >
-            Launch Your Library (7-Day Free Trial) 🚀
+            Launch Your Library (21-Day Free Trial) 🚀
           </Link>
 
           <Link
@@ -554,17 +554,27 @@ export default function SaaSMarketingLandingPage() {
 
       {/* 7. Footer */}
       <footer className="border-t border-panel-border bg-background py-10 px-4 md:px-8 text-xs text-text-muted">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
-          <div className="flex items-center gap-2">
-            <span className="font-extrabold text-sm text-text-main tracking-widest">LIBRARYOS</span>
-            <span>• The Operating System for Indian Study Libraries</span>
-          </div>
+        <div className="max-w-7xl mx-auto flex flex-col gap-4">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
+            <div className="flex items-center gap-2">
+              <span className="font-extrabold text-sm text-text-main tracking-widest">LIBRARYOS</span>
+              <span>• The Operating System for Indian Study Libraries</span>
+            </div>
 
-          <div className="flex items-center gap-5 font-semibold">
-            <Link href="/login" className="hover:text-text-main transition">Client Login</Link>
-            <Link href="/signup" className="hover:text-text-main transition">Sign Up</Link>
-            <Link href="/l/demo-library" className="hover:text-text-main transition">Live Demo</Link>
-            <Link href="/superadmin" className="hover:text-amber-600 transition">Founder Portal</Link>
+            <div className="flex items-center gap-5 font-semibold flex-wrap justify-center">
+              <Link href="/login" className="hover:text-text-main transition">Client Login</Link>
+              <Link href="/signup" className="hover:text-text-main transition">Sign Up</Link>
+              <Link href="/l/demo-library" className="hover:text-text-main transition">Live Demo</Link>
+              <Link href="/contact" className="hover:text-text-main transition">Contact</Link>
+            </div>
+          </div>
+          <div className="flex items-center justify-center sm:justify-between gap-4 flex-wrap text-[11px] text-text-muted">
+            <div className="flex items-center gap-4">
+              <Link href="/terms" className="hover:text-text-main transition">Terms</Link>
+              <Link href="/privacy" className="hover:text-text-main transition">Privacy</Link>
+              <Link href="/refund" className="hover:text-text-main transition">Refund Policy</Link>
+            </div>
+            <span>© {new Date().getFullYear()} LibraryOS</span>
           </div>
         </div>
       </footer>

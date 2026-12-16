@@ -316,7 +316,7 @@ export default function TenantAccessBarrier({
 
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30 shrink-0">
             <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
-            {isTrialExpired ? "7-DAY TRIAL EXPIRED" : "SUBSCRIPTION LOCKED"}
+            {isTrialExpired ? "21-DAY TRIAL EXPIRED" : "SUBSCRIPTION LOCKED"}
           </span>
         </div>
 

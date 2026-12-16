@@ -5,6 +5,7 @@ import TenantFooter from "@/lib/TenantFooter";
 import AuthGate from "@/lib/AuthGate";
 import PWAInstallPrompt from "@/lib/PWAInstallPrompt";
 import SWRProvider from "@/lib/SWRProvider";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 const jakarta = Plus_Jakarta_Sans({
@@ -23,18 +24,18 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://library-ms-three.vercel.app"),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "LibraryOS • Modern Operating System for Study Libraries",
     template: "%s | LibraryOS",
   },
-  description: "Modern Operating System for Study Libraries, Seat Allocations & Dues Tracking",
+  description: SITE_DESCRIPTION,
   manifest: "/manifest.webmanifest",
-  applicationName: "LibraryOS",
+  applicationName: SITE_NAME,
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "LibraryOS",
+    title: SITE_NAME,
   },
   icons: {
     icon: [
@@ -52,9 +53,9 @@ export const metadata: Metadata = {
   },
   openGraph: {
     title: "LibraryOS • Modern Operating System for Study Libraries",
-    description: "Automate seat management, WhatsApp due fees alerts, and walk-in admissions for Indian study libraries.",
-    url: "https://library-ms-three.vercel.app",
-    siteName: "LibraryOS",
+    description: SITE_DESCRIPTION,
+    url: SITE_URL,
+    siteName: SITE_NAME,
     images: [
       {
         url: "/libraryos-logo.png",
@@ -69,7 +70,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary",
     title: "LibraryOS • Modern Operating System for Study Libraries",
-    description: "Automate seat management, WhatsApp due fees alerts, and walk-in admissions for Indian study libraries.",
+    description: SITE_DESCRIPTION,
     images: ["/libraryos-logo.png"],
   },
 };

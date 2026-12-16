@@ -210,7 +210,7 @@ function HeaderNavbarContent() {
                   </span>
                 ) : libInfo.isTrial ? (
                   <span className="text-[9px] font-bold px-2 py-0.2 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 whitespace-nowrap flex items-center gap-1 leading-normal">
-                    <span>⏳</span> 7-Day Trial ({libInfo.trialDaysLeft}d)
+                    <span>⏳</span> 21-Day Trial ({libInfo.trialDaysLeft}d)
                   </span>
                 ) : (
                   <span className="text-[9px] font-bold px-2 py-0.2 rounded-md bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 whitespace-nowrap leading-normal">
