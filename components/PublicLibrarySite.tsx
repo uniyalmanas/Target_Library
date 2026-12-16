@@ -299,9 +299,9 @@ export default function PublicLibrarySite({
   const heroBackgroundImage =
     config.hero_style === "gradient" && !config.hero_image
       ? null
-      : config.hero_image?.trim() ||
-        (config.hero_style === "photo" && customPhotos[0]) ||
-        "/images/hero-modern-hall.jpg";
+      : config.hero_image?.trim() && config.hero_image !== "/images/hero-modern-hall.jpg"
+      ? config.hero_image.trim()
+      : customPhotos[0] || config.hero_image?.trim() || "/images/hero-modern-hall.jpg";
 
   const heroTitle = config.selling_point?.trim()
     ? `${library.name} — ${config.selling_point.trim()}`

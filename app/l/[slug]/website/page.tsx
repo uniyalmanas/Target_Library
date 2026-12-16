@@ -118,7 +118,7 @@ export default function LibraryWebsiteBuilderPage({
 
   const [templateId, setTemplateId] = useState<WebsiteTemplateId>("modern_minimal");
   const [heroStyle, setHeroStyle] = useState<"gradient" | "photo">("photo");
-  const [heroImage, setHeroImage] = useState<string>("/images/hero-modern-hall.jpg");
+  const [heroImage, setHeroImage] = useState<string>("");
   const [accentColor, setAccentColor] = useState<string>("");
   const [targetStudents, setTargetStudents] = useState(STUDENT_PRESETS[0]);
   const [sellingPoint, setSellingPoint] = useState(SELLING_POINT_PRESETS[0]);
@@ -633,7 +633,33 @@ export default function LibraryWebsiteBuilderPage({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                {photos.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHeroStyle("photo");
+                      setHeroImage("");
+                    }}
+                    className={`group rounded-xl overflow-hidden border text-left transition cursor-pointer ${
+                      heroStyle === "photo" && (!heroImage || heroImage === "/images/hero-modern-hall.jpg")
+                        ? "border-indigo-500 ring-2 ring-indigo-500/40"
+                        : "border-panel-border hover:border-indigo-400/50"
+                    }`}
+                  >
+                    <div className="aspect-[16/10] w-full overflow-hidden bg-slate-900">
+                      <img
+                        src={photos[0]}
+                        alt="Own library photo"
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                      />
+                    </div>
+                    <div className="px-2 py-1.5 text-[10px] font-bold text-indigo-600 dark:text-indigo-400 truncate bg-background">
+                      My Library Photo
+                    </div>
+                  </button>
+                )}
+
                 {PRESET_HERO_BACKGROUNDS.map((bg) => {
                   const selected = heroStyle === "photo" && heroImage === bg.url;
                   return (
