@@ -270,7 +270,7 @@ export default function StickyNotesBoard({ slug }: { slug: string }) {
 
   return (
     <>
-      {/* Floating Sticky Notes Trigger Button */}
+      {/* Floating Sticky Notes Trigger Button (Compact Icon) */}
       <button
         type="button"
         onClick={() => {
@@ -278,13 +278,18 @@ export default function StickyNotesBoard({ slug }: { slug: string }) {
           setIsOpen(next);
           if (next) fetchNotes();
         }}
-        className="fixed bottom-4 right-4 z-50 flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-amber-950 font-extrabold text-[11px] shadow-lg border border-amber-500/60 transition active:scale-95 cursor-pointer"
-        title={isOpen ? "Close Sticky Notes" : "Open Librarian Sticky Notes"}
+        className="fixed bottom-4 right-4 z-50 flex items-center justify-center w-11 h-11 rounded-2xl bg-amber-400 hover:bg-amber-300 text-amber-950 shadow-lg border border-amber-500/60 transition active:scale-95 cursor-pointer"
+        title={isOpen ? "Close Sticky Notes" : "Sticky Notes"}
+        aria-label={isOpen ? "Close Sticky Notes" : "Open Librarian Sticky Notes"}
       >
-        <span className="text-sm">📝</span>
-        <span>Sticky Notes</span>
+        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M15.5 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z" />
+          <path d="M15 3v6h6" />
+          <path d="M8 13h8" />
+          <path d="M8 17h5" />
+        </svg>
         {openCount > 0 && (
-          <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-black leading-none">
+          <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-rose-600 text-white text-[10px] font-black leading-none shadow-sm">
             {openCount}
           </span>
         )}
