@@ -127,6 +127,7 @@ export interface WebsiteConfig {
   enabled?: boolean;
   template_id?: WebsiteTemplateId;
   hero_style?: "gradient" | "photo";
+  hero_image?: string;
   accent_color?: string;
   target_students?: string;
   selling_point?: string;

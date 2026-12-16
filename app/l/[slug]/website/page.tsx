@@ -2,7 +2,7 @@
 
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
-import PublicLibrarySite from "@/components/PublicLibrarySite";
+import PublicLibrarySite, { PRESET_HERO_BACKGROUNDS } from "@/components/PublicLibrarySite";
 import {
   WebsiteConfig,
   WebsiteTemplateId,
@@ -11,6 +11,20 @@ import {
   ShiftConfig,
 } from "@/lib/types";
 import { DEFAULT_SHIFTS } from "@/lib/tenant";
+
+const LOGO_CRESTS = [
+  { id: "crest_indigo", label: "Indigo Crest", icon: "🏛️", c1: "#4F46E5", c2: "#312E81" },
+  { id: "crest_emerald", label: "Emerald Study", icon: "📚", c1: "#059669", c2: "#064E3B" },
+  { id: "crest_amber", label: "Warm Gold", icon: "💡", c1: "#D97706", c2: "#78350F" },
+  { id: "crest_rose", label: "Rose Academy", icon: "🎓", c1: "#E11D48", c2: "#881337" },
+  { id: "crest_slate", label: "Obsidian Focus", icon: "⚡", c1: "#334155", c2: "#0F172A" },
+  { id: "crest_violet", label: "Scholar Tome", icon: "📖", c1: "#7C3AED", c2: "#4C1D95" },
+];
+
+function buildCrestLogoDataUrl(icon: string, c1: string, c2: string): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200"><defs><linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs><rect width="200" height="200" rx="44" fill="url(#g)"/><text x="50%" y="54%" font-size="96" text-anchor="middle" dominant-baseline="central">${icon}</text></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
 
 const TEMPLATES: { id: WebsiteTemplateId; name: string; desc: string; swatch: string }[] = [
   { id: "modern_minimal", name: "Bold Indigo & Rose", desc: "Vibrant electric indigo + rose hero", swatch: "bg-indigo-600" },
@@ -103,7 +117,8 @@ export default function LibraryWebsiteBuilderPage({
   const [shifts, setShifts] = useState<ShiftConfig[]>(DEFAULT_SHIFTS);
 
   const [templateId, setTemplateId] = useState<WebsiteTemplateId>("modern_minimal");
-  const [heroStyle, setHeroStyle] = useState<"gradient" | "photo">("gradient");
+  const [heroStyle, setHeroStyle] = useState<"gradient" | "photo">("photo");
+  const [heroImage, setHeroImage] = useState<string>("/images/hero-modern-hall.jpg");
   const [accentColor, setAccentColor] = useState<string>("");
   const [targetStudents, setTargetStudents] = useState(STUDENT_PRESETS[0]);
   const [sellingPoint, setSellingPoint] = useState(SELLING_POINT_PRESETS[0]);
@@ -154,6 +169,7 @@ export default function LibraryWebsiteBuilderPage({
         if (wc) {
           if (wc.template_id) setTemplateId(wc.template_id);
           if (wc.hero_style) setHeroStyle(wc.hero_style);
+          if (wc.hero_image) setHeroImage(wc.hero_image);
           if (wc.accent_color) setAccentColor(wc.accent_color);
           if (wc.target_students) setTargetStudents(wc.target_students);
           if (wc.selling_point) setSellingPoint(wc.selling_point);
@@ -242,10 +258,24 @@ export default function LibraryWebsiteBuilderPage({
     );
   };
 
+  const handleLogoFile = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    try {
+      const compressed = await compressImageToDataUrl(files[0], 320, 0.85);
+      setLibraryLogo(compressed);
+    } catch (err: unknown) {
+      setFeedback({
+        type: "error",
+        message: err instanceof Error ? err.message : "Failed to process logo image",
+      });
+    }
+  };
+
   const liveConfig: WebsiteConfig = {
     enabled: true,
     template_id: templateId,
     hero_style: heroStyle,
+    hero_image: heroStyle === "photo" ? heroImage.trim() || undefined : undefined,
     accent_color: accentColor.trim() || undefined,
     target_students: targetStudents,
     selling_point: sellingPoint,
@@ -275,7 +305,10 @@ export default function LibraryWebsiteBuilderPage({
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
-        body: JSON.stringify({ website_config: liveConfig }),
+        body: JSON.stringify({
+          logo_url: libraryLogo,
+          website_config: liveConfig,
+        }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -471,9 +504,67 @@ export default function LibraryWebsiteBuilderPage({
             </div>
           </div>
 
-          {/* 2. Color Mood, Custom Accent & Hero Style */}
-          <div className="bg-card-bg border border-panel-border rounded-2xl p-5 space-y-4">
-            <h2 className="text-sm font-extrabold text-text-main">2. Color Mood &amp; Hero Style</h2>
+          {/* 2. Brand Logo, Color Mood & Hero Background */}
+          <div className="bg-card-bg border border-panel-border rounded-2xl p-5 space-y-5">
+            <h2 className="text-sm font-extrabold text-text-main">2. Library Logo, Theme &amp; Hero Background</h2>
+
+            {/* Library Logo Picker */}
+            <div className="space-y-2.5 pb-4 border-b border-panel-border">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-text-muted">Library Logo / Crest</span>
+                <div className="flex items-center gap-2">
+                  <label className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold cursor-pointer transition">
+                    Upload Logo
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => handleLogoFile(e.target.files)}
+                    />
+                  </label>
+                  {libraryLogo && (
+                    <button
+                      type="button"
+                      onClick={() => setLibraryLogo(null)}
+                      className="px-2.5 py-1.5 rounded-xl border border-panel-border text-[11px] font-semibold text-text-muted hover:text-rose-500 cursor-pointer"
+                    >
+                      Use Initials
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="flex items-center gap-3 flex-wrap">
+                <div className="w-12 h-12 rounded-2xl border border-panel-border overflow-hidden flex items-center justify-center bg-indigo-600 text-white font-black text-sm shrink-0">
+                  {libraryLogo ? (
+                    <img src={libraryLogo} alt="Library logo" className="w-full h-full object-cover" />
+                  ) : (
+                    (libraryName || slug).slice(0, 2).toUpperCase()
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {LOGO_CRESTS.map((crest) => {
+                    const url = buildCrestLogoDataUrl(crest.icon, crest.c1, crest.c2);
+                    return (
+                      <button
+                        type="button"
+                        key={crest.id}
+                        title={crest.label}
+                        onClick={() => setLibraryLogo(url)}
+                        className={`w-10 h-10 rounded-xl overflow-hidden border transition cursor-pointer ${
+                          libraryLogo === url
+                            ? "border-indigo-500 ring-2 ring-indigo-500/40 scale-105"
+                            : "border-panel-border hover:scale-105"
+                        }`}
+                      >
+                        <img src={url} alt={crest.label} className="w-full h-full object-cover" />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Color Theme Picker */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {TEMPLATES.map((tpl) => (
                 <button
@@ -495,68 +586,108 @@ export default function LibraryWebsiteBuilderPage({
               ))}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-panel-border">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-text-muted">Hero Style:</span>
-                <button
-                  type="button"
-                  onClick={() => setHeroStyle("gradient")}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer ${
-                    heroStyle === "gradient"
-                      ? "bg-indigo-600 text-white border-indigo-600"
-                      : "bg-background border-panel-border text-text-muted"
-                  }`}
-                >
-                  🌈 Gradient
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setHeroStyle("photo")}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer ${
-                    heroStyle === "photo"
-                      ? "bg-indigo-600 text-white border-indigo-600"
-                      : "bg-background border-panel-border text-text-muted"
-                  }`}
-                >
-                  🖼️ First Photo Banner
-                </button>
+            {/* Hero Background Image Presets */}
+            <div className="space-y-2.5 pt-2 border-t border-panel-border">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-xs font-bold text-text-muted">Hero Background Style</span>
+                <div className="flex items-center gap-2">
+                  <label className="text-xs font-semibold text-text-muted">Brand Accent:</label>
+                  <input
+                    type="color"
+                    value={accentColor || "#4f46e5"}
+                    onChange={(e) => setAccentColor(e.target.value)}
+                    className="w-7 h-7 rounded cursor-pointer border border-panel-border"
+                  />
+                  {accentColor && (
+                    <button
+                      type="button"
+                      onClick={() => setAccentColor("")}
+                      className="text-[10px] text-text-muted hover:underline cursor-pointer"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
               </div>
 
-              <div className="flex items-center gap-2">
-                <label className="text-xs font-semibold text-text-muted">Brand Accent:</label>
-                <input
-                  type="color"
-                  value={accentColor || "#4f46e5"}
-                  onChange={(e) => setAccentColor(e.target.value)}
-                  className="w-7 h-7 rounded cursor-pointer border border-panel-border"
-                />
-                {accentColor && (
-                  <button
-                    type="button"
-                    onClick={() => setAccentColor("")}
-                    className="text-[10px] text-text-muted hover:underline cursor-pointer"
-                  >
-                    Reset
-                  </button>
-                )}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {PRESET_HERO_BACKGROUNDS.map((bg) => {
+                  const selected = heroStyle === "photo" && heroImage === bg.url;
+                  return (
+                    <button
+                      type="button"
+                      key={bg.id}
+                      onClick={() => {
+                        setHeroStyle("photo");
+                        setHeroImage(bg.url);
+                      }}
+                      className={`group rounded-xl overflow-hidden border text-left transition cursor-pointer ${
+                        selected
+                          ? "border-indigo-500 ring-2 ring-indigo-500/40"
+                          : "border-panel-border hover:border-indigo-400/50"
+                      }`}
+                    >
+                      <div className="aspect-[16/10] w-full overflow-hidden bg-slate-900">
+                        <img
+                          src={bg.url}
+                          alt={bg.label}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                        />
+                      </div>
+                      <div className="px-2 py-1.5 text-[10px] font-bold text-text-main truncate bg-background">
+                        {bg.label}
+                      </div>
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHeroStyle("gradient");
+                    setHeroImage("");
+                  }}
+                  className={`rounded-xl overflow-hidden border text-left transition cursor-pointer flex flex-col justify-between ${
+                    heroStyle === "gradient"
+                      ? "border-indigo-500 ring-2 ring-indigo-500/40"
+                      : "border-panel-border hover:border-indigo-400/50"
+                  }`}
+                >
+                  <div className="aspect-[16/10] w-full bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 flex items-center justify-center text-[10px] font-bold text-white/80">
+                    Gradient
+                  </div>
+                  <div className="px-2 py-1.5 text-[10px] font-bold text-text-main truncate bg-background">
+                    Clean Minimal
+                  </div>
+                </button>
               </div>
             </div>
           </div>
 
           {/* 3. Direct Photo Upload + URL */}
           <div className="bg-card-bg border border-panel-border rounded-2xl p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-extrabold text-text-main">3. Library Photos ({photos.length}/8)</h2>
-              <label className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer transition">
-                {uploadingPhotos ? "Compressing..." : "📷 Upload From Phone / PC"}
-                <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  className="hidden"
-                  onChange={(e) => handlePhotoFiles(e.target.files)}
-                />
-              </label>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <h2 className="text-sm font-extrabold text-text-main">3. Library Gallery ({photos.length}/8)</h2>
+              <div className="flex items-center gap-2">
+                {photos.length === 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setPhotos(PRESET_HERO_BACKGROUNDS.map((b) => b.url))}
+                    className="px-3 py-1.5 rounded-xl border border-panel-border bg-background hover:bg-neutral-500/10 text-[11px] font-bold text-text-main cursor-pointer transition"
+                  >
+                    + Load 3 Presets
+                  </button>
+                )}
+                <label className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer transition">
+                  {uploadingPhotos ? "Compressing..." : "📷 Upload Photos"}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    className="hidden"
+                    onChange={(e) => handlePhotoFiles(e.target.files)}
+                  />
+                </label>
+              </div>
             </div>
 
             <div className="flex gap-2">
