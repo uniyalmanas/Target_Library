@@ -33,7 +33,7 @@ function cleanTextForSpeech(raw: string): string {
     .replace(/₹\s*(\d+)/g, "$1 rupees ")
     .replace(/\s+/g, " ")
     .trim()
-    .slice(0, 320);
+    .slice(0, 200);
 }
 
 export async function POST(req: Request) {
