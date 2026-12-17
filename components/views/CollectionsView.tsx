@@ -356,7 +356,7 @@ export function CollectionsContent({ tenantSlug }: { tenantSlug?: string }) {
       p.student_id,
       p.student_name,
       p.student_phone ? `="${p.student_phone}"` : "",
-      p.seat_number,
+      p.shift_type === "floating" || p.seat_number === 9999 || p.seat_number === 0 ? "Floating" : p.seat_number,
       p.subscription_type === "full_day" ? "Full Day" : "Half Day",
       getShiftDisplayLabel(p.shift_type, p.subscription_type, shiftsConfig.length > 0 ? shiftsConfig : DEFAULT_SHIFTS),
       p.has_sheet ? "Yes" : "No",
@@ -694,7 +694,7 @@ export function CollectionsContent({ tenantSlug }: { tenantSlug?: string }) {
                             )}
                           </td>
                           <td className="py-3 px-4 font-semibold">
-                            {p.seat_number === 9999 ? "Floating" : `#${p.seat_number}`}
+                            {p.shift_type === "floating" || p.seat_number === 9999 || p.seat_number === 0 ? "Floating" : `#${p.seat_number}`}
                           </td>
                           <td className="py-3 px-4">
                             <span
