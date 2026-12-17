@@ -331,26 +331,10 @@ export async function POST(req: Request) {
         }
 
         if (memberError) {
-          // Check if the custom student_id is already owned by another library
-          const { data: globalHit } = await supabase
-            .from("members")
-            .select("student_id, library_id")
-            .eq("student_id", resolvedStudentId)
-            .maybeSingle();
-
-          if (globalHit && globalHit.library_id !== libraryId) {
-            return NextResponse.json(
-              {
-                error: `Student ID #${resolvedStudentId} is already assigned in another library. Leave Student ID blank to auto-generate a unique ID for your library.`,
-              },
-              { status: 409 }
-            );
-          }
-
-          // If inserting with custom student_id failed for another reason, retry auto-generating student_id
+          // If inserting with custom student_id failed, retry auto-generating per-library student_id
           const fallbackData = { ...memberData };
           delete fallbackData.student_id;
-          const retryAuto = await supabase.from("members").insert(fallbackData).select().single();
+          const retryAuto = await insertWithSequenceRecovery("members", "student_id", fallbackData);
           if (retryAuto.data) {
             resolvedStudentId = retryAuto.data.student_id;
           } else {
@@ -636,34 +620,23 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ ok: true, receipt: { receipt_no, is_vacated: true } });
   }
 
-  // 1. Fetch details of target receipt to identify student, library & seat for cascading vacate
+  const auth = requireStaff(req, slug || undefined);
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error || "Staff authorization required to vacate seat." }, { status: auth.status || 401 });
+  }
+
+  const libraryId = await resolveLibraryId(slug, auth.session);
+
+  // 1. Fetch details of target receipt strictly within this library
   const { data: targetReceipt, error: fetchError } = await supabase
     .from("receipts")
     .select("receipt_no, student_id, seat_id, library_id, start_date, end_date")
     .eq("receipt_no", receipt_no)
+    .eq("library_id", libraryId)
     .maybeSingle();
 
   if (fetchError || !targetReceipt) {
     return NextResponse.json({ error: "Receipt not found" }, { status: 404 });
-  }
-
-  let ownerSlug: string | undefined;
-  if (targetReceipt.library_id) {
-    const { data: libData } = await supabase
-      .from("libraries")
-      .select("slug")
-      .eq("id", targetReceipt.library_id)
-      .maybeSingle();
-    if (libData) ownerSlug = libData.slug;
-  }
-
-  if (slug && ownerSlug && slug.toLowerCase() !== ownerSlug.toLowerCase()) {
-    return NextResponse.json({ error: "Access denied. Receipt belongs to another library." }, { status: 403 });
-  }
-
-  const auth = requireStaff(req, ownerSlug || slug);
-  if (!auth.authorized) {
-    return NextResponse.json({ error: auth.error || "Staff authorization required to vacate seat." }, { status: auth.status || 401 });
   }
 
   const yesterdayStr = computeEndDate(getTodayIST(), -1);
@@ -680,6 +653,7 @@ export async function PATCH(req: Request) {
     .from("receipts")
     .update({ is_vacated: true, end_date: yesterdayStr })
     .eq("receipt_no", receipt_no)
+    .eq("library_id", libraryId)
     .select()
     .single();
 
@@ -688,6 +662,7 @@ export async function PATCH(req: Request) {
       .from("receipts")
       .update({ end_date: yesterdayStr })
       .eq("receipt_no", receipt_no)
+      .eq("library_id", libraryId)
       .select()
       .single();
     data = fallback.data;
@@ -700,14 +675,15 @@ export async function PATCH(req: Request) {
 
   // 3. Cascade Vacate: Also mark all other prior/active receipts for this student on this seat as vacated!
   // Uses .neq("is_vacated", true) so legacy rows with is_vacated IS NULL are also vacated.
-  if (targetReceipt?.student_id && targetReceipt?.seat_id) {
-    const { error: cascadeErr } = await supabase
-      .from("receipts")
-      .update({ is_vacated: true, end_date: yesterdayStr })
-      .eq("student_id", targetReceipt.student_id)
-      .eq("seat_id", targetReceipt.seat_id)
-      .neq("receipt_no", receipt_no)
-      .neq("is_vacated", true);
+    if (targetReceipt?.student_id && targetReceipt?.seat_id) {
+      const { error: cascadeErr } = await supabase
+        .from("receipts")
+        .update({ is_vacated: true, end_date: yesterdayStr })
+        .eq("library_id", libraryId)
+        .eq("student_id", targetReceipt.student_id)
+        .eq("seat_id", targetReceipt.seat_id)
+        .neq("receipt_no", receipt_no)
+        .neq("is_vacated", true);
     if (cascadeErr) {
       return NextResponse.json(
         { error: `Seat vacated, but failed to clear older receipts: ${cascadeErr.message}` },
@@ -759,30 +735,23 @@ export async function PUT(req: Request) {
       return NextResponse.json({ error: "Missing receipt_no" }, { status: 400 });
     }
 
-    // Fetch existing receipt
+    const auth = requireStaff(req, slug || undefined);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error || "Staff or owner authorization required to edit receipts." }, { status: auth.status || 401 });
+    }
+
+    const libraryId = await resolveLibraryId(slug, auth.session);
+
+    // Fetch existing receipt strictly within this library
     const { data: existingReceipt, error: fetchError } = await supabase
       .from("receipts")
       .select("*, members(student_id, name, phone)")
       .eq("receipt_no", receipt_no)
+      .eq("library_id", libraryId)
       .single();
 
     if (fetchError || !existingReceipt) {
       return NextResponse.json({ error: "Receipt not found" }, { status: 404 });
-    }
-
-    let ownerSlug: string | undefined;
-    if (existingReceipt.library_id) {
-      const { data: libData } = await supabase.from("libraries").select("slug").eq("id", existingReceipt.library_id).maybeSingle();
-      if (libData) ownerSlug = libData.slug;
-    }
-
-    if (slug && ownerSlug && slug.toLowerCase() !== ownerSlug.toLowerCase()) {
-      return NextResponse.json({ error: "Access denied. Receipt belongs to another library." }, { status: 403 });
-    }
-
-    const auth = requireStaff(req, ownerSlug || slug);
-    if (!auth.authorized) {
-      return NextResponse.json({ error: auth.error || "Staff or owner authorization required to edit receipts." }, { status: auth.status || 401 });
     }
 
     const receiptLibId = existingReceipt.library_id || DEFAULT_LIBRARY_ID;
@@ -924,7 +893,8 @@ export async function PUT(req: Request) {
             await supabase
               .from("members")
               .update(memberUpdates)
-              .eq("student_id", existingReceipt.student_id);
+              .eq("student_id", existingReceipt.student_id)
+              .eq("library_id", receiptLibId);
           }
         }
       } catch {
@@ -956,6 +926,7 @@ export async function PUT(req: Request) {
       .from("receipts")
       .update(updateReceiptData)
       .eq("receipt_no", receipt_no)
+      .eq("library_id", receiptLibId)
       .select()
       .single();
 
@@ -972,6 +943,7 @@ export async function PUT(req: Request) {
         .from("receipts")
         .update(updateReceiptData)
         .eq("receipt_no", receipt_no)
+        .eq("library_id", receiptLibId)
         .select()
         .single();
       if (retry.error && (retry.error.code === "42703" || retry.error.message?.includes("payment_mode"))) {
@@ -980,6 +952,7 @@ export async function PUT(req: Request) {
           .from("receipts")
           .update(updateReceiptData)
           .eq("receipt_no", receipt_no)
+          .eq("library_id", receiptLibId)
           .select()
           .single();
       }
@@ -1092,31 +1065,12 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: "Missing receipt_no" }, { status: 400 });
     }
 
-    // Resolve tenant library ownership from the receipt itself (never trust caller's slug alone)
-    const { data: recData } = await supabase
-      .from("receipts")
-      .select("library_id")
-      .eq("receipt_no", receipt_no)
-      .maybeSingle();
-
-    if (!recData) {
-      return NextResponse.json({ error: `Receipt #${receipt_no} not found.` }, { status: 404 });
-    }
-
-    let ownerSlug: string | undefined;
-    if (recData.library_id) {
-      const { data: libData } = await supabase.from("libraries").select("slug").eq("id", recData.library_id).maybeSingle();
-      if (libData) ownerSlug = libData.slug;
-    }
-
-    if (slugParam && ownerSlug && slugParam.toLowerCase() !== ownerSlug.toLowerCase()) {
-      return NextResponse.json({ error: "Access denied. Receipt belongs to another library." }, { status: 403 });
-    }
-
-    const auth = requireStaff(req, ownerSlug || slugParam || undefined);
+    const auth = requireStaff(req, slugParam || undefined);
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error || "Staff or owner authorization required to cancel/delete receipts." }, { status: auth.status || 401 });
     }
+
+    const libraryId = await resolveLibraryId(slugParam, auth.session);
 
     const yesterdayStr = computeEndDate(getTodayIST(), -1);
 
@@ -1140,6 +1094,7 @@ export async function DELETE(req: Request) {
         deleted_at: new Date().toISOString(),
       })
       .eq("receipt_no", receipt_no)
+      .eq("library_id", libraryId)
       .select()
       .maybeSingle();
 
@@ -1151,6 +1106,7 @@ export async function DELETE(req: Request) {
           end_date: yesterdayStr,
         })
         .eq("receipt_no", receipt_no)
+        .eq("library_id", libraryId)
         .select()
         .maybeSingle();
       updated = fallback.data;
@@ -1173,6 +1129,7 @@ export async function DELETE(req: Request) {
       const { error: cascadeErr } = await supabase
         .from("receipts")
         .update({ is_vacated: true, end_date: yesterdayStr })
+        .eq("library_id", libraryId)
         .eq("student_id", updated.student_id)
         .eq("seat_id", updated.seat_id)
         .neq("receipt_no", receipt_no)

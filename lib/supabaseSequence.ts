@@ -21,9 +21,13 @@ export async function insertWithSequenceRecovery<T = any>(
     (res.error.code === "23505" || res.error.message?.includes(`${table}_pkey`))
   ) {
     for (let attempt = 0; attempt < 3; attempt++) {
-      const { data: maxRow } = await supabase
+      let maxQuery = supabase
         .from(table)
-        .select(pkColumn)
+        .select(pkColumn);
+      if (payload.library_id) {
+        maxQuery = maxQuery.eq("library_id", payload.library_id);
+      }
+      const { data: maxRow } = await maxQuery
         .order(pkColumn, { ascending: false })
         .limit(1)
         .maybeSingle();

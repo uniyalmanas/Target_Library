@@ -126,7 +126,8 @@ export default function EditReceiptModal({
       const session = getStoredSession();
       const headers: Record<string, string> = {};
       if (session?.token) headers["Authorization"] = `Bearer ${session.token}`;
-      fetch(`/api/members/${parsed}`, { headers })
+      const activeSlug = slug || session?.librarySlug || "target-library";
+      fetch(`/api/members/${parsed}?slug=${encodeURIComponent(activeSlug)}`, { headers })
         .then(async (r) => {
           if (r.ok) {
             const d = await r.json();
@@ -262,7 +263,7 @@ export default function EditReceiptModal({
         const idRes = await fetch(`/api/members/${receipt.student_id}`, {
           method: "PATCH",
           headers: idHeaders,
-          body: JSON.stringify({ new_student_id: parsedNewId }),
+          body: JSON.stringify({ new_student_id: parsedNewId, slug: slug || session?.librarySlug }),
         });
         const idData = await idRes.json();
         if (!idRes.ok) {
@@ -337,7 +338,7 @@ export default function EditReceiptModal({
         const idRes = await fetch(`/api/members/${receipt.student_id}`, {
           method: "PATCH",
           headers: idHeaders,
-          body: JSON.stringify({ new_student_id: parsedNewId }),
+          body: JSON.stringify({ new_student_id: parsedNewId, slug: slug || session?.librarySlug }),
         });
         const idData = await idRes.json();
         if (!idRes.ok) {

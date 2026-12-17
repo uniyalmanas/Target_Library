@@ -2,7 +2,7 @@ import { getTodayIST } from "@/lib/dates";
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { generateDueFeeWhatsAppMessage } from "@/lib/upi";
-import { getLibraryBySlug, getLibrarySettings, DEFAULT_LIBRARY_ID, DEFAULT_SHIFTS } from "@/lib/tenant";
+import { getLibraryBySlug, getLibrarySettings, resolveLibraryId, DEFAULT_LIBRARY_ID, DEFAULT_SHIFTS } from "@/lib/tenant";
 import { getShiftDisplayLabel } from "@/lib/shifts";
 import { requireStaff } from "@/lib/serverAuth";
 
@@ -16,7 +16,14 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Missing receipt_no" }, { status: 400 });
     }
 
-    // Fetch receipt, member and seat info
+    const auth = requireStaff(req, slug || undefined);
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error || "Staff authorization required to dispatch notifications" }, { status: auth.status || 401 });
+    }
+
+    const libraryId = await resolveLibraryId(slug, auth.session);
+
+    // Fetch receipt, member and seat info strictly within this library
     let { data: receipt, error: fetchError } = await supabase
       .from("receipts")
       .select(`
@@ -33,6 +40,7 @@ export async function POST(req: Request) {
         seats (seat_number)
       `)
       .eq("receipt_no", receipt_no)
+      .eq("library_id", libraryId)
       .single();
 
     if (fetchError && (fetchError.code === "42703" || fetchError.message?.includes("payment_mode") || fetchError.message?.includes("library_id"))) {
@@ -50,6 +58,7 @@ export async function POST(req: Request) {
           seats (seat_number)
         `)
         .eq("receipt_no", receipt_no)
+        .eq("library_id", libraryId)
         .single();
       receipt = retry.data as any;
       fetchError = retry.error;
@@ -57,26 +66,6 @@ export async function POST(req: Request) {
 
     if (fetchError || !receipt) {
       return NextResponse.json({ error: fetchError?.message || "Receipt not found" }, { status: 404 });
-    }
-
-    // Resolve tenant slug from the receipt itself (never trust caller's slug alone)
-    let ownerSlug: string | undefined;
-    if ((receipt as any).library_id) {
-      const { data: libData } = await supabase
-        .from("libraries")
-        .select("slug")
-        .eq("id", (receipt as any).library_id)
-        .maybeSingle();
-      if (libData) ownerSlug = libData.slug;
-    }
-
-    if (slug && ownerSlug && slug.toLowerCase() !== ownerSlug.toLowerCase()) {
-      return NextResponse.json({ error: "Access denied. Receipt belongs to another library." }, { status: 403 });
-    }
-
-    const auth = requireStaff(req, ownerSlug || slug);
-    if (!auth.authorized) {
-      return NextResponse.json({ error: auth.error || "Staff authorization required to dispatch notifications" }, { status: auth.status || 401 });
     }
 
     const member = receipt.members as any;

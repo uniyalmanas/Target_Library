@@ -2,7 +2,7 @@
 import { getTodayIST } from "@/lib/dates";
 
 import { useEffect, useState, Suspense } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import EditReceiptModal from "@/lib/EditReceiptModal";
 import LibraryLogo from "@/lib/LibraryLogo";
@@ -14,6 +14,8 @@ import { computeFeeVariance } from "@/lib/feeVariance";
 
 function ReceiptDetails() {
   const params = useParams();
+  const searchParams = useSearchParams();
+  const slugParam = searchParams.get("slug");
   const id = params.id as string;
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<any>(null);
@@ -32,7 +34,10 @@ function ReceiptDetails() {
   useEffect(() => {
     async function fetchReceipt() {
       try {
-        const res = await fetch(`/api/receipts/${encodeURIComponent(id)}`, {
+        const apiUrl = slugParam
+          ? `/api/receipts/${encodeURIComponent(id)}?slug=${encodeURIComponent(slugParam)}`
+          : `/api/receipts/${encodeURIComponent(id)}`;
+        const res = await fetch(apiUrl, {
           cache: "no-store",
         });
         if (!res.ok) {

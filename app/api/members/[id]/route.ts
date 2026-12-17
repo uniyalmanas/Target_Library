@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { requireStaff, requireOwner } from "@/lib/serverAuth";
+import { resolveLibraryId } from "@/lib/tenant";
 import { logAuditEvent } from "@/lib/auditLog";
 
 export const dynamic = "force-dynamic";
@@ -10,52 +11,45 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+  const { searchParams } = new URL(req.url);
+  const slug = searchParams.get("slug");
 
-  // Retrieve member first to resolve tenant for strict RBAC check
+  const auth = requireStaff(req, slug || undefined);
+  if (!auth.authorized) {
+    return NextResponse.json({ error: auth.error || "Authentication required" }, { status: auth.status || 401 });
+  }
+
+  const libraryId = await resolveLibraryId(slug, auth.session);
+
   const { data: member, error: memberError } = await supabase
     .from("members")
     .select("*")
     .eq("student_id", id)
+    .eq("library_id", libraryId)
     .single();
 
   if (memberError || !member) {
     return NextResponse.json({ error: memberError?.message || "Member not found" }, { status: 404 });
   }
 
-  let library = null;
-  let settings = null;
-  let librarySlug: string | undefined;
-
-  if (member?.library_id) {
-    const { data: lib } = await supabase
+  const [{ data: library }, { data: settings }] = await Promise.all([
+    supabase
       .from("libraries")
       .select("id, name, slug, city")
-      .eq("id", member.library_id)
-      .maybeSingle();
-    library = lib;
-    librarySlug = lib?.slug;
-
-    const { data: sett } = await supabase
+      .eq("id", libraryId)
+      .maybeSingle(),
+    supabase
       .from("library_settings")
       .select("shifts_config")
-      .eq("library_id", member.library_id)
-      .maybeSingle();
-    settings = sett;
-  }
+      .eq("library_id", libraryId)
+      .maybeSingle(),
+  ]);
 
-  const auth = requireStaff(req, librarySlug);
-  if (!auth.authorized) {
-    return NextResponse.json({ error: auth.error || "Authentication required" }, { status: auth.status || 401 });
-  }
-
-  let receiptsQuery = supabase
+  const { data: receipts, error: receiptsError } = await supabase
     .from("receipts")
     .select("*, seats(seat_number)")
-    .eq("student_id", id);
-  if (member.library_id) {
-    receiptsQuery = receiptsQuery.eq("library_id", member.library_id);
-  }
-  const { data: receipts, error: receiptsError } = await receiptsQuery
+    .eq("student_id", id)
+    .eq("library_id", libraryId)
     .order("start_date", { ascending: false });
 
   if (receiptsError) {
@@ -82,6 +76,19 @@ export async function PATCH(
     }
 
     const body = await req.json();
+    const { searchParams } = new URL(req.url);
+    const slug = (typeof body?.slug === "string" && body.slug.trim()) ? body.slug.trim() : searchParams.get("slug");
+
+    const auth = requireOwner(req, slug || undefined);
+    if (!auth.authorized) {
+      return NextResponse.json(
+        { error: auth.error || "Only the Library Owner can edit Student IDs." },
+        { status: auth.status || 403 }
+      );
+    }
+
+    const libraryId = await resolveLibraryId(slug, auth.session);
+
     const newId = Number(body?.new_student_id);
     if (!Number.isInteger(newId) || newId <= 0) {
       return NextResponse.json({ error: "New Student ID must be a positive whole number." }, { status: 400 });
@@ -91,39 +98,23 @@ export async function PATCH(
       .from("members")
       .select("*")
       .eq("student_id", oldId)
+      .eq("library_id", libraryId)
       .single();
 
     if (memberError || !oldMember) {
       return NextResponse.json({ error: "Member not found." }, { status: 404 });
     }
 
-    let librarySlug: string | undefined;
-    if (oldMember.library_id) {
-      const { data: lib } = await supabase
-        .from("libraries")
-        .select("slug")
-        .eq("id", oldMember.library_id)
-        .maybeSingle();
-      librarySlug = lib?.slug;
-    }
-
-    const auth = requireOwner(req, librarySlug);
-    if (!auth.authorized) {
-      return NextResponse.json(
-        { error: auth.error || "Only the Library Owner can edit Student IDs." },
-        { status: auth.status || 403 }
-      );
-    }
-
     if (newId === oldId) {
       return NextResponse.json({ success: true, old_student_id: oldId, new_student_id: newId });
     }
 
-    // Ensure no two members ever share the same student_id
+    // Ensure no two members in THIS library share the same student_id
     const { data: conflict } = await supabase
       .from("members")
       .select("student_id, name")
       .eq("student_id", newId)
+      .eq("library_id", libraryId)
       .maybeSingle();
 
     if (conflict) {
@@ -146,30 +137,24 @@ export async function PATCH(
     }
 
     // 2. Re-link all receipts in this library to new student_id
-    let recUpd = supabase
+    const { error: recErr } = await supabase
       .from("receipts")
       .update({ student_id: newId })
-      .eq("student_id", oldId);
-    if (oldMember.library_id) {
-      recUpd = recUpd.eq("library_id", oldMember.library_id);
-    }
-    const { error: recErr } = await recUpd;
+      .eq("student_id", oldId)
+      .eq("library_id", libraryId);
     if (recErr) {
       // Rollback new row
-      await supabase.from("members").delete().eq("student_id", newId);
+      await supabase.from("members").delete().eq("student_id", newId).eq("library_id", libraryId);
       return NextResponse.json({ error: recErr.message }, { status: 500 });
     }
 
     // 3. Re-link any library notes in this library
     try {
-      let noteUpd = supabase
+      await supabase
         .from("library_notes")
         .update({ student_id: newId })
-        .eq("student_id", oldId);
-      if (oldMember.library_id) {
-        noteUpd = noteUpd.eq("library_id", oldMember.library_id);
-      }
-      await noteUpd;
+        .eq("student_id", oldId)
+        .eq("library_id", libraryId);
     } catch {
       // Ignore if table not present
     }
@@ -178,7 +163,8 @@ export async function PATCH(
     const { error: delErr } = await supabase
       .from("members")
       .delete()
-      .eq("student_id", oldId);
+      .eq("student_id", oldId)
+      .eq("library_id", libraryId);
     if (delErr) {
       return NextResponse.json({ error: delErr.message }, { status: 500 });
     }
@@ -188,7 +174,8 @@ export async function PATCH(
       const { error: phErr } = await supabase
         .from("members")
         .update({ phone: savedPhone })
-        .eq("student_id", newId);
+        .eq("student_id", newId)
+        .eq("library_id", libraryId);
       if (phErr) {
         return NextResponse.json({ error: phErr.message }, { status: 500 });
       }

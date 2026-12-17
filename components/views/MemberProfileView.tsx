@@ -53,7 +53,8 @@ export function MemberProfileContent({
       const s = getStoredSession();
       const headers: Record<string, string> = {};
       if (s?.token) headers["Authorization"] = `Bearer ${s.token}`;
-      fetch(`/api/members/${parsed}`, { headers })
+      const activeSlug = tenantSlug || slugFromQuery || data?.library?.slug || s?.librarySlug || "target-library";
+      fetch(`/api/members/${parsed}?slug=${encodeURIComponent(activeSlug)}`, { headers })
         .then(async (r) => {
           if (r.ok) {
             const d = await r.json();
@@ -75,11 +76,14 @@ export function MemberProfileContent({
 
   useEffect(() => {
     if (id) {
-      fetch(`/api/members/${id}`)
+      const s = getStoredSession();
+      const activeSlug = tenantSlug || slugFromQuery || s?.librarySlug;
+      const url = activeSlug ? `/api/members/${id}?slug=${encodeURIComponent(activeSlug)}` : `/api/members/${id}`;
+      fetch(url)
         .then((r) => r.json())
         .then(setData);
     }
-  }, [id]);
+  }, [id, tenantSlug, slugFromQuery]);
 
   if (!data) return <p className="text-neutral-400 text-center py-10">Loading member profile...</p>;
   if (!data.member) return <p className="text-rose-400 text-center py-10">Member not found.</p>;
@@ -123,7 +127,7 @@ export function MemberProfileContent({
       const res = await fetch(`/api/members/${member.student_id}`, {
         method: "PATCH",
         headers: reqHeaders,
-        body: JSON.stringify({ new_student_id: parsed }),
+        body: JSON.stringify({ new_student_id: parsed, slug }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -185,11 +189,11 @@ export function MemberProfileContent({
       const res = await fetch("/api/receipts", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ receipt_no }),
+        body: JSON.stringify({ receipt_no, slug }),
       });
       if (res.ok) {
         // Refetch member details
-        const r = await fetch(`/api/members/${id}`);
+        const r = await fetch(`/api/members/${id}?slug=${encodeURIComponent(slug)}`);
         const updated = await r.json();
         setData(updated);
       } else {

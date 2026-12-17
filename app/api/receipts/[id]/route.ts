@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
-import { requireStaff } from "@/lib/serverAuth";
+import { requireStaff, getSession } from "@/lib/serverAuth";
+import { getLibraryBySlug } from "@/lib/tenant";
 import { sortShiftsChronologically } from "@/lib/shifts";
 import { checkSharedRateLimit, recordSharedFailedAttempt, getClientIp } from "@/lib/rateLimit";
 
@@ -13,12 +14,29 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
+    const { searchParams } = new URL(req.url);
+    const slug = searchParams.get("slug");
     const receiptNo = Number(id);
     if (!id || Number.isNaN(receiptNo)) {
       return NextResponse.json({ error: "Invalid receipt number" }, { status: 400 });
     }
 
-    let { data: receipt, error } = await supabase
+    let filterLibraryId: string | null = null;
+    if (slug) {
+      try {
+        const lib = await getLibraryBySlug(slug);
+        filterLibraryId = lib.id;
+      } catch {
+        return NextResponse.json({ error: "Library not found" }, { status: 404 });
+      }
+    } else {
+      const session = getSession(req);
+      if (session?.libraryId) {
+        filterLibraryId = session.libraryId;
+      }
+    }
+
+    let receiptQuery = supabase
       .from("receipts")
       .select(`
         receipt_no,
@@ -35,8 +53,13 @@ export async function GET(
         members (student_id, name, phone, aadhar_no),
         seats (seat_number)
       `)
-      .eq("receipt_no", receiptNo)
-      .single();
+      .eq("receipt_no", receiptNo);
+
+    if (filterLibraryId) {
+      receiptQuery = receiptQuery.eq("library_id", filterLibraryId);
+    }
+
+    let { data: receipt, error } = await receiptQuery.single();
 
     if (
       error &&
@@ -45,7 +68,7 @@ export async function GET(
         error.message?.includes("payment_mode") ||
         error.message?.includes("library_id"))
     ) {
-      const retry = await supabase
+      let retryQuery = supabase
         .from("receipts")
         .select(`
           receipt_no,
@@ -60,8 +83,11 @@ export async function GET(
           members (student_id, name, phone),
           seats (seat_number)
         `)
-        .eq("receipt_no", receiptNo)
-        .single();
+        .eq("receipt_no", receiptNo);
+      if (filterLibraryId) {
+        retryQuery = retryQuery.eq("library_id", filterLibraryId);
+      }
+      const retry = await retryQuery.single();
       receipt = retry.data as typeof receipt;
       error = retry.error;
     }
