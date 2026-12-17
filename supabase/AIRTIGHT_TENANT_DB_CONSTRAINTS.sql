@@ -48,6 +48,8 @@ BEGIN
   END IF;
 END $$;
 
+ALTER TABLE IF EXISTS receipts DROP CONSTRAINT IF EXISTS receipts_seat_id_fkey;
+
 -- 4. Lock down operational tables with RLS (only server-side service_role can access)
 --    Prevents any direct browser/anon queries using the public publishable key.
 DO $$
