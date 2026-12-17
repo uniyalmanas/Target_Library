@@ -1,7 +1,7 @@
 import { getTodayIST, computeEndDate } from "@/lib/dates";
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
-import { getLibraryBySlug, getLibrarySettings, DEFAULT_SHIFTS } from "@/lib/tenant";
+import { getLibraryBySlug, getLibrarySettings, resolveLibraryId, DEFAULT_SHIFTS } from "@/lib/tenant";
 import { ShiftConfig } from "@/lib/types";
 import { getShiftNameWithTiming, sortShiftsChronologically } from "@/lib/shifts";
 import { requireOwner } from "@/lib/serverAuth";
@@ -24,7 +24,7 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: auth.error || "Unauthorized access to financial data" }, { status: auth.status || 401 });
     }
 
-    let libraryId = "00000000-0000-0000-0000-000000000001";
+    let libraryId: string;
     let configuredTotalSeats: number | null = null;
     let librarySettings: any = null;
 
@@ -40,6 +40,7 @@ export async function GET(req: Request) {
         return NextResponse.json({ error: "Library not found" }, { status: 404 });
       }
     } else {
+      libraryId = await resolveLibraryId(null, auth.session);
       librarySettings = await getLibrarySettings(libraryId);
       if (librarySettings?.total_seats) {
         configuredTotalSeats = librarySettings.total_seats;

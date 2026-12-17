@@ -1,7 +1,7 @@
 import { getTodayIST, computeEndDate, computeCalendarMonthEnd } from "@/lib/dates";
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
-import { getLibraryBySlug, getLibrarySettings, DEFAULT_LIBRARY_ID, DEFAULT_SHIFTS, isDemoSlug } from "@/lib/tenant";
+import { getLibraryBySlug, getLibrarySettings, resolveLibraryId, DEFAULT_LIBRARY_ID, DEFAULT_SHIFTS, isDemoSlug } from "@/lib/tenant";
 import { getDemoAdmissionRequests } from "@/lib/demoData";
 import { doShiftsClash, getShiftDisplayLabel } from "@/lib/shifts";
 import { requireStaff } from "@/lib/serverAuth";
@@ -22,23 +22,19 @@ export async function GET(req: Request) {
     const slug = searchParams.get("slug");
     const status = searchParams.get("status") || "pending";
 
+    let libraryId = DEFAULT_LIBRARY_ID;
     if (!isDemoSlug(slug)) {
       const auth = requireStaff(req, slug || undefined);
       if (!auth.authorized) {
         return NextResponse.json({ error: auth.error || "Staff authorization required." }, { status: auth.status || 401 });
       }
+      libraryId = await resolveLibraryId(slug, auth.session);
     }
 
     if (isDemoSlug(slug)) {
       return NextResponse.json({
         requests: status === "pending" ? getDemoAdmissionRequests() : [],
       });
-    }
-
-    let libraryId = DEFAULT_LIBRARY_ID;
-    if (slug) {
-      const lib = await getLibraryBySlug(slug);
-      libraryId = lib.id;
     }
 
     const { data, error } = await supabase
@@ -192,16 +188,10 @@ export async function PUT(req: Request) {
       return NextResponse.json({ error: "Admission request not found" }, { status: 404 });
     }
 
-    // Verify tenant match to prevent cross-tenant request approval/rejection
-    if (slug) {
-      try {
-        const targetLib = await getLibraryBySlug(slug);
-        if (request.library_id && request.library_id !== targetLib.id) {
-          return NextResponse.json({ error: "Access denied. Request belongs to another library." }, { status: 403 });
-        }
-      } catch {
-        // fallback
-      }
+    // Always verify tenant match (using session.libraryId if slug was omitted)
+    const expectedLibId = await resolveLibraryId(slug, auth.session);
+    if (request.library_id && request.library_id !== expectedLibId) {
+      return NextResponse.json({ error: "Access denied. Request belongs to another library." }, { status: 403 });
     }
 
     if (status === "rejected") {

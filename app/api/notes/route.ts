@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
-import { getLibraryBySlug, DEFAULT_LIBRARY_ID, isDemoSlug } from "@/lib/tenant";
+import { resolveLibraryId, isDemoSlug } from "@/lib/tenant";
 import { requireStaff } from "@/lib/serverAuth";
 
 export const dynamic = "force-dynamic";
@@ -56,11 +56,7 @@ export async function GET(req: Request) {
       );
     }
 
-    let libraryId = DEFAULT_LIBRARY_ID;
-    if (slug) {
-      const lib = await getLibraryBySlug(slug);
-      libraryId = lib.id;
-    }
+    const libraryId = await resolveLibraryId(slug, auth.session);
 
     const { data, error } = await supabase
       .from("library_notes")
@@ -105,11 +101,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Note text cannot be empty." }, { status: 400 });
     }
 
-    let libraryId = DEFAULT_LIBRARY_ID;
-    if (slug) {
-      const lib = await getLibraryBySlug(slug);
-      libraryId = lib.id;
-    }
+    const libraryId = await resolveLibraryId(slug, auth.session);
 
     const parsedStudentId =
       body.student_id !== undefined && body.student_id !== null && String(body.student_id).trim() !== ""
@@ -176,11 +168,7 @@ export async function PATCH(req: Request) {
       );
     }
 
-    let libraryId = DEFAULT_LIBRARY_ID;
-    if (slug) {
-      const lib = await getLibraryBySlug(slug);
-      libraryId = lib.id;
-    }
+    const libraryId = await resolveLibraryId(slug, auth.session);
 
     const updates: Record<string, unknown> = {
       updated_at: new Date().toISOString(),
@@ -234,11 +222,7 @@ export async function DELETE(req: Request) {
       );
     }
 
-    let libraryId = DEFAULT_LIBRARY_ID;
-    if (slug) {
-      const lib = await getLibraryBySlug(slug);
-      libraryId = lib.id;
-    }
+    const libraryId = await resolveLibraryId(slug, auth.session);
 
     const { error } = await supabase
       .from("library_notes")

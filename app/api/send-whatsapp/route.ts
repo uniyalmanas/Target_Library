@@ -59,18 +59,22 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: fetchError?.message || "Receipt not found" }, { status: 404 });
     }
 
-    // Resolve tenant slug and enforce strict staff permissions
-    let targetSlug = slug;
-    if (!targetSlug && (receipt as any).library_id) {
+    // Resolve tenant slug from the receipt itself (never trust caller's slug alone)
+    let ownerSlug: string | undefined;
+    if ((receipt as any).library_id) {
       const { data: libData } = await supabase
         .from("libraries")
         .select("slug")
         .eq("id", (receipt as any).library_id)
         .maybeSingle();
-      if (libData) targetSlug = libData.slug;
+      if (libData) ownerSlug = libData.slug;
     }
 
-    const auth = requireStaff(req, targetSlug);
+    if (slug && ownerSlug && slug.toLowerCase() !== ownerSlug.toLowerCase()) {
+      return NextResponse.json({ error: "Access denied. Receipt belongs to another library." }, { status: 403 });
+    }
+
+    const auth = requireStaff(req, ownerSlug || slug);
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error || "Staff authorization required to dispatch notifications" }, { status: auth.status || 401 });
     }

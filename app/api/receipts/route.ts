@@ -99,13 +99,11 @@ export async function POST(req: Request) {
     is_floating || shift_type === "floating" || seat_number === "floating"
   );
 
-  let libraryId = DEFAULT_LIBRARY_ID;
-  if (slug) {
-    try {
-      libraryId = await resolveLibraryId(slug, auth.session);
-    } catch {
-      return NextResponse.json({ error: "Library not found" }, { status: 404 });
-    }
+  let libraryId: string;
+  try {
+    libraryId = await resolveLibraryId(slug, auth.session);
+  } catch {
+    return NextResponse.json({ error: "Library not found" }, { status: 404 });
   }
 
   const effectiveSubType = isFloating ? (subscription_type || "half_day") : subscription_type;
@@ -274,22 +272,12 @@ export async function POST(req: Request) {
   let resolvedStudentId = student_id;
   let existingMemberRecord: { student_id: number; name: string; phone?: string | null } | null = null;
   if (resolvedStudentId) {
-    let { data: existingMember, error: checkError } = await supabase
+    const { data: existingMember, error: checkError } = await supabase
       .from("members")
       .select("student_id, name, phone, library_id")
       .eq("student_id", resolvedStudentId)
       .eq("library_id", libraryId)
       .maybeSingle();
-
-    if (checkError && (checkError.code === "42703" || checkError.message?.includes("library_id"))) {
-      const fallbackMember = await supabase
-        .from("members")
-        .select("student_id, name, phone")
-        .eq("student_id", resolvedStudentId)
-        .maybeSingle();
-      existingMember = fallbackMember.data as any;
-      checkError = fallbackMember.error;
-    }
 
     if (checkError) {
       return NextResponse.json({ error: checkError.message }, { status: 500 });
@@ -343,7 +331,23 @@ export async function POST(req: Request) {
         }
 
         if (memberError) {
-          // If inserting with custom student_id failed, retry auto-generating student_id
+          // Check if the custom student_id is already owned by another library
+          const { data: globalHit } = await supabase
+            .from("members")
+            .select("student_id, library_id")
+            .eq("student_id", resolvedStudentId)
+            .maybeSingle();
+
+          if (globalHit && globalHit.library_id !== libraryId) {
+            return NextResponse.json(
+              {
+                error: `Student ID #${resolvedStudentId} is already assigned in another library. Leave Student ID blank to auto-generate a unique ID for your library.`,
+              },
+              { status: 409 }
+            );
+          }
+
+          // If inserting with custom student_id failed for another reason, retry auto-generating student_id
           const fallbackData = { ...memberData };
           delete fallbackData.student_id;
           const retryAuto = await supabase.from("members").insert(fallbackData).select().single();
@@ -643,17 +647,21 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "Receipt not found" }, { status: 404 });
   }
 
-  let targetSlug = slug;
-  if (!targetSlug && targetReceipt.library_id) {
+  let ownerSlug: string | undefined;
+  if (targetReceipt.library_id) {
     const { data: libData } = await supabase
       .from("libraries")
       .select("slug")
       .eq("id", targetReceipt.library_id)
       .maybeSingle();
-    if (libData) targetSlug = libData.slug;
+    if (libData) ownerSlug = libData.slug;
   }
 
-  const auth = requireStaff(req, targetSlug);
+  if (slug && ownerSlug && slug.toLowerCase() !== ownerSlug.toLowerCase()) {
+    return NextResponse.json({ error: "Access denied. Receipt belongs to another library." }, { status: 403 });
+  }
+
+  const auth = requireStaff(req, ownerSlug || slug);
   if (!auth.authorized) {
     return NextResponse.json({ error: auth.error || "Staff authorization required to vacate seat." }, { status: auth.status || 401 });
   }
@@ -762,13 +770,17 @@ export async function PUT(req: Request) {
       return NextResponse.json({ error: "Receipt not found" }, { status: 404 });
     }
 
-    let targetSlug = slug;
-    if (!targetSlug && existingReceipt.library_id) {
+    let ownerSlug: string | undefined;
+    if (existingReceipt.library_id) {
       const { data: libData } = await supabase.from("libraries").select("slug").eq("id", existingReceipt.library_id).maybeSingle();
-      if (libData) targetSlug = libData.slug;
+      if (libData) ownerSlug = libData.slug;
     }
 
-    const auth = requireStaff(req, targetSlug);
+    if (slug && ownerSlug && slug.toLowerCase() !== ownerSlug.toLowerCase()) {
+      return NextResponse.json({ error: "Access denied. Receipt belongs to another library." }, { status: 403 });
+    }
+
+    const auth = requireStaff(req, ownerSlug || slug);
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error || "Staff or owner authorization required to edit receipts." }, { status: auth.status || 401 });
     }
@@ -1080,22 +1092,28 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: "Missing receipt_no" }, { status: 400 });
     }
 
-    // Resolve tenant library ownership
-    let targetSlug = slugParam || undefined;
-    if (!targetSlug) {
-      const { data: recData } = await supabase
-        .from("receipts")
-        .select("library_id")
-        .eq("receipt_no", receipt_no)
-        .maybeSingle();
+    // Resolve tenant library ownership from the receipt itself (never trust caller's slug alone)
+    const { data: recData } = await supabase
+      .from("receipts")
+      .select("library_id")
+      .eq("receipt_no", receipt_no)
+      .maybeSingle();
 
-      if (recData?.library_id) {
-        const { data: libData } = await supabase.from("libraries").select("slug").eq("id", recData.library_id).maybeSingle();
-        if (libData) targetSlug = libData.slug;
-      }
+    if (!recData) {
+      return NextResponse.json({ error: `Receipt #${receipt_no} not found.` }, { status: 404 });
     }
 
-    const auth = requireStaff(req, targetSlug);
+    let ownerSlug: string | undefined;
+    if (recData.library_id) {
+      const { data: libData } = await supabase.from("libraries").select("slug").eq("id", recData.library_id).maybeSingle();
+      if (libData) ownerSlug = libData.slug;
+    }
+
+    if (slugParam && ownerSlug && slugParam.toLowerCase() !== ownerSlug.toLowerCase()) {
+      return NextResponse.json({ error: "Access denied. Receipt belongs to another library." }, { status: 403 });
+    }
+
+    const auth = requireStaff(req, ownerSlug || slugParam || undefined);
     if (!auth.authorized) {
       return NextResponse.json({ error: auth.error || "Staff or owner authorization required to cancel/delete receipts." }, { status: auth.status || 401 });
     }

@@ -1,7 +1,7 @@
 import { computeEndDate, computeCalendarMonthEnd } from "@/lib/dates";
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
-import { getLibraryBySlug, DEFAULT_LIBRARY_ID } from "@/lib/tenant";
+import { resolveLibraryId } from "@/lib/tenant";
 import { requireOwner } from "@/lib/serverAuth";
 
 export const dynamic = "force-dynamic";
@@ -32,15 +32,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "No rows provided" }, { status: 400 });
   }
 
-  let libraryId = DEFAULT_LIBRARY_ID;
-  if (slug) {
-    try {
-      const lib = await getLibraryBySlug(slug);
-      libraryId = lib.id;
-    } catch {
-      // fallback
-    }
-  }
+  const libraryId = await resolveLibraryId(slug, auth.session);
 
   const results: { row: number; status: "ok" | "error"; message?: string }[] = [];
 
@@ -80,17 +72,22 @@ export async function POST(req: Request) {
 
       let student_id = row.student_id;
       if (student_id) {
-        // Check existing member in this library
+        // Check existing member strictly within this library
         const { data: existing } = await supabase
           .from("members")
           .select("student_id")
           .eq("student_id", student_id)
+          .eq("library_id", libraryId)
           .maybeSingle();
 
         if (!existing) {
-          await supabase
+          const { error: insErr } = await supabase
             .from("members")
             .insert({ student_id, name: row.name, phone: row.phone || null, library_id: libraryId });
+          if (insErr) {
+            results.push({ row: i, status: "error", message: `Student ID #${student_id} could not be created (${insErr.message})` });
+            continue;
+          }
         }
       } else {
         const { data: newMember, error: memberErr } = await supabase

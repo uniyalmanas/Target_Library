@@ -48,10 +48,14 @@ export async function GET(
     return NextResponse.json({ error: auth.error || "Authentication required" }, { status: auth.status || 401 });
   }
 
-  const { data: receipts, error: receiptsError } = await supabase
+  let receiptsQuery = supabase
     .from("receipts")
     .select("*, seats(seat_number)")
-    .eq("student_id", id)
+    .eq("student_id", id);
+  if (member.library_id) {
+    receiptsQuery = receiptsQuery.eq("library_id", member.library_id);
+  }
+  const { data: receipts, error: receiptsError } = await receiptsQuery
     .order("start_date", { ascending: false });
 
   if (receiptsError) {
@@ -141,23 +145,31 @@ export async function PATCH(
       return NextResponse.json({ error: insErr.message }, { status: 500 });
     }
 
-    // 2. Re-link all receipts to new student_id
-    const { error: recErr } = await supabase
+    // 2. Re-link all receipts in this library to new student_id
+    let recUpd = supabase
       .from("receipts")
       .update({ student_id: newId })
       .eq("student_id", oldId);
+    if (oldMember.library_id) {
+      recUpd = recUpd.eq("library_id", oldMember.library_id);
+    }
+    const { error: recErr } = await recUpd;
     if (recErr) {
       // Rollback new row
       await supabase.from("members").delete().eq("student_id", newId);
       return NextResponse.json({ error: recErr.message }, { status: 500 });
     }
 
-    // 3. Re-link any library notes
+    // 3. Re-link any library notes in this library
     try {
-      await supabase
+      let noteUpd = supabase
         .from("library_notes")
         .update({ student_id: newId })
         .eq("student_id", oldId);
+      if (oldMember.library_id) {
+        noteUpd = noteUpd.eq("library_id", oldMember.library_id);
+      }
+      await noteUpd;
     } catch {
       // Ignore if table not present
     }
