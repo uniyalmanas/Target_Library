@@ -56,14 +56,19 @@ export function MembersContent({ tenantSlug }: { tenantSlug?: string }) {
   const slug =
     tenantSlug || searchParams.get("slug") || getStoredSession()?.librarySlug || "target-library";
 
-  // Tab state: "search" (default) or "left_this_month"
-  const [activeTab, setActiveTab] = useState<"search" | "left_this_month">("search");
+  // Tab state: "search" (default), "joined_this_month", or "left_this_month"
+  const [activeTab, setActiveTab] = useState<"search" | "joined_this_month" | "left_this_month">("search");
 
   // Search state
   const [q, setQ] = useState("");
   const [searchResults, setSearchResults] = useState<MemberResult[]>([]);
   const [searched, setSearched] = useState(false);
   const [searchLoading, setSearchLoading] = useState(false);
+
+  // Joined This Month state
+  const [joinedStudents, setJoinedStudents] = useState<MemberResult[]>([]);
+  const [loadingJoined, setLoadingJoined] = useState(false);
+  const [joinedLoaded, setJoinedLoaded] = useState(false);
 
   // Left This Month state
   const [leftStudents, setLeftStudents] = useState<VacatedRecord[]>([]);
@@ -89,6 +94,28 @@ export function MembersContent({ tenantSlug }: { tenantSlug?: string }) {
       })
       .catch(() => {});
   }, [slug]);
+
+  const {
+    data: joinedData,
+    isLoading: swrJoinedLoading,
+    mutate: mutateJoinedStudents,
+  } = useSWR(`/api/members?slug=${encodeURIComponent(slug)}&joined_this_month=true`);
+
+  useEffect(() => {
+    if (joinedData) {
+      setJoinedStudents(Array.isArray(joinedData) ? joinedData : []);
+      setJoinedLoaded(true);
+      setLoadingJoined(false);
+    } else if (!swrJoinedLoading) {
+      setLoadingJoined(false);
+    }
+  }, [joinedData, swrJoinedLoading]);
+
+  const fetchJoinedStudents = useCallback(async () => {
+    setLoadingJoined(true);
+    await mutateJoinedStudents();
+    setLoadingJoined(false);
+  }, [mutateJoinedStudents]);
 
   const {
     data: leftData,
@@ -188,6 +215,55 @@ export function MembersContent({ tenantSlug }: { tenantSlug?: string }) {
     });
   };
 
+  const handleExportJoinedStudentsCSV = () => {
+    if (!joinedStudents.length) return;
+
+    const headers = [
+      "Member ID",
+      "Student Name",
+      "Phone Number",
+      "Date of Joining",
+      "Seat #",
+      "Subscription Plan",
+      "Shift",
+      "Valid Till",
+    ];
+
+    const rows = joinedStudents.map((m) => {
+      const latest = m.receipts?.[0];
+      const seatNum =
+        latest?.shift_type === "floating" || latest?.seats?.seat_number === 9999
+          ? "Floating"
+          : latest?.seats?.seat_number || "None";
+      const plan = latest
+        ? latest.subscription_type === "full_day"
+          ? "Full Day"
+          : "Half Day"
+        : "—";
+      const shift = latest
+        ? getShiftDisplayLabel(latest.shift_type, latest.subscription_type, shiftsConfig)
+        : "—";
+
+      return [
+        m.student_id,
+        m.name,
+        m.phone ? `="${m.phone}"` : "",
+        m.date_of_joining || "",
+        seatNum,
+        plan,
+        shift,
+        latest?.end_date || "",
+      ];
+    });
+
+    const cleanSlug = slug || "library";
+    downloadCsv({
+      filename: `${cleanSlug}_Students_Joined_${currentMonthName.replace(/\s+/g, "_")}.csv`,
+      headers,
+      rows,
+    });
+  };
+
   // Export Left Students CSV
   const handleExportLeftStudentsCSV = () => {
     if (!leftStudents.length) return;
@@ -244,7 +320,7 @@ export function MembersContent({ tenantSlug }: { tenantSlug?: string }) {
         </div>
 
         {/* Tab Switcher Pills */}
-        <div className="flex items-center gap-2 bg-card-bg border border-panel-border rounded-xl p-1 shrink-0">
+        <div className="flex items-center gap-1.5 flex-wrap bg-card-bg border border-panel-border rounded-xl p-1 shrink-0">
           <button
             onClick={() => setActiveTab("search")}
             className={`px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
@@ -254,6 +330,24 @@ export function MembersContent({ tenantSlug }: { tenantSlug?: string }) {
             }`}
           >
             <span>🔍</span> Search Member
+          </button>
+          <button
+            onClick={() => {
+              setActiveTab("joined_this_month");
+              if (!joinedLoaded) fetchJoinedStudents();
+            }}
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+              activeTab === "joined_this_month"
+                ? "bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-extrabold shadow-2xs"
+                : "text-text-muted hover:text-text-main"
+            }`}
+          >
+            <span>🆕</span> Joined This Month
+            {joinedStudents.length > 0 && (
+              <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-emerald-600 text-white font-black">
+                {joinedStudents.length}
+              </span>
+            )}
           </button>
           <button
             onClick={() => {
@@ -463,7 +557,148 @@ export function MembersContent({ tenantSlug }: { tenantSlug?: string }) {
         </div>
       )}
 
-      {/* TAB 2: STUDENTS WHO LEFT THIS MONTH */}
+      {/* TAB 2: JOINED THIS MONTH */}
+      {activeTab === "joined_this_month" && (
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-card-bg border border-panel-border rounded-2xl p-5 shadow-xs">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-lg">🆕</span>
+                <h2 className="text-base font-extrabold text-foreground">
+                  New Members Joined in {currentMonthName}
+                </h2>
+                <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
+                  {joinedStudents.length} {joinedStudents.length === 1 ? "Member" : "Members"}
+                </span>
+              </div>
+              <p className="text-xs text-text-muted mt-1">
+                Showing all new students who joined this library during {currentMonthName}.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                onClick={handleExportJoinedStudentsCSV}
+                disabled={!joinedStudents.length}
+                className="flex items-center gap-1.5 text-xs font-bold px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white transition cursor-pointer disabled:opacity-40 shadow-xs"
+                title="Download new members list as Excel/CSV"
+              >
+                <span>📥</span> Export Joined List ({joinedStudents.length})
+              </button>
+            </div>
+          </div>
+
+          {loadingJoined && (
+            <div className="text-center py-12 bg-card-bg border border-panel-border rounded-2xl">
+              <div className="w-6 h-6 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+              <p className="text-xs text-text-muted">Loading new members for {currentMonthName}...</p>
+            </div>
+          )}
+
+          {!loadingJoined && joinedStudents.length === 0 && (
+            <div className="text-center py-16 px-4 bg-card-bg border border-panel-border border-dashed rounded-3xl">
+              <span className="text-4xl block mb-3">📭</span>
+              <h3 className="font-extrabold text-base text-text-main">
+                No new members recorded in {currentMonthName}
+              </h3>
+              <p className="text-xs text-text-muted mt-1 max-w-sm mx-auto">
+                New admissions added during this month will appear here automatically.
+              </p>
+            </div>
+          )}
+
+          {!loadingJoined && joinedStudents.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              {joinedStudents.map((m) => {
+                const latest = m.receipts?.[0];
+                const seatNumber = latest?.seats?.seat_number;
+                const shiftLabel = latest
+                  ? latest.subscription_type === "full_day"
+                    ? "Full Day"
+                    : getShiftDisplayLabel(latest.shift_type, latest.subscription_type, shiftsConfig)
+                  : "—";
+
+                return (
+                  <div
+                    key={m.student_id}
+                    className="bg-card-bg border border-panel-border hover:border-emerald-500/40 rounded-2xl p-4 transition-all duration-200 shadow-xs flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <h4 className="font-bold text-foreground text-sm truncate">
+                            {m.name}
+                          </h4>
+                          <p className="text-xs text-text-muted mt-0.5">
+                            ID: <span className="font-mono font-bold text-text-main">#{m.student_id}</span>
+                          </p>
+                        </div>
+                        <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
+                          {latest?.shift_type === "floating" || seatNumber === 9999
+                            ? "Floating"
+                            : seatNumber
+                            ? `Seat #${seatNumber}`
+                            : "No Seat"}
+                        </span>
+                      </div>
+
+                      <div className="mt-3 pt-3 border-t border-panel-border space-y-1.5 text-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="text-text-muted">Joined Date:</span>
+                          <span className="font-bold text-emerald-600 dark:text-emerald-400 font-mono">
+                            {m.date_of_joining || "—"}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-text-muted">Plan / Shift:</span>
+                          <span className="font-semibold text-text-main">{shiftLabel}</span>
+                        </div>
+                        {m.phone && (
+                          <div className="flex items-center justify-between">
+                            <span className="text-text-muted">Phone:</span>
+                            <a
+                              href={`tel:${m.phone}`}
+                              className="font-mono text-indigo-600 dark:text-indigo-400 font-bold hover:underline"
+                            >
+                              {m.phone}
+                            </a>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="mt-4 pt-3 border-t border-panel-border flex items-center justify-between gap-2">
+                      {m.phone ? (
+                        <a
+                          href={`https://wa.me/91${m.phone.replace(/\D/g, "")}?text=${encodeURIComponent(
+                            `Welcome ${m.name}! Your library seat is active (ID #${m.student_id}). Let us know if you need anything.`
+                          )}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="px-2.5 py-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 text-xs font-bold transition flex items-center gap-1"
+                        >
+                          <span>💬</span> WhatsApp
+                        </a>
+                      ) : (
+                        <span />
+                      )}
+
+                      <Link
+                        href={`/l/${encodeURIComponent(slug)}/members/${m.student_id}`}
+                        className="text-xs font-bold text-rose-600 dark:text-rose-400 hover:underline flex items-center gap-1"
+                      >
+                        Profile &rarr;
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 3: STUDENTS WHO LEFT THIS MONTH */}
       {activeTab === "left_this_month" && (
         <div className="space-y-6 animate-in fade-in">
           {/* Action & Info Banner */}

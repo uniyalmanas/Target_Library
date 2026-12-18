@@ -15,6 +15,9 @@ export async function GET(req: Request) {
   const leftThisMonth =
     searchParams.get("left_this_month") === "true" ||
     searchParams.get("filter") === "left_this_month";
+  const joinedThisMonth =
+    searchParams.get("joined_this_month") === "true" ||
+    searchParams.get("filter") === "joined_this_month";
 
   let libraryId = "00000000-0000-0000-0000-000000000001";
   let authSession: { libraryId?: string; slug?: string } | undefined;
@@ -107,6 +110,54 @@ export async function GET(req: Request) {
     }
 
     return NextResponse.json(deduplicatedLeft);
+  }
+
+  // Feature: New members who joined in the current month
+  if (joinedThisMonth) {
+    if (isDemoSlug(slug)) {
+      const today = getTodayIST();
+      return NextResponse.json([
+        {
+          student_id: 903,
+          name: "Ananya Verma",
+          phone: "9811223344",
+          date_of_joining: today,
+          receipts: [
+            {
+              receipt_no: 803,
+              start_date: today,
+              end_date: today,
+              is_vacated: false,
+              shift_type: null,
+              subscription_type: "full_day",
+              seats: { seat_number: 11 },
+            },
+          ],
+        },
+      ]);
+    }
+
+    const today = getTodayIST();
+    const year = parseInt(today.slice(0, 4), 10);
+    const month = parseInt(today.slice(5, 7), 10);
+    const monthPadded = String(month).padStart(2, "0");
+    const firstDay = `${year}-${monthPadded}-01`;
+    const lastDayNum = new Date(year, month, 0).getDate();
+    const lastDay = `${year}-${monthPadded}-${String(lastDayNum).padStart(2, "0")}`;
+
+    const { data, error } = await supabase
+      .from("members")
+      .select(
+        "student_id, name, phone, aadhar_no, date_of_joining, created_at, receipts(receipt_no, start_date, end_date, is_vacated, shift_type, subscription_type, seats(seat_number))"
+      )
+      .eq("library_id", libraryId)
+      .gte("date_of_joining", firstDay)
+      .lte("date_of_joining", lastDay)
+      .order("date_of_joining", { ascending: false })
+      .order("student_id", { ascending: false });
+
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json(data || []);
   }
 
   // Search feature: by name, phone, or student_id
