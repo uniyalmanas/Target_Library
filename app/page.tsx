@@ -3,7 +3,10 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { triggerPWAInstall } from "@/lib/PWAInstallPrompt";
+import ThemeToggle from "@/lib/ThemeToggle";
+import { whatsappLink } from "@/lib/site";
 import LibraryDirectorySection from "@/components/LibraryDirectorySection";
+import { ProductShowcaseSection, FaqSection } from "@/components/LandingShowcase";
 
 // Mini 24-seat interactive demo data for prospective library owners to test
 interface DemoSeat {
@@ -40,28 +43,71 @@ const INITIAL_DEMO_SEATS: DemoSeat[] = [
   { id: 24, status: "free" },
 ];
 
+type SeatFilter = "all" | DemoSeat["status"];
+
 export default function SaaSMarketingLandingPage() {
   const [demoSeats, setDemoSeats] = useState<DemoSeat[]>(INITIAL_DEMO_SEATS);
-  const [selectedSeat, setSelectedSeat] = useState<DemoSeat | null>(null);
-  const [pricingMode, setPricingMode] = useState<"flat" | "per_seat">("flat");
-  const [customSeatCount, setCustomSeatCount] = useState<number>(100);
+  const [selectedSeat, setSelectedSeat] = useState<DemoSeat | null>(INITIAL_DEMO_SEATS[1]);
+  const [seatFilter, setSeatFilter] = useState<SeatFilter>("all");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [isAppStarting, setIsAppStarting] = useState<boolean>(true);
+
+  const demoWaUrl = whatsappLink("Hi! I saw LibraryOS and would like a quick 5-minute demo for my study library.");
 
   useEffect(() => {
     const t = setTimeout(() => setIsAppStarting(false), 700);
     return () => clearTimeout(t);
   }, []);
 
-  const toggleSeatStatus = (seat: DemoSeat) => {
+  const handleSeatClick = (seat: DemoSeat) => {
     setSelectedSeat(seat);
   };
+
+  const simulateBookSeat = (seatId: number) => {
+    setDemoSeats((prev) =>
+      prev.map((s) =>
+        s.id === seatId
+          ? { ...s, status: "full_day", studentName: "New Student (Demo)", shift: "Full Day • ₹900 Paid" }
+          : s
+      )
+    );
+    setSelectedSeat({
+      id: seatId,
+      status: "full_day",
+      studentName: "New Student (Demo)",
+      shift: "Full Day • ₹900 Paid",
+    });
+  };
+
+  const simulateClearDue = (seatId: number) => {
+    setDemoSeats((prev) =>
+      prev.map((s) =>
+        s.id === seatId
+          ? { ...s, status: "full_day", shift: "Renewed • 30 Days Active" }
+          : s
+      )
+    );
+    if (selectedSeat?.id === seatId) {
+      setSelectedSeat({ ...selectedSeat, status: "full_day", shift: "Renewed • 30 Days Active" });
+    }
+  };
+
+  const resetSimulator = () => {
+    setDemoSeats(INITIAL_DEMO_SEATS);
+    setSeatFilter("all");
+    setSelectedSeat(INITIAL_DEMO_SEATS[1]);
+  };
+
+  const filteredDemoSeats = seatFilter === "all"
+    ? demoSeats
+    : demoSeats.filter((s) => s.status === seatFilter);
 
   return (
     <div className="min-h-screen bg-background text-foreground selection:bg-rose-500 selection:text-white">
       {/* 1. Global SaaS Navbar */}
-      <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-lg border-b border-panel-border px-4 md:px-8 py-3.5 transition-all">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
-          <Link href="/" className="flex items-center gap-2.5 group">
+      <header className="sticky top-0 z-50 bg-background/85 backdrop-blur-lg border-b border-panel-border px-4 md:px-8 py-3.5 transition-all">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
+          <Link href="/" className="flex items-center gap-2.5 group shrink-0">
             <img
               src="/libraryos-logo.png"
               alt="LibraryOS"
@@ -75,30 +121,32 @@ export default function SaaSMarketingLandingPage() {
             </div>
           </Link>
 
-          {/* Center Nav Links */}
-          <nav className="hidden md:flex items-center gap-6 text-xs font-semibold text-text-muted">
+          {/* Center Nav Links (Desktop) */}
+          <nav className="hidden lg:flex items-center gap-5 text-xs font-semibold text-text-muted">
             <a href="#directory" className="hover:text-text-main transition">Find Libraries</a>
+            <a href="#interactive-demo" className="hover:text-text-main transition">Seat Simulator</a>
+            <a href="#showcase" className="hover:text-text-main transition">Product Tour</a>
             <a href="#features" className="hover:text-text-main transition">Features</a>
             <Link href="/l/demo-library" className="hover:text-text-main text-rose-600 dark:text-rose-400 font-bold transition flex items-center gap-1">
               <span>✨</span> Live Demo
             </Link>
-            <a href="#interactive-demo" className="hover:text-text-main transition">Live Simulator</a>
-            <a href="#how-it-works" className="hover:text-text-main transition">How It Works</a>
             <a href="#pricing" className="hover:text-text-main transition">Pricing</a>
+            <a href="#faq" className="hover:text-text-main transition">FAQ</a>
             <button
               onClick={triggerPWAInstall}
               className="px-2.5 py-1 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/25 font-bold transition flex items-center gap-1 cursor-pointer shadow-2xs"
               title="Install LibraryOS PWA App"
             >
-              <span>📲</span> Download App
+              <span>📲</span> App
             </button>
           </nav>
 
-          {/* Action CTAs */}
+          {/* Action CTAs + Theme Toggle */}
           <div className="flex items-center gap-2 shrink-0">
+            <ThemeToggle />
             <Link
               href="/login"
-              className="px-3 py-2 rounded-xl text-xs font-bold text-text-muted hover:text-text-main hover:bg-neutral-500/5 transition whitespace-nowrap"
+              className="hidden sm:inline-flex px-3 py-2 rounded-xl text-xs font-bold text-text-muted hover:text-text-main hover:bg-neutral-500/5 transition whitespace-nowrap"
             >
               Sign In
             </Link>
@@ -109,8 +157,30 @@ export default function SaaSMarketingLandingPage() {
               <span className="sm:hidden">Free Trial →</span>
               <span className="hidden sm:inline">Start Free Trial →</span>
             </Link>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              className="lg:hidden w-9 h-9 rounded-xl border border-panel-border bg-card-bg flex items-center justify-center text-text-main cursor-pointer"
+              aria-label="Toggle navigation menu"
+            >
+              {mobileMenuOpen ? "✕" : "☰"}
+            </button>
           </div>
         </div>
+
+        {/* Mobile Dropdown Menu */}
+        {mobileMenuOpen && (
+          <div className="lg:hidden mt-3 pt-3 border-t border-panel-border grid grid-cols-2 gap-2 text-xs font-bold pb-1">
+            <a href="#interactive-demo" onClick={() => setMobileMenuOpen(false)} className="px-3 py-2 rounded-xl bg-card-bg border border-panel-border text-text-main">Seat Simulator</a>
+            <a href="#showcase" onClick={() => setMobileMenuOpen(false)} className="px-3 py-2 rounded-xl bg-card-bg border border-panel-border text-text-main">Product Tour</a>
+            <a href="#features" onClick={() => setMobileMenuOpen(false)} className="px-3 py-2 rounded-xl bg-card-bg border border-panel-border text-text-main">Features</a>
+            <a href="#directory" onClick={() => setMobileMenuOpen(false)} className="px-3 py-2 rounded-xl bg-card-bg border border-panel-border text-text-main">Find Libraries</a>
+            <a href="#pricing" onClick={() => setMobileMenuOpen(false)} className="px-3 py-2 rounded-xl bg-card-bg border border-panel-border text-text-main">Pricing</a>
+            <a href="#faq" onClick={() => setMobileMenuOpen(false)} className="px-3 py-2 rounded-xl bg-card-bg border border-panel-border text-text-main">FAQ</a>
+            <Link href="/l/demo-library" onClick={() => setMobileMenuOpen(false)} className="px-3 py-2 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-600 dark:text-rose-400">✨ Live Demo</Link>
+            <Link href="/login" onClick={() => setMobileMenuOpen(false)} className="px-3 py-2 rounded-xl bg-card-bg border border-panel-border text-text-main">Client Sign In</Link>
+          </div>
+        )}
       </header>
 
       {/* 2. Hero Section with Full-Bleed Architectural Background */}
@@ -122,7 +192,7 @@ export default function SaaSMarketingLandingPage() {
         />
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-b from-slate-950/88 via-slate-950/78 to-slate-950/92"
+          className="absolute inset-0 bg-gradient-to-b from-slate-950/90 via-slate-950/75 to-slate-950/95"
         />
 
         <div className="relative z-10 pt-16 pb-20 sm:pt-20 sm:pb-24 px-4 md:px-8 max-w-7xl mx-auto text-center space-y-7">
@@ -167,6 +237,24 @@ export default function SaaSMarketingLandingPage() {
             >
               <span>👀</span> Explore Live Demo Desk ↗
             </Link>
+
+            {demoWaUrl ? (
+              <a
+                href={demoWaUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full sm:w-auto px-5 py-3.5 rounded-2xl border border-emerald-400/35 bg-emerald-500/15 hover:bg-emerald-500/25 backdrop-blur-md text-emerald-200 text-xs font-bold transition text-center"
+              >
+                💬 WhatsApp for Demo
+              </a>
+            ) : (
+              <Link
+                href="/contact"
+                className="w-full sm:w-auto px-5 py-3.5 rounded-2xl border border-white/20 bg-white/5 hover:bg-white/15 backdrop-blur-md text-slate-200 text-xs font-bold transition text-center"
+              >
+                💬 Book a 5-Min Demo
+              </Link>
+            )}
           </div>
 
           {/* Trust metrics */}
@@ -182,8 +270,8 @@ export default function SaaSMarketingLandingPage() {
             </div>
             <div className="w-1 h-1 rounded-full bg-white/30"></div>
             <div>
-              <span className="font-extrabold text-amber-300 text-sm">Free Subdomain</span>
-              <span className="block text-[11px] text-slate-300">Custom Library Website</span>
+              <span className="font-extrabold text-amber-300 text-sm">100% Isolated</span>
+              <span className="block text-[11px] text-slate-300">Private Library Locker</span>
             </div>
             <div className="w-1 h-1 rounded-full bg-white/30"></div>
             <div>
@@ -197,42 +285,49 @@ export default function SaaSMarketingLandingPage() {
       {/* 3. Interactive Live Seat Matrix Simulator */}
       <section id="interactive-demo" className="py-16 px-4 md:px-8 max-w-6xl mx-auto">
         <div className="bg-card-bg border-2 border-panel-border rounded-3xl p-6 md:p-8 shadow-xl space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-panel-border pb-5">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-panel-border pb-5">
             <div>
               <div className="inline-flex items-center gap-2 text-xs font-extrabold text-rose-600 dark:text-rose-400 uppercase tracking-wider mb-1">
                 <span>🎮</span> Interactive Live Simulator
               </div>
               <h2 className="text-xl md:text-2xl font-black tracking-tight">
-                Experience the Cinema Seat Matrix
+                Experience the Study-Hall Seat Matrix
               </h2>
               <p className="text-xs text-text-muted mt-0.5">
-                Click any seat below to test real-time occupancy, double shifts, and overdue fee alerts.
+                Click any seat to inspect, test booking a free seat, or clear an overdue fee in real time.
               </p>
             </div>
 
-            {/* Quick Status Legend */}
-            <div className="flex items-center gap-2 flex-wrap text-[11px]">
-              <span className="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-950 font-bold border border-emerald-400 dark:bg-emerald-500/15 dark:text-emerald-400 dark:border-emerald-500/20">
-                🟢 Free
-              </span>
-              <span className="px-2 py-0.5 rounded-lg bg-rose-100 text-rose-950 font-bold border border-rose-400 dark:bg-rose-500/15 dark:text-rose-400 dark:border-rose-500/20">
-                🔴 Full Day
-              </span>
-              <span className="px-2 py-0.5 rounded-lg bg-orange-100 text-orange-950 font-bold border border-orange-400 dark:bg-orange-500/15 dark:text-orange-400 dark:border-orange-500/20">
-                🟠 Partially Filled
-              </span>
-              <span className="px-2 py-0.5 rounded-lg bg-purple-100 text-purple-950 font-bold border border-purple-400 dark:bg-purple-500/15 dark:text-purple-300 dark:border-purple-500/20">
-                🟣 Multiple Shifts (Full)
-              </span>
-              <span className="px-2 py-0.5 rounded-lg bg-blue-100 text-blue-950 font-bold border border-blue-400 dark:bg-blue-500/15 dark:text-blue-400 dark:border-blue-500/20">
-                🔵 Due Fee
-              </span>
+            {/* Interactive Status Filter & Legend */}
+            <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+              {(
+                [
+                  { id: "all", label: "All (24)" },
+                  { id: "free", label: "🟢 Free" },
+                  { id: "full_day", label: "🔴 Full Day" },
+                  { id: "half_day", label: "🟠 Partial" },
+                  { id: "double_shift", label: "🟣 Multi-Shift" },
+                  { id: "due", label: "🔵 Due Fee" },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.id}
+                  onClick={() => setSeatFilter(f.id)}
+                  className={`px-2.5 py-1 rounded-xl font-bold border transition cursor-pointer ${
+                    seatFilter === f.id
+                      ? "bg-rose-600 text-white border-rose-600 shadow-xs"
+                      : "bg-background text-text-muted border-panel-border hover:text-text-main"
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
             </div>
           </div>
 
           {/* 24-Seat Simulator Grid */}
           <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2.5">
-            {demoSeats.map((s, idx) => {
+            {filteredDemoSeats.map((s, idx) => {
               let color = "bg-emerald-100 text-emerald-950 border-2 border-emerald-400 hover:bg-emerald-200 hover:border-emerald-500 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border dark:border-emerald-500/20 dark:hover:bg-emerald-500/20 dark:hover:border-emerald-500/40";
               let label = "Free";
               if (s.status === "full_day") {
@@ -249,12 +344,14 @@ export default function SaaSMarketingLandingPage() {
                 label = "Due";
               }
 
+              const isSelected = selectedSeat?.id === s.id;
+
               return (
                 <button
                   key={s.id}
-                  onClick={() => toggleSeatStatus(s)}
+                  onClick={() => handleSeatClick(s)}
                   style={{ animationDelay: isAppStarting ? `${idx * 15}ms` : undefined }}
-                  className={`${isAppStarting ? "animate-seat-start" : ""} aspect-square rounded-2xl flex flex-col items-center justify-center p-2 text-xs font-bold transition-all hover:scale-105 cursor-pointer shadow-xs ${color}`}
+                  className={`${isAppStarting ? "animate-seat-start" : ""} ${isSelected ? "ring-2 ring-rose-500 ring-offset-2 ring-offset-card-bg" : ""} aspect-square rounded-2xl flex flex-col items-center justify-center p-2 text-xs font-bold transition-all hover:scale-105 cursor-pointer shadow-xs ${color}`}
                 >
                   <span className="font-mono text-sm font-black">#{s.id}</span>
                   <span className="text-[9px] font-extrabold uppercase mt-0.5 opacity-90">{label}</span>
@@ -263,9 +360,9 @@ export default function SaaSMarketingLandingPage() {
             })}
           </div>
 
-          {/* Seat Inspector Detail Box */}
+          {/* Interactive Seat Inspector Detail Box */}
           {selectedSeat && (
-            <div className="p-4 rounded-2xl bg-background border border-panel-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs animate-in fade-in">
+            <div className="p-4 rounded-2xl bg-background border border-panel-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
               <div>
                 <span className="font-extrabold text-sm text-text-main">
                   Seat #{selectedSeat.id} Inspection:
@@ -277,12 +374,34 @@ export default function SaaSMarketingLandingPage() {
                   <span className="text-text-muted">({selectedSeat.shift})</span>
                 )}
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                {selectedSeat.status === "free" && (
+                  <button
+                    onClick={() => simulateBookSeat(selectedSeat.id)}
+                    className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-xs transition cursor-pointer"
+                  >
+                    + Simulate Booking
+                  </button>
+                )}
+                {selectedSeat.status === "due" && (
+                  <button
+                    onClick={() => simulateClearDue(selectedSeat.id)}
+                    className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold shadow-xs transition cursor-pointer"
+                  >
+                    ✓ Mark Fee Paid
+                  </button>
+                )}
+                <button
+                  onClick={resetSimulator}
+                  className="px-3 py-1.5 rounded-xl border border-panel-border bg-card-bg hover:bg-neutral-500/10 text-text-muted text-xs font-bold transition cursor-pointer"
+                >
+                  ↺ Reset
+                </button>
                 <Link
                   href="/signup"
                   className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-xs transition"
                 >
-                  Create Your Own Matrix →
+                  Create Your Matrix →
                 </Link>
               </div>
             </div>
@@ -290,7 +409,10 @@ export default function SaaSMarketingLandingPage() {
         </div>
       </section>
 
-      {/* 4. The 4 Big Pillars (Features) */}
+      {/* 3b. Interactive Product Showcase Tabs */}
+      <ProductShowcaseSection />
+
+      {/* 4. The 8 Pillars (Features) */}
       <section id="features" className="py-16 px-4 md:px-8 max-w-7xl mx-auto space-y-12">
         <div className="text-center space-y-2 max-w-2xl mx-auto">
           <div className="text-xs font-extrabold uppercase tracking-wider text-rose-600 dark:text-rose-400">
@@ -305,7 +427,6 @@ export default function SaaSMarketingLandingPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-          {/* Pillar 1 */}
           <div className="bg-card-bg border border-panel-border rounded-3xl p-6 shadow-sm space-y-3 hover:border-rose-500/30 transition-all">
             <div className="w-12 h-12 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-2xl flex items-center justify-center">
               🪑
@@ -316,7 +437,6 @@ export default function SaaSMarketingLandingPage() {
             </p>
           </div>
 
-          {/* Pillar 2 */}
           <div className="bg-card-bg border border-panel-border rounded-3xl p-6 shadow-sm space-y-3 hover:border-emerald-500/30 transition-all">
             <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-2xl flex items-center justify-center">
               🔊
@@ -327,7 +447,6 @@ export default function SaaSMarketingLandingPage() {
             </p>
           </div>
 
-          {/* Pillar 3 */}
           <div className="bg-card-bg border border-panel-border rounded-3xl p-6 shadow-sm space-y-3 hover:border-sky-500/30 transition-all">
             <div className="w-12 h-12 rounded-2xl bg-sky-500/10 border border-sky-500/20 text-2xl flex items-center justify-center">
               🚪
@@ -338,7 +457,6 @@ export default function SaaSMarketingLandingPage() {
             </p>
           </div>
 
-          {/* Pillar 4 */}
           <div className="bg-card-bg border border-panel-border rounded-3xl p-6 shadow-sm space-y-3 hover:border-amber-500/30 transition-all">
             <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-2xl flex items-center justify-center">
               📱
@@ -349,7 +467,6 @@ export default function SaaSMarketingLandingPage() {
             </p>
           </div>
 
-          {/* Pillar 5 */}
           <div className="bg-card-bg border border-panel-border rounded-3xl p-6 shadow-sm space-y-3 hover:border-indigo-500/30 transition-all">
             <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-2xl flex items-center justify-center">
               🌐
@@ -360,7 +477,6 @@ export default function SaaSMarketingLandingPage() {
             </p>
           </div>
 
-          {/* Pillar 6 */}
           <div className="bg-card-bg border border-panel-border rounded-3xl p-6 shadow-sm space-y-3 hover:border-rose-500/30 transition-all">
             <div className="w-12 h-12 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-2xl flex items-center justify-center">
               🔔
@@ -371,7 +487,6 @@ export default function SaaSMarketingLandingPage() {
             </p>
           </div>
 
-          {/* Pillar 7 */}
           <div className="bg-card-bg border border-panel-border rounded-3xl p-6 shadow-sm space-y-3 hover:border-emerald-500/30 transition-all">
             <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-2xl flex items-center justify-center">
               📊
@@ -382,7 +497,6 @@ export default function SaaSMarketingLandingPage() {
             </p>
           </div>
 
-          {/* Pillar 8 */}
           <div className="bg-card-bg border border-panel-border rounded-3xl p-6 shadow-sm space-y-3 hover:border-sky-500/30 transition-all">
             <div className="w-12 h-12 rounded-2xl bg-sky-500/10 border border-sky-500/20 text-2xl flex items-center justify-center">
               💾
@@ -391,6 +505,45 @@ export default function SaaSMarketingLandingPage() {
             <p className="text-xs text-text-muted leading-relaxed">
               Import your existing student register in minutes and export formatted Excel (.xlsx), CSV, or full JSON snapshots anytime.
             </p>
+          </div>
+        </div>
+
+        {/* Visual Environment Cards using local photography */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4">
+          <div className="relative overflow-hidden rounded-3xl border border-panel-border min-h-[240px] flex items-end p-6 shadow-md group">
+            <img
+              src="/images/hero-bright-campus.jpg"
+              alt="Daytime study hall seats"
+              className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/45 to-transparent" />
+            <div className="relative z-10 text-white space-y-1">
+              <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/30">
+                Day &amp; Multi-Shift Ready
+              </span>
+              <h3 className="text-lg font-black">Custom Floor Zones &amp; Flexible Shifts</h3>
+              <p className="text-xs text-slate-200 max-w-md">
+                Organize Ground Floor, Silent Hall, or AC Cabins with custom shift timings and floating passes.
+              </p>
+            </div>
+          </div>
+
+          <div className="relative overflow-hidden rounded-3xl border border-panel-border min-h-[240px] flex items-end p-6 shadow-md group">
+            <img
+              src="/images/hero-night-focus.jpg"
+              alt="Night focus study library"
+              className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/45 to-transparent" />
+            <div className="relative z-10 text-white space-y-1">
+              <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-200 border border-rose-400/30">
+                24×7 Owner Visibility
+              </span>
+              <h3 className="text-lg font-black">Keep Your Exact Register IDs</h3>
+              <p className="text-xs text-slate-200 max-w-md">
+                Every library has its own private locker—preserve your physical register IDs and monitor collections from anywhere.
+              </p>
+            </div>
           </div>
         </div>
       </section>
@@ -580,8 +733,8 @@ export default function SaaSMarketingLandingPage() {
           </div>
         </div>
 
-        {/* Dedicated PWA App Download Banner right next to Pricing */}
-        <div className="bg-gradient-to-r from-rose-500/10 via-amber-500/10 to-rose-500/10 border-2 border-rose-500/30 rounded-3xl p-6 sm:p-8 max-w-3xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6 shadow-sm animate-in fade-in">
+        {/* Dedicated PWA App Download Banner */}
+        <div className="bg-gradient-to-r from-rose-500/10 via-amber-500/10 to-rose-500/10 border-2 border-rose-500/30 rounded-3xl p-6 sm:p-8 max-w-3xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6 shadow-sm">
           <div className="flex items-center gap-4 text-center sm:text-left">
             <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-rose-500 to-amber-500 p-0.5 shadow-md shrink-0 flex items-center justify-center overflow-hidden mx-auto sm:mx-0">
               <div className="w-full h-full bg-background rounded-[14px] flex items-center justify-center">
@@ -598,7 +751,7 @@ export default function SaaSMarketingLandingPage() {
                 </span>
               </div>
               <p className="text-xs text-text-muted max-w-md leading-relaxed">
-                Available on Android, iPhone &amp; Desktop. Add directly to your phone&apos;s home screen for instant 1-tap full-screen reception desk, live soundbox chimes &amp; offline capability.
+                Install directly on Android, iPhone, or Desktop for 1-tap full-screen reception desk access and instant live fee &amp; seat alerts.
               </p>
             </div>
           </div>
@@ -610,6 +763,35 @@ export default function SaaSMarketingLandingPage() {
             <span>📲</span>
             <span>Download / Install App</span>
           </button>
+        </div>
+      </section>
+
+      {/* 6b. FAQ Section */}
+      <FaqSection />
+
+      {/* 6c. Final Sales CTA Banner */}
+      <section className="px-4 md:px-8 pb-16 max-w-5xl mx-auto">
+        <div className="rounded-3xl bg-gradient-to-br from-rose-600 via-rose-700 to-amber-600 text-white p-8 sm:p-10 text-center space-y-5 shadow-xl">
+          <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
+            Ready to Retire Your Paper Registers?
+          </h2>
+          <p className="text-xs sm:text-sm text-rose-100 max-w-xl mx-auto">
+            Set up your study library in under 3 minutes, test it free for 21 days, and keep 100% of your student fees.
+          </p>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
+            <Link
+              href="/signup"
+              className="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-white text-rose-700 hover:bg-rose-50 font-extrabold text-xs shadow-md transition"
+            >
+              Start 21-Day Free Trial →
+            </Link>
+            <Link
+              href="/contact"
+              className="w-full sm:w-auto px-6 py-3.5 rounded-2xl border border-white/30 bg-white/10 hover:bg-white/20 text-white font-bold text-xs transition"
+            >
+              Need Help? Talk to Support
+            </Link>
+          </div>
         </div>
       </section>
 
