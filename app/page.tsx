@@ -169,6 +169,20 @@ export default function SaaSMarketingLandingPage() {
 
           {/* Clean Action Cluster */}
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={triggerPWAInstall}
+              title="Download / Install KaroPadhai App"
+              aria-label="Download KaroPadhai App"
+              className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-full border border-rose-500/30 bg-rose-500/8 hover:bg-rose-500/16 text-rose-600 dark:text-rose-400 text-xs font-bold transition active:scale-95 cursor-pointer whitespace-nowrap"
+            >
+              <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 3v12" />
+                <path d="m7 10 5 5 5-5" />
+                <path d="M5 21h14" />
+              </svg>
+              <span className="hidden md:inline">Get App</span>
+            </button>
             <ThemeToggle />
             <Link
               href="/login"
@@ -219,6 +233,21 @@ export default function SaaSMarketingLandingPage() {
             <a href="#faq" onClick={() => setMobileMenuOpen(false)} className="px-3.5 py-2.5 rounded-xl bg-card-bg border border-panel-border text-foreground">FAQ</a>
             <Link href="/l/demo-library" onClick={() => setMobileMenuOpen(false)} className="px-3.5 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400">Live Demo Desk</Link>
             <Link href="/login" onClick={() => setMobileMenuOpen(false)} className="px-3.5 py-2.5 rounded-xl bg-card-bg border border-panel-border text-foreground">Client Sign In</Link>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                triggerPWAInstall();
+              }}
+              className="col-span-2 px-3.5 py-2.5 rounded-xl bg-foreground text-background flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 3v12" />
+                <path d="m7 10 5 5 5-5" />
+                <path d="M5 21h14" />
+              </svg>
+              <span>Download / Install KaroPadhai App</span>
+            </button>
           </nav>
         )}
       </header>
@@ -654,6 +683,212 @@ export default function SaaSMarketingLandingPage() {
               <p className="text-sm text-text-muted leading-relaxed">
                 Import existing registers in minutes and export Excel (.xlsx), CSV, or full JSON snapshots anytime—zero lock-in.
               </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Complete Categorized Feature Directory (Every Real Module) */}
+        <div className="pt-8 space-y-8">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-t border-panel-border pt-10">
+            <div className="space-y-2 max-w-2xl">
+              <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-rose-600 dark:text-rose-400">
+                Complete Feature List
+              </p>
+              <h3
+                className="text-balance font-black tracking-[-0.03em] leading-[1.08] text-foreground"
+                style={{ fontSize: "clamp(1.6rem, 3.2vw, 2.35rem)" }}
+              >
+                Everything inside your workspace—nothing left out.
+              </h3>
+            </div>
+            <Link
+              href="/l/demo-library"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-foreground underline underline-offset-4 decoration-panel-border hover:decoration-rose-500 transition shrink-0"
+            >
+              <span>Test all modules in the 200-seat Live Demo</span>
+              <span aria-hidden="true">↗</span>
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Pillar 1: Dashboard & Seat Control */}
+            <div className="bg-card-bg border border-panel-border rounded-[28px] p-6 sm:p-8 space-y-5">
+              <div className="flex items-center gap-3 pb-4 border-b border-panel-border">
+                <div className="w-10 h-10 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                  <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                    <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                    <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                    <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                    <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                  </svg>
+                </div>
+                <div>
+                  <h4 className="font-black text-base text-foreground">Dashboard &amp; Seat Control</h4>
+                  <p className="text-xs text-text-muted">Built for fast front-desk operations</p>
+                </div>
+              </div>
+              <ul className="space-y-3.5 text-sm">
+                <li className="flex items-start gap-2.5">
+                  <span className="mt-1 w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" aria-hidden="true" />
+                  <div>
+                    <strong className="font-bold text-foreground">Well-Built Live Seat Dashboard</strong>
+                    <span className="block text-xs text-text-muted mt-0.5 leading-relaxed">Color-coded live seat map for 20 to 500+ seats (Free, Full Day, Partial, Double-Shift, Overdue) with 5 size presets and fullscreen reception kiosk mode.</span>
+                  </div>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <span className="mt-1 w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" aria-hidden="true" />
+                  <div>
+                    <strong className="font-bold text-foreground">Double-Shift &amp; Floor Zone Manager</strong>
+                    <span className="block text-xs text-text-muted mt-0.5 leading-relaxed">Seat 2 students on one desk (Morning/Evening) with zero clashes, organize AC/Silent halls, and issue unseated Floating Passes.</span>
+                  </div>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <span className="mt-1 w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" aria-hidden="true" />
+                  <div>
+                    <strong className="font-bold text-foreground">Sticky Notes &amp; Schedule Broadcasts</strong>
+                    <span className="block text-xs text-text-muted mt-0.5 leading-relaxed">Keep desk handover sticky notes and send 1-click WhatsApp fee or timing change notices to students.</span>
+                  </div>
+                </li>
+              </ul>
+            </div>
+
+            {/* Pillar 2: Members & Monthly Tracking */}
+            <div className="bg-card-bg border border-panel-border rounded-[28px] p-6 sm:p-8 space-y-5">
+              <div className="flex items-center gap-3 pb-4 border-b border-panel-border">
+                <div className="w-10 h-10 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                  <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                  </svg>
+                </div>
+                <div>
+                  <h4 className="font-black text-base text-foreground">Members &amp; Monthly Tracking</h4>
+                  <p className="text-xs text-text-muted">Know exactly who joined, stayed, or left</p>
+                </div>
+              </div>
+              <ul className="space-y-3.5 text-sm">
+                <li className="flex items-start gap-2.5">
+                  <span className="mt-1 w-1.5 h-1.5 rounded-full bg-sky-500 shrink-0" aria-hidden="true" />
+                  <div>
+                    <strong className="font-bold text-foreground">Complete Members List &amp; Profiles</strong>
+                    <span className="block text-xs text-text-muted mt-0.5 leading-relaxed">Instant search by Student ID, name, or 10-digit phone with complete seat history, Aadhaar field, and receipt archive.</span>
+                  </div>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <span className="mt-1 w-1.5 h-1.5 rounded-full bg-sky-500 shrink-0" aria-hidden="true" />
+                  <div>
+                    <strong className="font-bold text-foreground">Joined This Month Report</strong>
+                    <span className="block text-xs text-text-muted mt-0.5 leading-relaxed">Dedicated tab tracking every new admission in the current calendar month, ready for 1-click Excel/CSV export.</span>
+                  </div>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <span className="mt-1 w-1.5 h-1.5 rounded-full bg-sky-500 shrink-0" aria-hidden="true" />
+                  <div>
+                    <strong className="font-bold text-foreground">Left This Month &amp; Churn Tracking</strong>
+                    <span className="block text-xs text-text-muted mt-0.5 leading-relaxed">See every student who vacated or left this month so you can measure retention and win them back.</span>
+                  </div>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <span className="mt-1 w-1.5 h-1.5 rounded-full bg-sky-500 shrink-0" aria-hidden="true" />
+                  <div>
+                    <strong className="font-bold text-foreground">Family Phone Sharing &amp; Register IDs</strong>
+                    <span className="block text-xs text-text-muted mt-0.5 leading-relaxed">Siblings sharing one phone get separate Student IDs, and you keep your exact physical register numbers with clash checks.</span>
+                  </div>
+                </li>
+              </ul>
+            </div>
+
+            {/* Pillar 3: Money, Fee Collection & Receipts */}
+            <div className="bg-card-bg border border-panel-border rounded-[28px] p-6 sm:p-8 space-y-5">
+              <div className="flex items-center gap-3 pb-4 border-b border-panel-border">
+                <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                  <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                    <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+                  </svg>
+                </div>
+                <div>
+                  <h4 className="font-black text-base text-foreground">Money, Fees &amp; Receipts</h4>
+                  <p className="text-xs text-text-muted">Track every rupee in and out—at 0% fee</p>
+                </div>
+              </div>
+              <ul className="space-y-3.5 text-sm">
+                <li className="flex items-start gap-2.5">
+                  <span className="mt-1 w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
+                  <div>
+                    <strong className="font-bold text-foreground">Daily Fee Collection Ledger</strong>
+                    <span className="block text-xs text-text-muted mt-0.5 leading-relaxed">Date-filtered Cash vs. Soundbox UPI totals with summary rows, edit/vacate controls, and CA-ready CSV downloads.</span>
+                  </div>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <span className="mt-1 w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
+                  <div>
+                    <strong className="font-bold text-foreground">Overdue &amp; Late-Fee Tracking</strong>
+                    <span className="block text-xs text-text-muted mt-0.5 leading-relaxed">Auto-flags expired seats on the map and groups overdue students into 3 urgency tiers (1–3d grace, 4–7d urgent, 7+d critical) with pending rupee totals.</span>
+                  </div>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <span className="mt-1 w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
+                  <div>
+                    <strong className="font-bold text-foreground">Fee Receipts, Dynamic UPI QR &amp; ID Cards</strong>
+                    <span className="block text-xs text-text-muted mt-0.5 leading-relaxed">Generate printable tax/fee receipts, digital student passes with self-renewal QR, and pre-filled 0% Soundbox UPI QR codes.</span>
+                  </div>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <span className="mt-1 w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
+                  <div>
+                    <strong className="font-bold text-foreground">Money Management, Expenses &amp; Net Profit</strong>
+                    <span className="block text-xs text-text-muted mt-0.5 leading-relaxed">Log rent, electricity, Wi-Fi, water, staff salary, repairs &amp; misc costs with 1-click presets to see real net in-hand profit and margin %.</span>
+                  </div>
+                </li>
+              </ul>
+            </div>
+
+            {/* Pillar 4: Staff, Reminders, Branding & Growth */}
+            <div className="bg-card-bg border border-panel-border rounded-[28px] p-6 sm:p-8 space-y-5">
+              <div className="flex items-center gap-3 pb-4 border-b border-panel-border">
+                <div className="w-10 h-10 rounded-xl bg-amber-500/12 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                  <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                    <path d="m9 12 2 2 4-4" />
+                  </svg>
+                </div>
+                <div>
+                  <h4 className="font-black text-base text-foreground">Staff, Reminders &amp; Growth Tools</h4>
+                  <p className="text-xs text-text-muted">Security, automation &amp; branded presence</p>
+                </div>
+              </div>
+              <ul className="space-y-3.5 text-sm">
+                <li className="flex items-start gap-2.5">
+                  <span className="mt-1 w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
+                  <div>
+                    <strong className="font-bold text-foreground">Staff vs. Owner Roles &amp; Audit Logs</strong>
+                    <span className="block text-xs text-text-muted mt-0.5 leading-relaxed">Separate staff &amp; owner passcodes (plus Google sign-in for owners). Profits &amp; settings stay locked, and every edit or vacate is recorded in Audit Logs.</span>
+                  </div>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <span className="mt-1 w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
+                  <div>
+                    <strong className="font-bold text-foreground">WhatsApp Reminders &amp; Batch Queue</strong>
+                    <span className="block text-xs text-text-muted mt-0.5 leading-relaxed">Send unlimited ₹0 renewal reminders straight from your own WhatsApp number with pre-filled fee amounts and digital pass links.</span>
+                  </div>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <span className="mt-1 w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
+                  <div>
+                    <strong className="font-bold text-foreground">Door QR Self-Admission &amp; Audio Chime</strong>
+                    <span className="block text-xs text-text-muted mt-0.5 leading-relaxed">Walk-in students scan, pick a shift, and submit their UPI UTR. Your desk hears an alert chime and approves with one click.</span>
+                  </div>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <span className="mt-1 w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
+                  <div>
+                    <strong className="font-bold text-foreground">Print Studio, Website &amp; Excel Backups</strong>
+                    <span className="block text-xs text-text-muted mt-0.5 leading-relaxed">Branded <code className="font-mono text-[11px]">*.karopadhai.com</code> website, printable A4 door posters, counter tent cards, Wi-Fi QR stickers, rules posters, bulk register import &amp; JSON/CSV backups.</span>
+                  </div>
+                </li>
+              </ul>
             </div>
           </div>
         </div>
