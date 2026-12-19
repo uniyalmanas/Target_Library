@@ -1,9 +1,81 @@
+import type { Metadata } from "next";
 import PublicLibrarySite from "@/components/PublicLibrarySite";
 import { getLibraryBySlug, getLibrarySettings, DEFAULT_SHIFTS } from "@/lib/tenant";
 import { sortShiftsChronologically } from "@/lib/shifts";
+import { SITE_NAME, SITE_URL } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const library = await getLibraryBySlug(slug);
+  const settings = await getLibrarySettings(library.id);
+  const config = settings?.website_config || {};
+  const city = library.city || "India";
+  const totalSeats = settings?.total_seats || 50;
+  const shifts = sortShiftsChronologically(
+    settings?.shifts_config && settings.shifts_config.length > 0
+      ? settings.shifts_config
+      : DEFAULT_SHIFTS
+  );
+  const prices = shifts
+    .map((s) => Number(s.base_price || 0))
+    .filter((n) => n > 0);
+  const minPrice = prices.length > 0 ? Math.min(...prices) : 600;
+
+  const title = `${library.name} — Study Library in ${city}`;
+  const description =
+    config.tagline?.trim() ||
+    `${library.name} in ${city}: ${totalSeats}+ study seats, flexible shifts starting at ₹${minPrice}/month, quiet AC hall & online seat admission. Book your desk today.`;
+  const canonicalPath = `/l/${encodeURIComponent(library.slug)}/site`;
+  const ogImage =
+    config.hero_image?.trim() && !config.hero_image.startsWith("data:")
+      ? config.hero_image.trim()
+      : "/images/hero-modern-hall.jpg";
+
+  return {
+    title,
+    description,
+    keywords: [
+      library.name,
+      `study library in ${city}`,
+      `reading room in ${city}`,
+      `self study library ${city}`,
+      "library seat booking",
+      SITE_NAME,
+    ],
+    alternates: {
+      canonical: canonicalPath,
+    },
+    openGraph: {
+      title: `${title} | ${SITE_NAME}`,
+      description,
+      url: `${SITE_URL}${canonicalPath}`,
+      siteName: library.name,
+      locale: "en_IN",
+      type: "website",
+      images: [
+        {
+          url: ogImage,
+          width: 1200,
+          height: 630,
+          alt: `${library.name} study hall in ${city}`,
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${title} | ${SITE_NAME}`,
+      description,
+      images: [ogImage],
+    },
+  };
+}
 
 export default async function LibraryPublicWebsitePage({
   params,
@@ -13,6 +85,8 @@ export default async function LibraryPublicWebsitePage({
   const { slug } = await params;
   const library = await getLibraryBySlug(slug);
   const settings = await getLibrarySettings(library.id);
+  const config = settings?.website_config || {};
+  const city = library.city || "India";
 
   const shifts = sortShiftsChronologically(
     settings?.shifts_config && settings.shifts_config.length > 0
@@ -20,19 +94,73 @@ export default async function LibraryPublicWebsitePage({
       : DEFAULT_SHIFTS
   );
 
+  const prices = shifts
+    .map((s) => Number(s.base_price || 0))
+    .filter((n) => n > 0);
+  const minPrice = prices.length > 0 ? Math.min(...prices) : null;
+  const maxPrice = prices.length > 0 ? Math.max(...prices) : null;
+  const canonicalUrl = `${SITE_URL}/l/${encodeURIComponent(library.slug)}/site`;
+
+  const jsonLd: Record<string, unknown> = {
+    "@context": "https://schema.org",
+    "@type": "Library",
+    name: library.name,
+    url: canonicalUrl,
+    description:
+      config.about?.trim() ||
+      config.tagline?.trim() ||
+      `Quiet self-study library in ${city} with dedicated desks and flexible shifts.`,
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: library.address || undefined,
+      addressLocality: city,
+      addressCountry: "IN",
+    },
+    image:
+      config.hero_image?.trim() && !config.hero_image.startsWith("data:")
+        ? `${SITE_URL}${config.hero_image.startsWith("/") ? "" : "/"}${config.hero_image.trim()}`
+        : `${SITE_URL}/images/hero-modern-hall.jpg`,
+    isAccessibleForFree: false,
+  };
+
+  if (library.phone) jsonLd.telephone = library.phone;
+  if (minPrice && maxPrice) {
+    jsonLd.priceRange = minPrice === maxPrice ? `₹${minPrice}/mo` : `₹${minPrice}–₹${maxPrice}/mo`;
+  }
+  if (typeof config.latitude === "number" && typeof config.longitude === "number") {
+    jsonLd.geo = {
+      "@type": "GeoCoordinates",
+      latitude: config.latitude,
+      longitude: config.longitude,
+    };
+  }
+  if (config.amenities && config.amenities.length > 0) {
+    jsonLd.amenityFeature = config.amenities.map((name) => ({
+      "@type": "LocationFeatureSpecification",
+      name,
+      value: true,
+    }));
+  }
+
   return (
-    <PublicLibrarySite
-      library={{
-        name: library.name,
-        slug: library.slug,
-        city: library.city || "India",
-        address: library.address ?? null,
-        phone: library.phone ?? null,
-        logo_url: library.logo_url ?? null,
-      }}
-      totalSeats={settings?.total_seats || 50}
-      shifts={shifts}
-      config={settings?.website_config || {}}
-    />
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
+      <PublicLibrarySite
+        library={{
+          name: library.name,
+          slug: library.slug,
+          city,
+          address: library.address ?? null,
+          phone: library.phone ?? null,
+          logo_url: library.logo_url ?? null,
+        }}
+        totalSeats={settings?.total_seats || 50}
+        shifts={shifts}
+        config={config}
+      />
+    </>
   );
 }

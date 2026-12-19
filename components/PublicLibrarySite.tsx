@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ShiftConfig, WebsiteConfig, WebsiteTemplateId } from "@/lib/types";
 import { formatShiftTiming } from "@/lib/shifts";
@@ -311,10 +311,40 @@ export default function PublicLibrarySite({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [calcShiftId, setCalcShiftId] = useState<string>(shifts[0]?.id || "full_day");
   const [calcMonths, setCalcMonths] = useState<number>(1);
-  const [openFaq, setOpenFaq] = useState<number>(0);
   const [distanceKm, setDistanceKm] = useState<number | null>(null);
   const [geoLoading, setGeoLoading] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
+  const headerRef = useRef<HTMLElement | null>(null);
+
+  // Progressive-enhancement fallback for sticky header auto-hide on scroll down
+  useEffect(() => {
+    if (previewMode || typeof window === "undefined") return;
+    if (CSS.supports("container-type", "scroll-state")) return;
+
+    let lastY = window.scrollY;
+    const onScroll = () => {
+      const bar = headerRef.current;
+      if (!bar) return;
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+      const y = Math.max(0, Math.min(window.scrollY, maxScroll));
+      if (y === lastY) return;
+      bar.classList.toggle("is-hidden", y > lastY && y > bar.offsetHeight);
+      lastY = y;
+    };
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [previewMode]);
+
+  // Close lightbox with Escape key
+  useEffect(() => {
+    if (!lightboxPhoto) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLightboxPhoto(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [lightboxPhoto]);
 
   const templateId: WebsiteTemplateId =
     config.template_id && TEMPLATE_THEMES[config.template_id]
@@ -464,14 +494,20 @@ export default function PublicLibrarySite({
         previewMode ? "pb-20" : "pb-24 md:pb-0"
       } ${theme.pageBg}`}
     >
-      {/* Sticky Public Header */}
-      <header className={`border-b ${theme.border} backdrop-blur-xl sticky top-0 z-30 ${theme.cardBg}`}>
+      {/* Minimalist Smart Sticky Header */}
+      <header
+        ref={headerRef}
+        data-menu-open={mobileMenuOpen ? "true" : "false"}
+        className={`${previewMode ? "" : "smart-header"} border-b ${theme.border} backdrop-blur-xl sticky top-0 z-30 ${theme.cardBg}`}
+      >
         <div className="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-3 min-w-0">
             {library.logo_url ? (
               <img
                 src={library.logo_url}
                 alt={library.name}
+                width={40}
+                height={40}
                 className="w-10 h-10 rounded-xl object-cover ring-1 ring-black/10 shrink-0 shadow-xs"
               />
             ) : (
@@ -529,7 +565,7 @@ export default function PublicLibrarySite({
             <Link
               href={`/l/${encodeURIComponent(library.slug)}/join`}
               style={primaryBtnStyle}
-              className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold shadow-sm transition whitespace-nowrap ${theme.primaryBtn}`}
+              className={`px-4 sm:px-5 py-2 rounded-full text-xs font-bold shadow-sm transition active:scale-95 whitespace-nowrap ${theme.primaryBtn}`}
             >
               <span className={forceMobile ? "inline" : "sm:hidden"}>Book Seat</span>
               {!forceMobile && <span className="hidden sm:inline">{primaryCtaLabel}</span>}
@@ -537,17 +573,31 @@ export default function PublicLibrarySite({
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
-              aria-label="Toggle menu"
-              className={`${forceMobile ? "inline-flex" : "md:hidden inline-flex"} w-9 h-9 rounded-xl items-center justify-center border ${theme.border} ${theme.heading} text-base font-bold cursor-pointer`}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="library-mobile-menu"
+              aria-label="Toggle navigation menu"
+              className={`${forceMobile ? "inline-flex" : "md:hidden inline-flex"} w-9 h-9 rounded-full items-center justify-center border ${theme.border} ${theme.heading} cursor-pointer`}
             >
-              {mobileMenuOpen ? "✕" : "☰"}
+              {mobileMenuOpen ? (
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+                  <path d="M18 6 6 18M6 6l12 12" />
+                </svg>
+              ) : (
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+                  <path d="M4 7h16M4 12h16M4 17h16" />
+                </svg>
+              )}
             </button>
           </div>
         </div>
 
         {/* Mobile Navigation Drawer */}
         {mobileMenuOpen && (
-          <div className={`${forceMobile ? "block" : "md:hidden"} border-t ${theme.border} ${theme.cardBg} px-4 py-3 space-y-1.5 text-xs font-semibold shadow-lg`}>
+          <nav
+            id="library-mobile-menu"
+            aria-label="Mobile"
+            className={`${forceMobile ? "block" : "md:hidden"} border-t ${theme.border} ${theme.cardBg} px-4 py-3 space-y-1.5 text-xs font-semibold shadow-lg`}
+          >
             <a href="#why-us" onClick={() => setMobileMenuOpen(false)} className={`block py-2 px-3 rounded-xl ${theme.heading} hover:bg-black/5`}>
               🎯 Why {library.name}
             </a>
@@ -581,20 +631,23 @@ export default function PublicLibrarySite({
                 🔐 Staff Login
               </Link>
             </div>
-          </div>
+          </nav>
         )}
       </header>
 
-      {/* 1. HERO SECTION */}
-      <section className={`relative overflow-hidden ${theme.heroBg}`}>
+      {/* 1. HERO SECTION (Editorial Split + Scroll Parallax) */}
+      <section className={`hero-parallax-stage relative overflow-clip ${theme.heroBg}`}>
         {heroBackgroundImage ? (
           <>
             <img
               src={heroBackgroundImage}
-              alt={`${library.name} interior`}
-              className="absolute inset-0 w-full h-full object-cover"
+              alt={`${library.name} study hall interior`}
+              fetchPriority="high"
+              width={1200}
+              height={900}
+              className="hero-parallax-media absolute inset-0 w-full h-full object-cover"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/75 to-slate-950/45" />
+            <div className="absolute inset-0 bg-gradient-to-r from-slate-950/92 via-slate-950/76 to-slate-950/45" />
           </>
         ) : (
           <div
@@ -624,13 +677,12 @@ export default function PublicLibrarySite({
             </div>
 
             <h1
-              className={`${
-                forceMobile ? "text-2xl" : "text-3xl sm:text-5xl"
-              } font-black tracking-tight leading-[1.1] text-white`}
+              className="text-balance font-black tracking-[-0.03em] leading-[1.06] text-white"
+              style={{ fontSize: forceMobile ? "1.6rem" : "clamp(2rem, 4.4vw, 3.6rem)" }}
             >
               {heroTitle}
             </h1>
-            <p className={`${forceMobile ? "text-sm" : "text-sm sm:text-lg"} max-w-2xl leading-relaxed text-slate-200`}>
+            <p className={`text-pretty ${forceMobile ? "text-sm" : "text-sm sm:text-lg"} max-w-2xl leading-relaxed text-slate-200`}>
               {tagline}
             </p>
 
@@ -638,7 +690,7 @@ export default function PublicLibrarySite({
               <Link
                 href={`/l/${encodeURIComponent(library.slug)}/join`}
                 style={primaryBtnStyle}
-                className={`px-6 py-3.5 rounded-xl text-sm font-extrabold shadow-lg transition active:scale-[0.98] text-center ${
+                className={`px-7 py-3.5 rounded-full text-sm font-extrabold shadow-lg transition active:scale-[0.98] text-center ${
                   customAccent ? "" : "bg-white text-slate-950 hover:bg-slate-100"
                 }`}
               >
@@ -650,9 +702,9 @@ export default function PublicLibrarySite({
                     href={waHref}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-4 py-3 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md transition text-center flex items-center justify-center gap-1.5"
+                    className="px-5 py-3.5 rounded-full text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md transition text-center flex items-center justify-center gap-1.5"
                   >
-                    <span>💬</span> WhatsApp Inquiry
+                    <span>WhatsApp Inquiry</span>
                   </a>
                 )}
                 <button
@@ -661,14 +713,16 @@ export default function PublicLibrarySite({
                   disabled={geoLoading}
                   className={`${
                     waHref ? "" : "col-span-2"
-                  } px-4 py-3 rounded-xl text-xs sm:text-sm font-bold bg-white/10 hover:bg-white/20 backdrop-blur-md text-white border border-white/25 transition cursor-pointer text-center inline-flex items-center justify-center gap-1.5`}
+                  } px-5 py-3.5 rounded-full text-xs sm:text-sm font-bold bg-white/10 hover:bg-white/20 backdrop-blur-md text-white border border-white/25 transition cursor-pointer text-center inline-flex items-center justify-center gap-1.5`}
                 >
-                  <span>📍</span>
-                  {geoLoading
-                    ? "Locating..."
-                    : distanceKm !== null
-                    ? `${distanceKm} km away`
-                    : "Distance"}
+                  <IconMapPin className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {geoLoading
+                      ? "Locating..."
+                      : distanceKm !== null
+                      ? `${distanceKm} km away`
+                      : "Distance"}
+                  </span>
                 </button>
               </div>
             </div>
@@ -678,8 +732,8 @@ export default function PublicLibrarySite({
           </div>
 
           {/* Right Highlight Admission Card */}
-          <div className={forceMobile ? "" : "lg:col-span-5"}>
-            <div className={`rounded-3xl p-5 sm:p-7 shadow-2xl space-y-5 ${theme.highlightCard}`}>
+          <div className={`${forceMobile ? "" : "lg:col-span-5 hero-float-slow"}`}>
+            <div className={`rounded-[28px] p-5 sm:p-7 shadow-2xl space-y-5 ${theme.highlightCard}`}>
               <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/15">
                 <div className="flex items-center gap-2.5 min-w-0">
                   {library.logo_url && (
@@ -729,7 +783,7 @@ export default function PublicLibrarySite({
 
               <Link
                 href={`/l/${encodeURIComponent(library.slug)}/join`}
-                className="w-full py-3.5 rounded-xl bg-white text-slate-950 font-extrabold text-xs text-center block shadow-md hover:bg-slate-100 transition"
+                className="w-full py-3.5 rounded-full bg-white text-slate-950 font-extrabold text-xs text-center block shadow-md hover:bg-slate-100 transition"
               >
                 Reserve Your Seat Online →
               </Link>
@@ -768,8 +822,8 @@ export default function PublicLibrarySite({
       <div className="flex-1 w-full">
         <main className="w-full">
           {/* 2. WHY THIS LIBRARY (Problem/Solution + Study Spaces) */}
-          <section id="why-us" className={`max-w-6xl mx-auto px-4 sm:px-6 ${forceMobile ? "py-10" : "py-12 sm:py-16"} space-y-8`}>
-            <div className={`rounded-3xl border ${theme.border} ${theme.cardBg} p-6 sm:p-10 shadow-sm grid grid-cols-1 ${forceMobile ? "" : "lg:grid-cols-12"} gap-6 items-center`}>
+          <section id="why-us" className={`scroll-reveal max-w-6xl mx-auto px-4 sm:px-6 ${forceMobile ? "py-10" : "py-14 sm:py-20"} space-y-10`}>
+            <div className={`rounded-[32px] border ${theme.border} ${theme.cardBg} p-6 sm:p-10 shadow-sm grid grid-cols-1 ${forceMobile ? "" : "lg:grid-cols-12"} gap-6 items-center`}>
               <div className={`${forceMobile ? "" : "lg:col-span-7"} space-y-3.5`}>
                 <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider border ${theme.badge}`}>
                   <span>🎯</span> Why Serious Aspirants Choose Us
@@ -828,7 +882,7 @@ export default function PublicLibrarySite({
                     type="button"
                     key={`${src.slice(0, 32)}-${idx}`}
                     onClick={() => setLightboxPhoto(src)}
-                    className={`group relative rounded-2xl overflow-hidden border ${theme.border} ${theme.cardBg} aspect-[16/10] shadow-sm cursor-pointer`}
+                    className={`group relative rounded-2xl overflow-clip border ${theme.border} ${theme.cardBg} aspect-[16/10] shadow-sm cursor-pointer`}
                   >
                     <img
                       src={src}
@@ -843,7 +897,7 @@ export default function PublicLibrarySite({
           </section>
 
           {/* 3. FACILITIES & AMENITIES (Benefit-Led Cards) */}
-          <section id="facilities" className={`${theme.sectionTint} ${forceMobile ? "py-10" : "py-12 sm:py-16"}`}>
+          <section id="facilities" className={`scroll-reveal ${theme.sectionTint} ${forceMobile ? "py-10" : "py-14 sm:py-20"}`}>
             <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
               <div className="max-w-2xl">
                 <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider border ${theme.badge}`}>
@@ -881,7 +935,7 @@ export default function PublicLibrarySite({
 
           {/* 4. SHIFT TIMINGS (Separate Schedule Section) */}
           {shifts.length > 0 && (
-            <section id="timings" className={`max-w-6xl mx-auto px-4 sm:px-6 ${forceMobile ? "py-10" : "py-12 sm:py-16"} space-y-6`}>
+            <section id="timings" className={`scroll-reveal max-w-6xl mx-auto px-4 sm:px-6 ${forceMobile ? "py-10" : "py-14 sm:py-20"} space-y-6`}>
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                 <div>
                   <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider border ${theme.badge}`}>
@@ -920,7 +974,7 @@ export default function PublicLibrarySite({
 
           {/* 5. MONTHLY PLANS & PRICING (Separate Pricing Section + Estimator) */}
           {showPricing && shifts.length > 0 && (
-            <section id="plans" className={`${theme.sectionTint} ${forceMobile ? "py-10" : "py-12 sm:py-16"}`}>
+            <section id="plans" className={`scroll-reveal ${theme.sectionTint} ${forceMobile ? "py-10" : "py-14 sm:py-20"}`}>
               <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
                 <div className={`flex flex-col ${forceMobile ? "" : "lg:flex-row lg:items-end"} justify-between gap-4`}>
                   <div>
@@ -982,13 +1036,13 @@ export default function PublicLibrarySite({
                     return (
                       <div
                         key={shift.id}
-                        className={`rounded-2xl border ${
+                        className={`rounded-[24px] border ${
                           isPopular ? theme.popularRing : theme.border
                         } ${theme.cardBg} p-5 flex flex-col justify-between gap-4 hover:shadow-lg transition relative`}
                       >
                         {isPopular && (
                           <span className={`self-start px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${theme.badge}`}>
-                            🔥 Most Popular
+                            Most Popular
                           </span>
                         )}
                         <div>
@@ -999,7 +1053,7 @@ export default function PublicLibrarySite({
                         </div>
                         <div className="space-y-3 pt-3 border-t border-black/5 dark:border-white/5">
                           <div className="flex items-baseline justify-between">
-                            <span className={`text-3xl font-black ${theme.heading}`}>
+                            <span className={`text-3xl font-black tabular-nums ${theme.heading}`}>
                               ₹{Number(shift.base_price || 0).toLocaleString("en-IN")}
                             </span>
                             <span className={`text-[11px] font-medium ${theme.muted}`}>/ month</span>
@@ -1007,7 +1061,7 @@ export default function PublicLibrarySite({
                           <Link
                             href={`/l/${encodeURIComponent(library.slug)}/join`}
                             style={primaryBtnStyle}
-                            className={`w-full py-2.5 rounded-xl text-xs font-bold text-center block transition ${theme.primaryBtn}`}
+                            className={`w-full py-2.5 rounded-full text-xs font-bold text-center block transition ${theme.primaryBtn}`}
                           >
                             Book {shift.name} →
                           </Link>
@@ -1021,9 +1075,9 @@ export default function PublicLibrarySite({
           )}
 
           {/* 6. LOCATION & DIRECTIONS */}
-          <section id="location" className={`max-w-6xl mx-auto px-4 sm:px-6 ${forceMobile ? "py-10" : "py-12 sm:py-16"}`}>
+          <section id="location" className={`scroll-reveal max-w-6xl mx-auto px-4 sm:px-6 ${forceMobile ? "py-10" : "py-14 sm:py-20"}`}>
             <div
-              className={`rounded-3xl border ${theme.border} ${theme.cardBg} p-6 sm:p-8 shadow-sm grid grid-cols-1 ${
+              className={`rounded-[32px] border ${theme.border} ${theme.cardBg} p-6 sm:p-8 shadow-sm grid grid-cols-1 ${
                 forceMobile ? "" : "lg:grid-cols-12"
               } gap-6 items-center`}
             >
@@ -1077,10 +1131,11 @@ export default function PublicLibrarySite({
               </div>
 
               <div className={forceMobile ? "" : "lg:col-span-7"}>
-                <div className={`rounded-2xl overflow-hidden border ${theme.border} h-56 sm:h-72 bg-slate-100`}>
+                <div className={`rounded-2xl overflow-clip border ${theme.border} h-56 sm:h-72 bg-slate-100`}>
                   <iframe
                     title={`${library.name} map`}
                     src={mapEmbedUrl}
+                    loading="lazy"
                     className="w-full h-full border-0"
                     referrerPolicy="no-referrer-when-downgrade"
                   />
@@ -1143,48 +1198,52 @@ export default function PublicLibrarySite({
             </section>
           )}
 
-          {/* 8. FAQ ACCORDION */}
-          <section id="faq" className={`max-w-4xl mx-auto px-4 sm:px-6 ${forceMobile ? "py-10" : "py-12 sm:py-16"} space-y-5`}>
-            <div className="text-center space-y-1.5">
+          {/* 8. NATIVE ACCESSIBLE FAQ ACCORDION */}
+          <section
+            id="faq"
+            aria-labelledby="lib-faq-heading"
+            className={`mwg-accordion max-w-4xl mx-auto px-4 sm:px-6 ${forceMobile ? "py-10" : "py-14 sm:py-20"} space-y-6`}
+          >
+            <div className="text-center space-y-2">
               <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider border ${theme.badge}`}>
-                <span>❓</span> Got Questions?
+                Got Questions?
               </span>
-              <h2 className={`text-xl sm:text-2xl font-black tracking-tight ${theme.heading}`}>
+              <h2
+                id="lib-faq-heading"
+                className={`text-balance text-2xl sm:text-3xl font-black tracking-[-0.025em] ${theme.heading}`}
+              >
                 Frequently Asked Questions
               </h2>
             </div>
-            <div className="space-y-2.5">
-              {faqItems.map((item, idx) => {
-                const isOpen = openFaq === idx;
-                return (
-                  <div
-                    key={item.q}
-                    className={`rounded-2xl border ${theme.border} ${theme.cardBg} overflow-hidden shadow-2xs`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setOpenFaq(isOpen ? -1 : idx)}
-                      className="w-full px-4 sm:px-5 py-3.5 sm:py-4 text-left flex items-center justify-between gap-3 cursor-pointer"
+            <div className={`divide-y ${theme.border} border-y ${theme.border}`}>
+              {faqItems.map((item, idx) => (
+                <details key={item.q} open={idx === 0} className="group">
+                  <summary className={`py-4 sm:py-5 px-2 text-left font-bold text-sm sm:text-[15px] ${theme.heading}`}>
+                    <svg
+                      className={`mwg-chevron ${theme.accentText}`}
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
                     >
-                      <span className={`font-bold text-xs sm:text-sm ${theme.heading}`}>{item.q}</span>
-                      <span className={`text-xs font-black shrink-0 ${theme.accentText}`}>
-                        {isOpen ? "−" : "+"}
-                      </span>
-                    </button>
-                    {isOpen && (
-                      <div className={`px-4 sm:px-5 pb-4 text-xs sm:text-sm leading-relaxed ${theme.muted}`}>
-                        {item.a}
-                      </div>
-                    )}
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                    <span>{item.q}</span>
+                  </summary>
+                  <div className={`pb-4 sm:pb-5 pl-[2rem] pr-2 text-xs sm:text-sm leading-relaxed text-pretty ${theme.muted}`}>
+                    {item.a}
                   </div>
-                );
-              })}
+                </details>
+              ))}
             </div>
           </section>
 
           {/* 9. FINAL CONVERSION CTA SECTION */}
           <section className={`max-w-6xl mx-auto px-4 sm:px-6 ${forceMobile ? "pb-10" : "pb-14 sm:pb-20"}`}>
-            <div className="rounded-3xl bg-[#111827] border border-slate-800 p-7 sm:p-12 text-center shadow-xl">
+            <div className="relative overflow-clip rounded-[36px] bg-slate-950 border border-white/10 px-6 py-12 sm:p-16 text-center shadow-2xl">
               <div className="max-w-2xl mx-auto space-y-4">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-amber-500/20 text-amber-200 border border-amber-400/30">
                   <span>🚀</span> Limited Cubicles Available
@@ -1199,7 +1258,7 @@ export default function PublicLibrarySite({
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-2">
                   <Link
                     href={`/l/${encodeURIComponent(library.slug)}/join`}
-                    className="px-6 py-3.5 rounded-xl text-sm font-extrabold bg-white hover:bg-slate-100 text-slate-950 shadow-md transition active:scale-[0.98] text-center"
+                    className="px-7 py-3.5 rounded-full text-sm font-extrabold bg-white hover:bg-slate-100 text-slate-950 shadow-md transition active:scale-[0.98] text-center"
                   >
                     {primaryCtaLabel}
                   </Link>
@@ -1208,17 +1267,18 @@ export default function PublicLibrarySite({
                       href={waHref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="px-5 py-3.5 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md transition text-center"
+                      className="px-6 py-3.5 rounded-full text-sm font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md transition text-center"
                     >
-                      💬 Chat on WhatsApp
+                      Chat on WhatsApp
                     </a>
                   )}
                   {telHref && (
                     <a
                       href={telHref}
-                      className="px-5 py-3.5 rounded-xl text-sm font-bold bg-white/10 hover:bg-white/15 text-white border border-white/25 transition inline-flex items-center justify-center gap-1.5"
+                      className="px-6 py-3.5 rounded-full text-sm font-bold bg-white/10 hover:bg-white/15 text-white border border-white/25 transition inline-flex items-center justify-center gap-1.5"
                     >
-                      <span>📞</span> Call Desk
+                      <IconPhone className="w-4 h-4 shrink-0" />
+                      <span>Call Desk</span>
                     </a>
                   )}
                 </div>
@@ -1294,6 +1354,9 @@ export default function PublicLibrarySite({
       {/* Lightbox Modal for Photos */}
       {lightboxPhoto && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${library.name} photo preview`}
           onClick={() => setLightboxPhoto(null)}
           className="fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-4 cursor-pointer"
         >

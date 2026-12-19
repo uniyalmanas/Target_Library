@@ -28,6 +28,30 @@ export const metadata: Metadata = {
     template: "%s | KaroPadhai",
   },
   description: SITE_DESCRIPTION,
+  keywords: [
+    "study library software",
+    "self study library management system",
+    "reading room software India",
+    "library seat management app",
+    "study hall fee collection UPI",
+    "KaroPadhai",
+    "library attendance and receipts",
+    "multi-shift seat booking software",
+  ],
+  alternates: {
+    canonical: "/",
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-video-preview": -1,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
+  },
   manifest: "/manifest.webmanifest",
   applicationName: SITE_NAME,
   appleWebApp: {
@@ -84,6 +108,44 @@ export default function RootLayout({
         <meta name="theme-color" content="#e11d48" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@graph": [
+                {
+                  "@type": "Organization",
+                  name: SITE_NAME,
+                  url: SITE_URL,
+                  logo: `${SITE_URL}/libraryos-logo.png`,
+                },
+                {
+                  "@type": "WebSite",
+                  name: SITE_NAME,
+                  url: SITE_URL,
+                  description: SITE_DESCRIPTION,
+                  inLanguage: "en-IN",
+                },
+                {
+                  "@type": "SoftwareApplication",
+                  name: SITE_NAME,
+                  applicationCategory: "BusinessApplication",
+                  operatingSystem: "Web, Android, iOS",
+                  url: SITE_URL,
+                  description: SITE_DESCRIPTION,
+                  offers: {
+                    "@type": "AggregateOffer",
+                    priceCurrency: "INR",
+                    lowPrice: "299",
+                    highPrice: "599",
+                    offerCount: "2",
+                  },
+                },
+              ],
+            }),
+          }}
+        />
         <script
           dangerouslySetInnerHTML={{
             __html: `
