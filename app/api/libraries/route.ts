@@ -11,7 +11,10 @@ import { monthlyFeeForSeats } from "@/lib/pricing";
 export const dynamic = "force-dynamic";
 
 const PUBLIC_LIBRARY_FIELDS =
-  "id, slug, name, city, logo_url, subscription_status, trial_ends_at, subscription_ends_at";
+  "id, slug, name, city, address, logo_url, subscription_status, trial_ends_at, subscription_ends_at";
+
+const PUBLIC_DIRECTORY_FIELDS =
+  `${PUBLIC_LIBRARY_FIELDS}, library_settings(total_seats, shifts_config)`;
 
 function sanitizePublicLibrary(lib: Record<string, any>) {
   return {
@@ -67,7 +70,7 @@ export async function GET(req: Request) {
             has_sheet_enabled
           )
         `
-        : PUBLIC_LIBRARY_FIELDS;
+        : PUBLIC_DIRECTORY_FIELDS;
 
       const { data, error } = await supabase
         .from("libraries")

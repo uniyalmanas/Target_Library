@@ -4,17 +4,53 @@ import { useMemo, useState } from "react";
 import useSWR from "swr";
 import Link from "next/link";
 
+interface PublicShift {
+  id: string;
+  name: string;
+  start_time?: string;
+  end_time?: string;
+  base_price?: number;
+  sheet_price?: number;
+}
+
+interface DirectoryLibrarySettings {
+  total_seats?: number | null;
+  shifts_config?: PublicShift[] | null;
+}
+
 interface DirectoryLibrary {
   id: string;
   slug: string;
   name: string;
   city: string | null;
+  address?: string | null;
   logo_url?: string | null;
+  subscription_status?: "trial" | "active" | "expired" | "suspended";
+  library_settings?: DirectoryLibrarySettings | DirectoryLibrarySettings[] | null;
+}
+
+function getSettings(lib: DirectoryLibrary): DirectoryLibrarySettings | null {
+  if (!lib.library_settings) return null;
+  return Array.isArray(lib.library_settings)
+    ? lib.library_settings[0] || null
+    : lib.library_settings;
+}
+
+function isHiddenDirectorySlug(slug: string): boolean {
+  const s = slug.toLowerCase();
+  return (
+    s === "demo-library" ||
+    s === "platform-config" ||
+    s.startsWith("sys-") ||
+    s.startsWith("testing-") ||
+    s.includes("test-library")
+  );
 }
 
 export default function LibraryDirectorySection() {
   const [search, setSearch] = useState("");
   const [selectedCity, setSelectedCity] = useState<string>("all");
+  const [expandedSlug, setExpandedSlug] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
   const [detectedCity, setDetectedCity] = useState<string | null>(null);
   const [geoMessage, setGeoMessage] = useState<string | null>(null);
@@ -25,13 +61,16 @@ export default function LibraryDirectorySection() {
 
   const libraries = useMemo(() => {
     const raw = data?.libraries || [];
-    return raw.filter(
-      (lib) =>
-        lib.slug &&
-        lib.slug !== "demo-library" &&
-        lib.slug !== "platform-config" &&
-        !lib.slug.startsWith("sys-")
-    );
+    return raw
+      .filter((lib) => lib.slug && !isHiddenDirectorySlug(lib.slug))
+      .sort((a, b) => {
+        const aActive = a.subscription_status === "active" ? 1 : 0;
+        const bActive = b.subscription_status === "active" ? 1 : 0;
+        if (aActive !== bActive) return bActive - aActive;
+        const aSeats = getSettings(a)?.total_seats || 0;
+        const bSeats = getSettings(b)?.total_seats || 0;
+        return bSeats - aSeats;
+      });
   }, [data]);
 
   const cities = useMemo(() => {
@@ -48,6 +87,7 @@ export default function LibraryDirectorySection() {
     const q = search.trim().toLowerCase();
     return libraries.filter((lib) => {
       const city = (lib.city || "").trim();
+      const address = (lib.address || "").trim();
       if (selectedCity !== "all" && city.toLowerCase() !== selectedCity.toLowerCase()) {
         return false;
       }
@@ -55,6 +95,7 @@ export default function LibraryDirectorySection() {
       return (
         lib.name.toLowerCase().includes(q) ||
         city.toLowerCase().includes(q) ||
+        address.toLowerCase().includes(q) ||
         lib.slug.toLowerCase().includes(q)
       );
     });
@@ -114,20 +155,21 @@ export default function LibraryDirectorySection() {
   return (
     <section id="directory" className="py-16 px-4 md:px-8 max-w-6xl mx-auto space-y-8">
       <div className="text-center space-y-2 max-w-2xl mx-auto">
-        <div className="text-xs font-extrabold uppercase tracking-wider text-rose-600 dark:text-rose-400">
-          Student Discovery Portal
+        <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-rose-600 dark:text-rose-400">
+          <span>🏫</span>
+          <span>Student Discovery Portal</span>
         </div>
         <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
           Find a Study Library Near You
         </h2>
         <p className="text-xs sm:text-sm text-text-muted">
-          Browse verified study libraries on LibraryOS, inspect facilities & shift plans, and book your seat online.
+          Browse verified study libraries on LibraryOS, inspect seat capacity, shift timings &amp; monthly fees, and book your seat online.
         </p>
       </div>
 
       {/* Search & City Filter */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-card-bg border border-panel-border rounded-2xl p-3.5 shadow-sm">
-        <div className="relative w-full sm:w-80">
+      <div className="flex flex-col lg:flex-row items-center justify-between gap-3 bg-card-bg border border-panel-border rounded-2xl p-3.5 shadow-sm">
+        <div className="relative w-full lg:w-80">
           <span className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted text-sm">
             🔍
           </span>
@@ -135,12 +177,12 @@ export default function LibraryDirectorySection() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by library name or city..."
+            placeholder="Search by library, area, or city..."
             className="w-full pl-9 pr-3 py-2 rounded-xl bg-background border border-panel-border text-sm text-text-main focus:outline-none focus:ring-2 focus:ring-rose-500"
           />
         </div>
 
-        <div className="flex items-center gap-1.5 flex-wrap w-full sm:w-auto">
+        <div className="flex items-center gap-1.5 flex-wrap w-full lg:w-auto">
           <button
             type="button"
             onClick={handleNearMe}
@@ -194,48 +236,149 @@ export default function LibraryDirectorySection() {
           </Link>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filtered.map((lib) => (
-            <div
-              key={lib.id || lib.slug}
-              className="bg-card-bg border border-panel-border rounded-2xl p-5 shadow-sm hover:border-rose-500/40 transition flex flex-col justify-between gap-4"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                {lib.logo_url ? (
-                  <img
-                    src={lib.logo_url}
-                    alt={lib.name}
-                    className="w-11 h-11 rounded-xl object-cover border border-panel-border shrink-0"
-                  />
-                ) : (
-                  <div className="w-11 h-11 rounded-xl bg-rose-600 text-white font-black text-sm flex items-center justify-center shrink-0">
-                    {lib.name.slice(0, 2).toUpperCase()}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {filtered.map((lib) => {
+            const sett = getSettings(lib);
+            const totalSeats = sett?.total_seats || null;
+            const shifts = Array.isArray(sett?.shifts_config) ? sett.shifts_config : [];
+            const prices = shifts
+              .map((s) => Number(s.base_price || 0))
+              .filter((p) => p > 0);
+            const minPrice = prices.length > 0 ? Math.min(...prices) : null;
+            const isVerified = lib.subscription_status === "active";
+            const isExpanded = expandedSlug === lib.slug;
+
+            return (
+              <div
+                key={lib.id || lib.slug}
+                className="bg-card-bg border border-panel-border rounded-3xl p-5 shadow-sm hover:border-rose-500/40 hover:shadow-md transition-all flex flex-col justify-between gap-4"
+              >
+                <div className="space-y-3.5">
+                  {/* Top Row: Logo + Name + Badges */}
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      {lib.logo_url ? (
+                        <img
+                          src={lib.logo_url}
+                          alt={lib.name}
+                          className="w-12 h-12 rounded-2xl object-cover border border-panel-border shrink-0 bg-white"
+                        />
+                      ) : (
+                        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-600 to-amber-500 text-white font-black text-sm flex items-center justify-center shrink-0 shadow-xs">
+                          {lib.name.replace(/^the\s+/i, "").slice(0, 2).toUpperCase()}
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <h3 className="font-black text-sm text-text-main truncate">
+                            {lib.name}
+                          </h3>
+                          {isVerified && (
+                            <span
+                              title="Verified Active Library on LibraryOS"
+                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 text-[9px] font-black uppercase border border-emerald-500/20 shrink-0"
+                            >
+                              ✓ Verified
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-text-muted truncate mt-0.5">
+                          📍 {lib.city || "India"}
+                        </p>
+                      </div>
+                    </div>
+
+                    {minPrice && (
+                      <div className="text-right shrink-0">
+                        <span className="text-[10px] text-text-muted block font-semibold">From</span>
+                        <span className="text-sm font-black text-emerald-600 dark:text-emerald-400 font-mono">
+                          ₹{minPrice}
+                        </span>
+                      </div>
+                    )}
                   </div>
-                )}
-                <div className="min-w-0">
-                  <h3 className="font-extrabold text-sm text-text-main truncate">{lib.name}</h3>
-                  <p className="text-xs text-text-muted truncate">
-                    📍 {lib.city || "India"}
-                  </p>
+
+                  {/* Address (if set) */}
+                  {lib.address && lib.address.trim() && (
+                    <p className="text-[11px] text-text-muted line-clamp-2 leading-relaxed bg-background/60 rounded-xl px-3 py-2 border border-panel-border/60">
+                      {lib.address}
+                    </p>
+                  )}
+
+                  {/* Quick Facility & Shift Chips */}
+                  <div className="flex items-center gap-1.5 flex-wrap text-[10px] font-bold">
+                    {totalSeats && (
+                      <span className="px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/20">
+                        🪑 {totalSeats} Seats
+                      </span>
+                    )}
+                    {shifts.length > 0 && (
+                      <span className="px-2.5 py-1 rounded-lg bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/20">
+                        ⏰ {shifts.length} Shift{shifts.length === 1 ? "" : "s"}
+                      </span>
+                    )}
+                    <span className="px-2.5 py-1 rounded-lg bg-neutral-500/10 text-text-muted border border-panel-border font-mono">
+                      /l/{lib.slug}
+                    </span>
+                  </div>
+
+                  {/* Expandable Shift & Fee Preview */}
+                  {shifts.length > 0 && (
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() => setExpandedSlug(isExpanded ? null : lib.slug)}
+                        className="text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer flex items-center gap-1"
+                      >
+                        <span>{isExpanded ? "Hide Shift Plans ▲" : "Inspect Shift Plans & Fees ▼"}</span>
+                      </button>
+
+                      {isExpanded && (
+                        <div className="mt-2.5 space-y-1.5 bg-background border border-panel-border rounded-2xl p-3 text-xs">
+                          {shifts.map((s) => (
+                            <div
+                              key={s.id || s.name}
+                              className="flex items-center justify-between gap-2 py-1 border-b last:border-b-0 border-panel-border/60"
+                            >
+                              <span className="font-semibold text-text-main truncate">
+                                {s.name}
+                              </span>
+                              <span className="font-mono font-black text-emerald-600 dark:text-emerald-400 shrink-0">
+                                {s.base_price ? `₹${s.base_price}/mo` : "—"}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Action Footer */}
+                <div className="flex items-center gap-2 pt-3 border-t border-panel-border">
+                  <Link
+                    href={`/l/${encodeURIComponent(lib.slug)}/site`}
+                    className="flex-1 text-center px-3 py-2 rounded-xl bg-background border border-panel-border hover:bg-neutral-500/10 text-xs font-bold text-text-main transition"
+                  >
+                    🌐 Website
+                  </Link>
+                  <Link
+                    href={`/l/${encodeURIComponent(lib.slug)}/join`}
+                    className="flex-1 text-center px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition shadow-xs"
+                  >
+                    🪑 Book Seat
+                  </Link>
+                  <Link
+                    href={`/l/${encodeURIComponent(lib.slug)}/student`}
+                    title="Existing Student Digital Pass"
+                    className="px-2.5 py-2 rounded-xl bg-background border border-panel-border hover:bg-neutral-500/10 text-xs font-bold text-text-muted hover:text-text-main transition"
+                  >
+                    🪪
+                  </Link>
                 </div>
               </div>
-
-              <div className="flex items-center gap-2 pt-2 border-t border-panel-border">
-                <Link
-                  href={`/l/${encodeURIComponent(lib.slug)}/site`}
-                  className="flex-1 text-center px-3 py-2 rounded-xl bg-background border border-panel-border hover:bg-neutral-500/10 text-xs font-bold text-text-main transition"
-                >
-                  🌐 View Website
-                </Link>
-                <Link
-                  href={`/l/${encodeURIComponent(lib.slug)}/join`}
-                  className="flex-1 text-center px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition"
-                >
-                  🪑 Book Seat
-                </Link>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </section>
