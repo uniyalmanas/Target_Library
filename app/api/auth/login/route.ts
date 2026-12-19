@@ -197,6 +197,12 @@ export async function POST(req: Request) {
       }
       const isPlain = storedHash === cleanPassword;
       if (isPlain) {
+        // DEPRECATED: legacy plaintext password support. Kept so live users are
+        // not locked out; the stored value is transparently upgraded to bcrypt
+        // on the next successful login. Remove in a future major release.
+        console.warn(
+          `[auth] Deprecated plaintext password fallback used for library user ${userRecord.id}; upgrading to bcrypt.`
+        );
         bcrypt.hash(cleanPassword, 10).then((hashed) => {
           supabase.from("library_users").update({ password_hash: hashed }).eq("id", userRecord.id).then();
         }).catch(() => {});
@@ -237,6 +243,8 @@ export async function POST(req: Request) {
       const defaultStaffPass = process.env.ADMIN_PASSWORD;
 
       if (defaultOwnerPass && cleanPassword === defaultOwnerPass) {
+        // DEPRECATED: env password fallback retained for live compatibility.
+        console.warn("[auth] Deprecated OWNER_PASSWORD env fallback used; configure a bcrypt password hash instead.");
         if (ownerUser) {
           bcrypt.hash(defaultOwnerPass, 10).then((hashed) => {
             supabase.from("library_users").update({ password_hash: hashed }).eq("id", ownerUser.id).then();
@@ -253,6 +261,8 @@ export async function POST(req: Request) {
       }
 
       if (defaultStaffPass && cleanPassword === defaultStaffPass) {
+        // DEPRECATED: env password fallback retained for live compatibility.
+        console.warn("[auth] Deprecated ADMIN_PASSWORD env fallback used; configure a bcrypt password hash instead.");
         if (staffUser) {
           bcrypt.hash(defaultStaffPass, 10).then((hashed) => {
             supabase.from("library_users").update({ password_hash: hashed }).eq("id", staffUser.id).then();

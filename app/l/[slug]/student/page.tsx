@@ -355,7 +355,7 @@ function StudentPortalContent({ slug }: { slug: string }) {
           <div className="grid grid-cols-2 gap-2.5">
             {data.latestReceipt && (
               <Link
-                href={`/receipts/${data.latestReceipt.receipt_no}`}
+                href={`/receipts/${data.latestReceipt.receipt_no}?slug=${encodeURIComponent(slug)}`}
                 target="_blank"
                 className="py-2.5 px-3 rounded-xl bg-card-bg border border-panel-border hover:border-rose-500/40 text-text-main text-xs font-bold text-center shadow-xs transition flex items-center justify-center gap-1.5"
               >
@@ -419,7 +419,7 @@ function StudentPortalContent({ slug }: { slug: string }) {
                         ₹{r.amount_paid ?? r.amount}
                       </span>
                       <Link
-                        href={`/receipts/${r.receipt_no}`}
+                        href={`/receipts/${r.receipt_no}?slug=${encodeURIComponent(slug)}`}
                         target="_blank"
                         className="px-2 py-1 rounded-lg bg-neutral-500/10 hover:bg-neutral-500/20 text-text-main font-semibold text-[11px] transition"
                       >

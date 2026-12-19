@@ -22,7 +22,8 @@ function formatNotesDbError(error: { code?: string; message?: string }) {
       { status: 503 }
     );
   }
-  return NextResponse.json({ error: msg }, { status: 500 });
+  console.error("Notes DB error:", error);
+  return NextResponse.json({ error: "Failed to process notes request" }, { status: 500 });
 }
 
 export async function GET(req: Request) {

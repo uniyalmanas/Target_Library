@@ -135,7 +135,8 @@ export async function GET(req: Request) {
     }
 
     if (receiptsError) {
-      return NextResponse.json({ error: receiptsError.message }, { status: 500 });
+      console.error("GET /api/seats receipts error:", receiptsError);
+      return NextResponse.json({ error: "Failed to load seats" }, { status: 500 });
     }
 
     // Sort all relevant receipts by end_date desc, receipt_no desc (deterministic)
@@ -271,8 +272,8 @@ export async function GET(req: Request) {
         "Expires": "0",
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("GET /api/seats error:", error);
-    return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to load seats" }, { status: 500 });
   }
 }

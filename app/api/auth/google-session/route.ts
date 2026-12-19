@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { createSessionToken } from "@/lib/serverAuth";
+import { LEGACY_SUPERADMIN_EMAIL } from "@/lib/platformConfig";
 
 export const dynamic = "force-dynamic";
 
@@ -46,8 +47,11 @@ export async function POST(req: Request) {
       .split(",")
       .map((s) => s.toLowerCase().trim())
       .filter(Boolean);
+    // Compatibility fallback: the founder email remains authorized until
+    // SUPERADMIN_EMAIL is configured. Remove the fallback in a future major
+    // release once all founders are migrated to the env allowlist.
     const allowedSuperAdminEmails = Array.from(
-      new Set([...envSuperAdmins, "uniyalmanas@gmail.com"])
+      new Set([...envSuperAdmins, LEGACY_SUPERADMIN_EMAIL])
     );
 
     const isSuperAdmin = allowedSuperAdminEmails.includes(email);

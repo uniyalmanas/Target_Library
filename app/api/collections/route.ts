@@ -122,7 +122,8 @@ export async function GET(req: Request) {
     }
 
     if (receiptsError) {
-      return NextResponse.json({ error: receiptsError.message }, { status: 500 });
+      console.error("GET /api/collections receipts error:", receiptsError);
+      return NextResponse.json({ error: "Failed to load collections" }, { status: 500 });
     }
 
     const safeReceipts = receipts || [];
@@ -353,7 +354,8 @@ export async function PATCH(req: Request) {
           { status: 400 }
         );
       }
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      console.error("GET /api/collections error:", error);
+      return NextResponse.json({ error: "Failed to load collections" }, { status: 500 });
     }
 
     await logAuditEvent(supabase, {

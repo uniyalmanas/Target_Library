@@ -204,7 +204,7 @@ export default function SaaSMarketingLandingPage() {
                 alt="LibraryOS Official Logo"
                 className="w-5 h-5 rounded-md object-contain bg-white p-0.5"
               />
-              <span>⚡ India&apos;s #1 Study Library Operating System</span>
+              <span>Modern Study Library Operating System for India</span>
             </div>
           </div>
 
@@ -270,7 +270,7 @@ export default function SaaSMarketingLandingPage() {
             </div>
             <div className="w-1 h-1 rounded-full bg-white/30"></div>
             <div>
-              <span className="font-extrabold text-amber-300 text-sm">100% Isolated</span>
+              <span className="font-extrabold text-amber-300 text-sm">Tenant-Isolated</span>
               <span className="block text-[11px] text-slate-300">Private Library Locker</span>
             </div>
             <div className="w-1 h-1 rounded-full bg-white/30"></div>
@@ -443,7 +443,7 @@ export default function SaaSMarketingLandingPage() {
             </div>
             <h3 className="font-black text-base text-text-main">0% Fee Soundbox UPI</h3>
             <p className="text-xs text-text-muted leading-relaxed">
-              Never pay 2% to Razorpay. Money deposits directly into your Paytm/PhonePe soundbox bank account with instant 12-digit UTR verification.
+              Never pay 2% to Razorpay. Money deposits directly into your Paytm/PhonePe soundbox bank account, and the desk captures the UTR/reference for quick manual verification.
             </p>
           </div>
 

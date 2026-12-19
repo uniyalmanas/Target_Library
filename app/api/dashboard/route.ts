@@ -122,7 +122,8 @@ export async function GET(req: Request) {
     }
 
     if (receiptsError) {
-      return NextResponse.json({ error: receiptsError.message }, { status: 500, headers: NO_STORE_HEADERS });
+      console.error("GET /api/dashboard receipts error:", receiptsError);
+      return NextResponse.json({ error: "Failed to load dashboard" }, { status: 500, headers: NO_STORE_HEADERS });
     }
 
     const safeReceipts = receipts.filter((r: any) => r.is_cancelled !== true);
@@ -358,7 +359,8 @@ export async function GET(req: Request) {
       },
       { headers: NO_STORE_HEADERS }
     );
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    console.error("GET /api/dashboard error:", err);
+    return NextResponse.json({ error: "Failed to load dashboard" }, { status: 500 });
   }
 }

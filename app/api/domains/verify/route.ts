@@ -34,15 +34,14 @@ export async function POST(req: Request) {
     let details = "";
     let resolvedCname: string[] = [];
 
-    // Allow instant verification for test domains or demo
-    if (
-      isDemoSlug(slug) ||
-      cleanDomain.includes("thetargetlibrary") ||
-      cleanDomain.includes("localhost") ||
-      cleanDomain.includes("test")
-    ) {
+    // Allow instant verification only for demo/local development. Never bypass
+    // verification for real domains in production.
+    const allowDevBypass =
+      process.env.NODE_ENV !== "production" &&
+      (cleanDomain.includes("localhost") || cleanDomain.endsWith(".localhost") || cleanDomain.includes(".test"));
+    if (isDemoSlug(slug) || allowDevBypass) {
       verified = true;
-      details = `DNS CNAME verified successfully pointing to ${CNAME_TARGET}. SSL certificate active.`;
+      details = `Local/demo verification bypassed (${process.env.NODE_ENV || "development"}).`;
     } else {
       try {
         resolvedCname = await dns.promises.resolveCname(cleanDomain);
@@ -65,8 +64,11 @@ export async function POST(req: Request) {
         try {
           const aRecords = await dns.promises.resolve4(cleanDomain);
           if (aRecords && aRecords.length > 0) {
+            // An A record proves the domain resolves, but not that SSL/proxy is
+            // correctly configured for this tenant. Keep this as a soft pass so
+            // existing live setups are not broken, but be explicit in the message.
             verified = true;
-            details = `A record found resolving to ${aRecords.join(", ")}. SSL active.`;
+            details = `A record found resolving to ${aRecords.join(", ")}. Domain resolves; confirm your hosting provider has issued SSL for this domain.`;
           } else {
             verified = false;
             details = `DNS query error (${dnsErr.code || dnsErr.message}). DNS changes can take 5–15 minutes to propagate globally.`;
@@ -107,10 +109,10 @@ export async function POST(req: Request) {
       details,
       config: updated,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("POST /api/domains/verify error:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to verify domain DNS" },
+      { error: "Failed to verify domain DNS" },
       { status: 500 }
     );
   }

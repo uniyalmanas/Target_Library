@@ -6,6 +6,7 @@ import { FALLBACK_TARGET_LIBRARY, DEFAULT_LIBRARY_SLUG, DEFAULT_SHIFTS } from "@
 import { requireSuperAdmin, createSessionToken } from "@/lib/serverAuth";
 import { getClientIp, checkRateLimit } from "@/lib/rateLimit";
 import { verifyVerifiedEmailToken } from "@/lib/otpAuth";
+import { monthlyFeeForSeats } from "@/lib/pricing";
 
 export const dynamic = "force-dynamic";
 
@@ -236,7 +237,7 @@ export async function POST(req: Request) {
       city: city || "Dehradun",
       phone: phone || null,
       address: address || null,
-      monthly_fee: Number(monthly_fee) || (Number(total_seats) <= 100 ? 299 : 599),
+      monthly_fee: Number(monthly_fee) || monthlyFeeForSeats(Number(total_seats)),
       upi_id: upi_id || null,
       upi_name: upi_name || name,
       subscription_status: "trial",
@@ -413,13 +414,15 @@ export async function PUT(req: Request) {
       .single();
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 400 });
+      console.error("PATCH /api/libraries error:", error);
+      return NextResponse.json({ error: "Failed to update library" }, { status: 400 });
     }
 
     return NextResponse.json({ success: true, library: data });
   } catch (err: unknown) {
+    console.error("PATCH /api/libraries error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to update library" },
+      { error: "Failed to update library" },
       { status: 500 }
     );
   }

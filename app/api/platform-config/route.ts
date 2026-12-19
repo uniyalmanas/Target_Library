@@ -101,7 +101,8 @@ export async function PUT(req: Request) {
       .single();
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      console.error("GET /api/platform-config error:", error);
+      return NextResponse.json({ error: "Failed to load platform config" }, { status: 500 });
     }
 
     return NextResponse.json({

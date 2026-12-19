@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { generateUpiIntentUrl, generateUpiQrCodeUrl, generateDueFeeWhatsAppMessage } from "./upi";
+import { receiptAbsoluteUrl } from "./publicReceiptUrl";
 
 interface DynamicUpiModalProps {
   isOpen: boolean;
@@ -90,7 +91,7 @@ export default function DynamicUpiModal({
     libraryName: library.name,
     upiId: upiId,
     upiName: payeeName,
-    digitalPassUrl: typeof window !== "undefined" ? `${window.location.origin}/receipts/${candidate.receipt_no}` : undefined,
+    digitalPassUrl: receiptAbsoluteUrl(candidate.receipt_no),
   });
 
   const whatsappUrl = cleanPhone

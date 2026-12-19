@@ -93,7 +93,7 @@ export async function POST(req: Request) {
       library_slug,
       library_name,
       amount,
-      plan_name = "Flat Monthly Pro (₹599)",
+      plan_name = "Monthly Plan",
       billing_period_days = 30,
       screenshot_url,
       utr_number,

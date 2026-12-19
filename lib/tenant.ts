@@ -383,7 +383,7 @@ export function getLibraryAccessStatus(library?: Library | null): LibraryAccessI
   ) {
     const trialEnd = library.trial_ends_at
       ? new Date(library.trial_ends_at).getTime()
-      : now + 7 * 24 * 60 * 60 * 1000;
+      : now + 21 * 24 * 60 * 60 * 1000;
     const diffMs = trialEnd - now;
     const daysLeft = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
 
@@ -395,7 +395,7 @@ export function getLibraryAccessStatus(library?: Library | null): LibraryAccessI
         isTrial: true,
         trialDaysRemaining: 0,
         subscriptionDaysRemaining: 0,
-        message: "Your 7-day free trial has ended. Please complete subscription payment to unlock access.",
+        message: "Your 21-day free trial has ended. Please complete subscription payment to unlock access.",
       };
     }
 
@@ -406,7 +406,7 @@ export function getLibraryAccessStatus(library?: Library | null): LibraryAccessI
       isTrial: true,
       trialDaysRemaining: daysLeft,
       subscriptionDaysRemaining: null,
-      message: `7-Day Free Trial: ${daysLeft} day${daysLeft === 1 ? "" : "s"} remaining.`,
+      message: `21-Day Free Trial: ${daysLeft} day${daysLeft === 1 ? "" : "s"} remaining.`,
     };
   }
 

@@ -10,6 +10,7 @@ import { computeFeeVariance } from "@/lib/feeVariance";
 import { getStoredSession } from "@/lib/auth";
 import { getShiftDisplayLabel, sortShiftsChronologically, getShiftNameWithTiming } from "@/lib/shifts";
 import { computeEndDate, computeDaysBetween, getTodayIST, computeCalendarMonthEnd, computeCustomDaysEnd } from "@/lib/dates";
+import { receiptAbsoluteUrl } from "@/lib/publicReceiptUrl";
 
 export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
   const params = useSearchParams();
@@ -384,7 +385,7 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
         } else {
           setWhatsappStatus("failed");
           console.error("Auto WhatsApp failed:", waData.error);
-          const digitalPassUrl = `${window.location.origin}/receipts/${data.receipt.receipt_no}`;
+          const digitalPassUrl = receiptAbsoluteUrl(data.receipt.receipt_no);
           const paymentModeLabel = paymentMode === "online" ? "Online (UPI)" : "Cash";
           const seatNoText = isFloating ? "Floating / Flexible (Daily Seating on Vacant Desks)" : seatNumber;
           const text = `${library?.name || "Library Workspace"}\nReceipt No: ${data.receipt.receipt_no}\nName: ${activeName}\nSeat No: ${seatNoText}\nType: ${shiftLabel}\nSheet: ${hasSheet && !isFloating ? "Yes" : "No"}\nAmount: Rs ${amount}\nPayment Mode: ${paymentModeLabel}\nDate: ${startDate}\nValid till: ${actualEndDate}\nDigital Pass & Invoice: ${digitalPassUrl}`;
@@ -395,7 +396,7 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
       } catch (err) {
         setWhatsappStatus("failed");
         console.error("Auto WhatsApp error:", err);
-        const digitalPassUrl = `${window.location.origin}/receipts/${data.receipt.receipt_no}`;
+        const digitalPassUrl = receiptAbsoluteUrl(data.receipt.receipt_no);
         const paymentModeLabel = paymentMode === "online" ? "Online (UPI)" : "Cash";
         const seatNoText = isFloating ? "Floating / Flexible (Daily Seating on Vacant Desks)" : seatNumber;
         const text = `${library?.name || "Library Workspace"}\nReceipt No: ${data.receipt.receipt_no}\nName: ${activeName}\nSeat No: ${seatNoText}\nType: ${shiftLabel}\nSheet: ${hasSheet && !isFloating ? "Yes" : "No"}\nAmount: Rs ${amount}\nPayment Mode: ${paymentModeLabel}\nDate: ${startDate}\nValid till: ${actualEndDate}\nDigital Pass & Invoice: ${digitalPassUrl}`;

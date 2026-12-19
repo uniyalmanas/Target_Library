@@ -134,7 +134,8 @@ export async function POST(req: Request) {
       .single();
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      console.error("POST /api/admission-requests db error:", error);
+      return NextResponse.json({ error: "Failed to submit admission request" }, { status: 500 });
     }
 
     return NextResponse.json({ success: true, request: data });

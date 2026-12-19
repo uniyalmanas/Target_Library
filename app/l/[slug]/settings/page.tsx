@@ -177,7 +177,7 @@ export default function LibraryOwnerSettingsPage({
     setUpiId(lib.upi_id || "");
     setUpiName(lib.upi_name || "");
     setLogoUrl(lib.logo_url || "");
-    setOwnerEmailInput(lib.owner_email || (slug === "target-library" ? "uniyalmanas@gmail.com" : ""));
+    setOwnerEmailInput(lib.owner_email || "");
     setCustomInitials((lib.name || slug).replace(/^the\s+/i, "").slice(0, 2).toUpperCase());
 
     setTotalSeats(sett.total_seats || 297);

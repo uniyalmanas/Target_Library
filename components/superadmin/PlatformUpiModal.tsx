@@ -2,6 +2,7 @@
 
 import React from "react";
 import { generateUpiQrCodeUrl } from "@/lib/upi";
+import { PLATFORM_UPI_ID, PLATFORM_UPI_NAME } from "@/lib/platformConfig";
 
 interface PlatformUpiModalProps {
   isOpen: boolean;
@@ -90,7 +91,7 @@ export default function PlatformUpiModal({
                 <input
                   type="text"
                   required
-                  placeholder="e.g. uniyalmanas@oksbi"
+                  placeholder="e.g. yourname@okhdfcbank"
                   value={platformUpiId}
                   onChange={(e) => setPlatformUpiId(e.target.value)}
                   className="w-full bg-background border border-panel-border rounded-xl px-3 py-2 text-xs font-mono font-bold text-text-main focus:outline-none focus:ring-2 focus:ring-amber-500"
@@ -107,7 +108,7 @@ export default function PlatformUpiModal({
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Manas Uniyal"
+                  placeholder="e.g. Your Business Name"
                   value={platformUpiName}
                   onChange={(e) => setPlatformUpiName(e.target.value)}
                   className="w-full bg-background border border-panel-border rounded-xl px-3 py-2 text-xs text-text-main focus:outline-none focus:ring-2 focus:ring-amber-500"
@@ -124,7 +125,7 @@ export default function PlatformUpiModal({
                 <input
                   type="text"
                   required
-                  placeholder="e.g. 8535035757"
+                  placeholder="e.g. 9999999999"
                   value={platformPhone}
                   onChange={(e) => setPlatformPhone(e.target.value)}
                   className="w-full bg-background border border-panel-border rounded-xl px-3 py-2 text-xs font-mono text-text-main focus:outline-none focus:ring-2 focus:ring-amber-500"
@@ -143,8 +144,8 @@ export default function PlatformUpiModal({
                 <img
                   src={generateUpiQrCodeUrl(
                     {
-                      upiId: platformUpiId || "uniyalmanas@oksbi",
-                      payeeName: platformUpiName || "Manas Uniyal",
+                      upiId: platformUpiId || PLATFORM_UPI_ID,
+                      payeeName: platformUpiName || PLATFORM_UPI_NAME,
                       amount: 599,
                       note: "Test Scan - LibraryOS",
                     },
@@ -155,7 +156,7 @@ export default function PlatformUpiModal({
                 />
               </div>
               <div className="text-[11px] font-mono font-bold text-text-main mt-2">
-                {platformUpiId || "uniyalmanas@oksbi"}
+                {platformUpiId || PLATFORM_UPI_ID}
               </div>
               <p className="text-[10px] text-text-muted mt-1 leading-tight max-w-[200px]">
                 Scan this test QR with your phone to verify it opens your bank account.

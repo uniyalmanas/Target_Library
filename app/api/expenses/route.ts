@@ -135,7 +135,7 @@ export async function GET(req: Request) {
   } catch (error: any) {
     console.error("GET /api/expenses error:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to load expenses" },
+      { error: "Failed to load expenses" },
       { status: 500 }
     );
   }
@@ -218,7 +218,7 @@ export async function POST(req: Request) {
   } catch (error: any) {
     console.error("POST /api/expenses error:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to record expense" },
+      { error: "Failed to record expense" },
       { status: 500 }
     );
   }
@@ -296,7 +296,7 @@ export async function PUT(req: Request) {
   } catch (error: any) {
     console.error("PUT /api/expenses error:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to update expense" },
+      { error: "Failed to update expense" },
       { status: 500 }
     );
   }
@@ -338,7 +338,7 @@ export async function DELETE(req: Request) {
   } catch (error: any) {
     console.error("DELETE /api/expenses error:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to delete expense" },
+      { error: "Failed to delete expense" },
       { status: 500 }
     );
   }

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeAll } from "vitest";
 import { createSessionToken } from "@/lib/serverAuth";
+import { createReceiptPassToken } from "@/lib/receiptAccess";
 
 vi.mock("@/lib/supabase", () => {
   const mockChain: Record<string, unknown> = {
@@ -72,15 +73,62 @@ describe("Launch readiness security & billing guards", () => {
     process.env.SESSION_SECRET = "test-session-secret-key-at-least-16-chars";
   });
 
-  it("masks phone and strips aadhar_no on unauthenticated GET /api/receipts/[id]", async () => {
+  it("blocks blind unauthenticated enumeration of GET /api/receipts/[id]", async () => {
     const { GET } = await import("@/app/api/receipts/[id]/route");
     const res = await GET(new Request("http://localhost/api/receipts/42"), {
       params: Promise.resolve({ id: "42" }),
     });
+    expect(res.status).toBe(403);
+    const json = await res.json();
+    expect(json.error).toMatch(/secure pass link or staff sign-in/i);
+  });
+
+  it("masks phone, strips aadhar_no and hides UPI identity for a legacy slug-only pass link", async () => {
+    const { GET } = await import("@/app/api/receipts/[id]/route");
+    const res = await GET(new Request("http://localhost/api/receipts/42?slug=alpha-library"), {
+      params: Promise.resolve({ id: "42" }),
+    });
     expect(res.status).toBe(200);
     const json = await res.json();
+    expect(json.limited).toBe(true);
     expect(json.receipt?.members?.aadhar_no).toBeNull();
     expect(json.receipt?.members?.phone).toBe("••••••3210");
+    expect(json.library?.upi_id).toBeUndefined();
+    expect(json.library?.upi_name).toBeUndefined();
+    expect(json.receipt?.amount_paid).toBe(900);
+  });
+
+  it("unlocks the full pass for a valid signed token", async () => {
+    const { GET } = await import("@/app/api/receipts/[id]/route");
+    const token = createReceiptPassToken(42, "alpha-library");
+    const res = await GET(new Request(`http://localhost/api/receipts/42?t=${encodeURIComponent(token)}`), {
+      params: Promise.resolve({ id: "42" }),
+    });
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.limited).toBe(false);
+    expect(json.library?.upi_id).toBe("alpha@upi");
+    expect(json.receipt?.members?.phone).toBe("••••••3210");
+    expect(json.receipt?.members?.aadhar_no).toBeNull();
+  });
+
+  it("does not unlock the full pass with a malformed token", async () => {
+    const { GET } = await import("@/app/api/receipts/[id]/route");
+    const res = await GET(new Request("http://localhost/api/receipts/42?slug=alpha-library&t=not-a-valid-token"), {
+      params: Promise.resolve({ id: "42" }),
+    });
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.limited).toBe(true);
+    expect(json.library?.upi_id).toBeUndefined();
+  });
+
+  it("returns 404 when the slug does not match the receipt's library", async () => {
+    const { GET } = await import("@/app/api/receipts/[id]/route");
+    const res = await GET(new Request("http://localhost/api/receipts/42?slug=beta-library"), {
+      params: Promise.resolve({ id: "42" }),
+    });
+    expect(res.status).toBe(404);
   });
 
   it("strips owner_email and billing secrets on unauthenticated GET /api/libraries/[slug]/settings", async () => {

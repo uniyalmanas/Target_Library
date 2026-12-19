@@ -147,7 +147,8 @@ export async function GET(req: Request) {
       if (error.code === "42P01" || error.message?.includes("audit_logs")) {
         return NextResponse.json({ logs: [], tableMissing: true });
       }
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      console.error("GET /api/logs error:", error);
+      return NextResponse.json({ error: "Failed to load logs" }, { status: 500 });
     }
 
     let logs = data || [];

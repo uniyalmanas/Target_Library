@@ -36,16 +36,16 @@ The access control engine (`lib/tenant.ts` -> `getLibraryAccessStatus`) evaluate
 
 ```mermaid
 stateDiagram-v2
-    [*] --> 7DayTrial: New Library Created
-    7DayTrial --> ActivePaid: Super Admin marks Paid (+30d)
-    7DayTrial --> TrialExpired: 7 Days Elapsed without Payment
+    [*] --> 21DayTrial: New Library Created
+    21DayTrial --> ActivePaid: Super Admin marks Paid (+30d)
+    21DayTrial --> TrialExpired: 21 Days Elapsed without Payment
     TrialExpired --> ActivePaid: Fee Paid & Activated (+30d)
     ActivePaid --> PastDue: Subscription Period Ends
     PastDue --> ActivePaid: Renewal Payment (+30d)
     ActivePaid --> Suspended: Administrative Block
     TrialExpired --> Suspended: Administrative Block
 
-    state 7DayTrial {
+    state 21DayTrial {
         DeskAccess: OPEN
         SettingsAccess: OPEN
         SuperAdminMRR: ₹0 (Free Trial)

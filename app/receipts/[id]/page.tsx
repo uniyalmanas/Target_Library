@@ -16,7 +16,9 @@ function ReceiptDetails() {
   const params = useParams();
   const searchParams = useSearchParams();
   const slugParam = searchParams.get("slug");
+  const tokenParam = searchParams.get("t");
   const id = params.id as string;
+  const [limitedPass, setLimitedPass] = useState(false);
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<any>(null);
   const [library, setLibrary] = useState<{
@@ -34,9 +36,13 @@ function ReceiptDetails() {
   useEffect(() => {
     async function fetchReceipt() {
       try {
-        const apiUrl = slugParam
-          ? `/api/receipts/${encodeURIComponent(id)}?slug=${encodeURIComponent(slugParam)}`
-          : `/api/receipts/${encodeURIComponent(id)}`;
+        const storedSlug = typeof window !== "undefined" ? localStorage.getItem("library_last_slug") : null;
+        const effectiveSlug = slugParam || storedSlug;
+        const query = new URLSearchParams();
+        if (effectiveSlug) query.set("slug", effectiveSlug);
+        if (tokenParam) query.set("t", tokenParam);
+        const suffix = query.toString();
+        const apiUrl = `/api/receipts/${encodeURIComponent(id)}${suffix ? `?${suffix}` : ""}`;
         const res = await fetch(apiUrl, {
           cache: "no-store",
         });
@@ -54,6 +60,7 @@ function ReceiptDetails() {
         if (Array.isArray(json.shiftsConfig)) {
           setShiftsConfig(sortShiftsChronologically(json.shiftsConfig));
         }
+        setLimitedPass(json.limited === true);
       } catch (err) {
         console.error("Error fetching receipt:", err);
       } finally {
@@ -137,6 +144,11 @@ function ReceiptDetails() {
 
   return (
     <div className="max-w-3xl mx-auto space-y-8">
+      {limitedPass && (
+        <div className="no-print text-xs text-amber-700 dark:text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-lg px-4 py-2">
+          This is a public pass link. For payment details and full invoice access, ask your library for a secure pass link.
+        </div>
+      )}
       {/* Action Header */}
       <div className="flex justify-between items-center no-print">
         <Link href={backHref} className="text-xs font-semibold text-rose-600 dark:text-rose-500 hover:underline flex items-center gap-1.5">

@@ -97,7 +97,10 @@ export async function GET(req: Request) {
       .lte("end_date", lastDay)
       .order("end_date", { ascending: false });
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error) {
+      console.error("GET /api/members error:", error);
+      return NextResponse.json({ error: "Failed to load members" }, { status: 500 });
+    }
 
     // Deduplicate by student_id so students vacated twice only appear once (with their latest vacated receipt)
     const seenStudents = new Set<number>();
@@ -156,7 +159,10 @@ export async function GET(req: Request) {
       .order("date_of_joining", { ascending: false })
       .order("student_id", { ascending: false });
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error) {
+      console.error("GET /api/members error:", error);
+      return NextResponse.json({ error: "Failed to load members" }, { status: 500 });
+    }
     return NextResponse.json(data || []);
   }
 
@@ -180,7 +186,10 @@ export async function GET(req: Request) {
     }
 
     const { data, error } = await query.limit(50);
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error) {
+      console.error("GET /api/members error:", error);
+      return NextResponse.json({ error: "Failed to load members" }, { status: 500 });
+    }
     return NextResponse.json(data || []);
   }
 

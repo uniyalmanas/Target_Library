@@ -64,7 +64,7 @@ Whether managing a 50-seat quiet study hall or a 300-seat multi-shift reading li
 ### 🛡️ 6. 21-Day Free Trial Access Enforcement & Data Preservation
 - **Commercial Access Rules**:
   - New tenant libraries receive an automatic **21-Day Free Trial**.
-  - If the monthly fee (₹600/mo) is not paid after 7 days, **workspace access is locked**.
+  - If the monthly fee is not paid after 21 days, **workspace access is locked**.
 - **100% Data Preservation Guarantee**:
   - **Zero Data Deletion**: Member ledgers, receipt histories, seat configurations, and shifts remain 100% intact and untouched in the database.
   - Locks behind the **`TenantAccessBarrier`** paywall screen with reassurance, clear fee details, and a 1-click WhatsApp button to Super Admin (`+91 8535035757`) for UPI payment.

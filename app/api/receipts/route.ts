@@ -44,10 +44,36 @@ export async function GET(req: Request) {
     } catch {
       return NextResponse.json({ error: "Library not found" }, { status: 404 });
     }
+  } else {
+    // Without an explicit slug, never let an ordinary staff/owner session read
+    // across tenants. Scope the query to their own library instead. Platform
+    // superadmins are the only role allowed an unscoped cross-library view.
+    const isPlatformAdmin =
+      auth.session?.role === "superadmin" || auth.session?.isMaster === true;
+    if (!isPlatformAdmin) {
+      let scopedLibraryId = auth.session?.libraryId;
+      if (!scopedLibraryId && auth.session?.slug) {
+        try {
+          scopedLibraryId = await resolveLibraryId(auth.session.slug, auth.session);
+        } catch {
+          scopedLibraryId = undefined;
+        }
+      }
+      if (!scopedLibraryId) {
+        return NextResponse.json(
+          { error: "Tenant context is required to query receipts." },
+          { status: 403 }
+        );
+      }
+      query = query.eq("library_id", scopedLibraryId);
+    }
   }
 
   const { data, error } = await query;
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    console.error("GET /api/receipts error:", error);
+    return NextResponse.json({ error: "Failed to load receipts" }, { status: 500 });
+  }
   const safeData = (data || []).filter((r: any) => r.is_cancelled !== true);
   return NextResponse.json(safeData);
 }
@@ -213,7 +239,8 @@ export async function POST(req: Request) {
     .gte("end_date", start_date);
 
   if (activeError) {
-    return NextResponse.json({ error: activeError.message }, { status: 500 });
+    console.error('POST /api/receipts activeError:', activeError);
+    return NextResponse.json({ error: "Failed to process receipt request" }, { status: 500 });
   }
 
   // Load library shift configurations to accurately detect clashes
@@ -280,7 +307,8 @@ export async function POST(req: Request) {
       .maybeSingle();
 
     if (checkError) {
-      return NextResponse.json({ error: checkError.message }, { status: 500 });
+      console.error('POST /api/receipts checkError:', checkError);
+      return NextResponse.json({ error: "Failed to process receipt request" }, { status: 500 });
     }
     existingMemberRecord = existingMember || null;
     if (!existingMember) {
@@ -338,7 +366,8 @@ export async function POST(req: Request) {
           if (retryAuto.data) {
             resolvedStudentId = retryAuto.data.student_id;
           } else {
-            return NextResponse.json({ error: memberError.message }, { status: 500 });
+            console.error('POST /api/receipts memberError:', memberError);
+        return NextResponse.json({ error: "Failed to process receipt request" }, { status: 500 });
           }
         }
       } else {
@@ -466,7 +495,8 @@ export async function POST(req: Request) {
       }
 
       if (memberError) {
-        return NextResponse.json({ error: memberError.message }, { status: 500 });
+        console.error('POST /api/receipts memberError:', memberError);
+        return NextResponse.json({ error: "Failed to process receipt request" }, { status: 500 });
       }
       resolvedStudentId = newMember.student_id;
     }
@@ -583,7 +613,8 @@ export async function POST(req: Request) {
         error: "Custom shift detected: Please run the 1-click SQL in Supabase SQL Editor to allow custom shifts: ALTER TABLE receipts DROP CONSTRAINT IF EXISTS receipts_shift_type_check; ALTER TABLE receipts ALTER COLUMN shift_type TYPE VARCHAR(100);"
       }, { status: 500 });
     }
-    return NextResponse.json({ error: receiptError.message }, { status: 500 });
+    console.error('POST /api/receipts receiptError:', receiptError);
+      return NextResponse.json({ error: "Failed to process receipt request" }, { status: 500 });
   }
 
   const auditMemberName = existingMemberRecord?.name || name || `ID #${resolvedStudentId}`;
@@ -670,7 +701,8 @@ export async function PATCH(req: Request) {
   }
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("POST /api/receipts error:", error);
+    return NextResponse.json({ error: "Failed to create receipt" }, { status: 500 });
   }
 
   // 3. Cascade Vacate: Also mark all other prior/active receipts for this student on this seat as vacated!
@@ -807,7 +839,8 @@ export async function PUT(req: Request) {
     const { data: activeOnSeat, error: activeError } = await conflictQuery;
 
     if (activeError) {
-      return NextResponse.json({ error: activeError.message }, { status: 500 });
+      console.error('POST /api/receipts activeError:', activeError);
+    return NextResponse.json({ error: "Failed to process receipt request" }, { status: 500 });
     }
 
     let shiftsConfig = DEFAULT_SHIFTS;
@@ -961,7 +994,8 @@ export async function PUT(req: Request) {
     }
 
     if (updateError) {
-      return NextResponse.json({ error: updateError.message }, { status: 500 });
+      console.error('PUT /api/receipts updateError:', updateError);
+      return NextResponse.json({ error: "Failed to update receipt" }, { status: 500 });
     }
 
     // Seat Switch Automation:
@@ -1114,7 +1148,8 @@ export async function DELETE(req: Request) {
     }
 
     if (deleteError) {
-      return NextResponse.json({ error: deleteError.message }, { status: 500 });
+      console.error('DELETE /api/receipts deleteError:', deleteError);
+      return NextResponse.json({ error: "Failed to delete receipt" }, { status: 500 });
     }
 
     if (!updated) {

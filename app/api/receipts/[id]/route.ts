@@ -4,6 +4,7 @@ import { requireStaff, getSession } from "@/lib/serverAuth";
 import { getLibraryBySlug } from "@/lib/tenant";
 import { sortShiftsChronologically } from "@/lib/shifts";
 import { checkSharedRateLimit, recordSharedFailedAttempt, getClientIp } from "@/lib/rateLimit";
+import { isValidReceiptPassToken } from "@/lib/receiptAccess";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -16,6 +17,7 @@ export async function GET(
     const { id } = await params;
     const { searchParams } = new URL(req.url);
     const slug = searchParams.get("slug");
+    const passToken = searchParams.get("t");
     const receiptNo = Number(id);
     if (!id || Number.isNaN(receiptNo)) {
       return NextResponse.json({ error: "Invalid receipt number" }, { status: 400 });
@@ -127,8 +129,18 @@ export async function GET(
       }
     }
 
-    // Only expose sensitive PII (aadhar_no, full phone) to authenticated staff/owner of this library
-    const auth = requireStaff(req, library?.slug);
+    // A caller may read the full receipt only if they are signed-in staff/owner
+    // of this tenant, or they hold a signed pass link issued for this receipt.
+    // Legacy links without a token get a deliberately limited, non-sensitive view.
+    const auth = requireStaff(req, library?.slug || undefined);
+    const hasPassToken =
+      !!library?.slug && isValidReceiptPassToken(passToken, receiptNo, library.slug);
+
+    if (slug && library?.slug && slug.toLowerCase() !== library.slug.toLowerCase()) {
+      return NextResponse.json({ error: "Receipt not found" }, { status: 404 });
+    }
+
+    const limited = !auth.authorized && !hasPassToken;
     if (!auth.authorized) {
       const ip = getClientIp(req);
       const rateKey = `receipt_view:${ip}`;
@@ -143,7 +155,20 @@ export async function GET(
       await recordSharedFailedAttempt(rateKey, rateOpts);
     }
 
-    const memberObj = (receipt as { members?: { aadhar_no?: string | null; phone?: string | null } | null }).members;
+    // Without a tenant context, a signed link, or a session, refuse entirely —
+    // this blocks blind enumeration of sequential receipt numbers.
+    if (limited && !slug) {
+      return NextResponse.json(
+        { error: "A secure pass link or staff sign-in is required." },
+        { status: 403 }
+      );
+    }
+
+    const memberObj = (
+      receipt as {
+        members?: { name?: string | null; aadhar_no?: string | null; phone?: string | null } | null;
+      }
+    ).members;
     if (!auth.authorized && memberObj) {
       if ("aadhar_no" in memberObj) {
         memberObj.aadhar_no = null;
@@ -154,15 +179,29 @@ export async function GET(
       }
     }
 
+    if (limited) {
+      // Legacy/self-generated pass links still show a useful pass, but never
+      // disclose the library's UPI payment identity to an unauthenticated caller.
+      const safeLibrary = library
+        ? { name: library.name, city: library.city, slug: library.slug, logo_url: library.logo_url }
+        : null;
+      return NextResponse.json({
+        receipt,
+        library: safeLibrary,
+        shiftsConfig,
+        limited: true,
+        message: "Ask your library for a secure pass link to view payment details.",
+      });
+    }
+
     return NextResponse.json({
       receipt,
       library,
       shiftsConfig,
+      limited: false,
     });
   } catch (err: unknown) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to load receipt" },
-      { status: 500 }
-    );
+    console.error("[receipt-detail] failed to load receipt", err);
+    return NextResponse.json({ error: "Failed to load receipt" }, { status: 500 });
   }
 }

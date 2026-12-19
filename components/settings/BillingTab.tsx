@@ -2,6 +2,8 @@
 
 import React from "react";
 import { Library } from "@/lib/types";
+import { planLabelForFee } from "@/lib/pricing";
+import { PLATFORM_SUPPORT_PHONE } from "@/lib/platformConfig";
 
 interface BillingTabProps {
   library: Library;
@@ -36,7 +38,7 @@ export default function BillingTab({
                 </h2>
                 {access.isTrial ? (
                   <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30">
-                    7-Day Free Trial ({access.trialDaysRemaining} days left)
+                    21-Day Free Trial ({access.trialDaysRemaining} days left)
                   </span>
                 ) : access.status === "active" ? (
                   <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
@@ -68,9 +70,9 @@ export default function BillingTab({
           <div className="p-4 rounded-2xl bg-neutral-500/5 border border-panel-border space-y-1">
             <span className="text-[10px] uppercase font-bold text-text-muted tracking-wider">Current Plan</span>
             <div className="text-lg font-black text-foreground">
-              Flat Monthly Pro
+              {planLabelForFee(library.monthly_fee)} Plan
             </div>
-            <p className="text-xs text-text-muted font-medium">₹599 / month flat</p>
+            <p className="text-xs text-text-muted font-medium">₹{library.monthly_fee || 0} / month</p>
           </div>
 
           <div className="p-4 rounded-2xl bg-neutral-500/5 border border-panel-border space-y-1">
@@ -123,8 +125,8 @@ export default function BillingTab({
           </div>
           <div>
             Founder Desk Support:{" "}
-            <a href="tel:+918535035757" className="font-bold text-rose-600 hover:underline">
-              +91 8535035757
+            <a href={`tel:+91${PLATFORM_SUPPORT_PHONE}`} className="font-bold text-rose-600 hover:underline">
+              +91 {PLATFORM_SUPPORT_PHONE}
             </a>
           </div>
         </div>

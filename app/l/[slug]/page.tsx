@@ -14,6 +14,7 @@ import TenantAccessBarrier from "@/lib/TenantAccessBarrier";
 import { getStoredSession, isSuperAdminAuthenticated, isOwnerAuthorizedForSlug } from "@/lib/auth";
 import DynamicUpiModal from "@/lib/DynamicUpiModal";
 import { generateDueFeeWhatsAppMessage } from "@/lib/upi";
+import { receiptAbsoluteUrl } from "@/lib/publicReceiptUrl";
 import { getAvailableShiftsForSeat, getShiftDisplayLabel, sortShiftsChronologically, getShiftNameWithTiming, formatShiftTiming } from "@/lib/shifts";
 import SubscriptionPaymentModal from "@/lib/SubscriptionPaymentModal";
 import VacateConfirmModal, { VacateCandidateInfo } from "@/lib/VacateConfirmModal";
@@ -1802,10 +1803,7 @@ export default function TenantDeskPage({
                                         libraryName: library.name,
                                         upiId: library.upi_id || (slug === "target-library" ? "targetlibrary@upi" : "library@upi"),
                                         upiName: library.upi_name || library.name,
-                                        digitalPassUrl:
-                                          typeof window !== "undefined"
-                                            ? `${window.location.origin}/receipts/${r.receipt_no}`
-                                            : undefined,
+                                        digitalPassUrl: receiptAbsoluteUrl(r.receipt_no),
                                       })
                                     )}`}
                                     target="_blank"

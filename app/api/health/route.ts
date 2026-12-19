@@ -29,12 +29,14 @@ export async function GET() {
       .limit(1);
 
     if (error) {
-      dbError = error.message;
+      console.error("GET /api/health db error:", error);
+      dbError = "Database check failed";
     } else {
       dbOk = true;
     }
   } catch (err: unknown) {
-    dbError = err instanceof Error ? err.message : "Database connection failed";
+    console.error("GET /api/health db exception:", err);
+    dbError = "Database connection failed";
   }
 
   const healthy = dbOk && envStatus.sessionSecret && envStatus.supabaseUrl;

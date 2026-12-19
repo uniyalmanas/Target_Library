@@ -6,6 +6,8 @@ import { Library, SubscriptionRequest } from "./types";
 import { LibraryAccessInfo } from "./tenant";
 import LibraryLogo from "./LibraryLogo";
 import { generateUpiIntentUrl, generateUpiQrCodeUrl } from "./upi";
+import { PLATFORM_UPI_ID, PLATFORM_UPI_NAME, PLATFORM_SUPPORT_PHONE } from "./platformConfig";
+import { monthlyFeeForSeats, STARTER_MONTHLY_FEE, STARTER_SEAT_LIMIT } from "./pricing";
 
 interface TenantAccessBarrierProps {
   library: Library;
@@ -25,14 +27,14 @@ export default function TenantAccessBarrier({
   const [overrideError, setOverrideError] = useState<string | null>(null);
 
   // Dynamic SaaS Payment Configuration
-  const [saasUpiId, setSaasUpiId] = useState(process.env.NEXT_PUBLIC_SAAS_UPI_ID || "uniyalmanas@oksbi");
-  const [saasPayeeName, setSaasPayeeName] = useState(process.env.NEXT_PUBLIC_SAAS_UPI_NAME || "Manas Uniyal");
-  const [saasPhone, setSaasPhone] = useState("8535035757");
+  const [saasUpiId, setSaasUpiId] = useState(PLATFORM_UPI_ID);
+  const [saasPayeeName, setSaasPayeeName] = useState(PLATFORM_UPI_NAME);
+  const [saasPhone, setSaasPhone] = useState(PLATFORM_SUPPORT_PHONE);
 
   // Plan Selection State: Up to 100 seats = ₹299/mo, 100+ seats = ₹599/mo
   const totalSeats = (library as any).library_settings?.total_seats || 60;
-  const seatPlanRate = Math.max(299, totalSeats * 6);
-  const flatPlanRate = totalSeats <= 100 ? 299 : 599;
+  const seatPlanRate = Math.max(STARTER_MONTHLY_FEE, totalSeats * 6);
+  const flatPlanRate = monthlyFeeForSeats(Number(totalSeats));
   const branchBundleRate = 199;
 
   const [selectedPlan, setSelectedPlan] = useState<"flat" | "seat" | "branch">("flat");
@@ -44,9 +46,9 @@ export default function TenantAccessBarrier({
       : seatPlanRate;
   const planName =
     selectedPlan === "flat"
-      ? totalSeats <= 100
-        ? "Starter Monthly (Up to 100 seats • ₹299)"
-        : "Pro Monthly (100+ seats • ₹599)"
+      ? totalSeats <= STARTER_SEAT_LIMIT
+        ? `Starter Monthly (Up to ${STARTER_SEAT_LIMIT} seats • ₹${STARTER_MONTHLY_FEE})`
+        : "Growth Pro Monthly (100+ seats • ₹599)"
       : selectedPlan === "branch"
       ? "Multi-Branch Add-On (Extra Branch • ₹199)"
       : `Pay-As-You-Grow (₹6 × ${totalSeats} seats = ₹${seatPlanRate})`;

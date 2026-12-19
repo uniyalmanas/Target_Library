@@ -16,6 +16,7 @@ import { getShiftDisplayLabel, sortShiftsChronologically, getShiftNameWithTiming
 import { DEFAULT_SHIFTS } from "@/lib/tenant";
 import { fetchLibrarySettingsCached } from "@/lib/clientTenantCache";
 import { getStoredSession } from "@/lib/auth";
+import { receiptAbsoluteUrl } from "@/lib/publicReceiptUrl";
 import StickyNotesBoard from "@/components/StickyNotesBoard";
 
 interface DueCandidate {
@@ -179,9 +180,7 @@ export function DueFeesContent({ tenantSlug }: { tenantSlug?: string }) {
   const getWhatsAppReminderUrl = (c: DueCandidate) => {
     if (!c.student_phone) return "#";
     const phone = c.student_phone.replace(/[^0-9]/g, "").slice(-10);
-    const passUrl = typeof window !== "undefined"
-      ? `${window.location.origin}/receipts/${c.receipt_no}`
-      : undefined;
+    const passUrl = receiptAbsoluteUrl(c.receipt_no);
     const message = generateDueFeeWhatsAppMessage({
       studentName: c.student_name,
       studentPhone: phone,

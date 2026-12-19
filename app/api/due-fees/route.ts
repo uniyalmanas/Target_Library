@@ -67,7 +67,8 @@ export async function GET(req: Request) {
     }
 
     if (activeError) {
-      return NextResponse.json({ error: activeError.message }, { status: 500 });
+      console.error("GET /api/due-fees active count error:", activeError);
+      return NextResponse.json({ error: "Failed to load due-fees summary" }, { status: 500 });
     }
 
     const validActive: any[] = (activeReceipts ?? []).filter((r: any) => r.is_vacated !== true);
@@ -85,7 +86,8 @@ export async function GET(req: Request) {
     }
 
     if (overdueRes.error) {
-      return NextResponse.json({ error: overdueRes.error.message }, { status: 500 });
+      console.error("GET /api/due-fees overdue query error:", overdueRes.error);
+      return NextResponse.json({ error: "Failed to load due-fees summary" }, { status: 500 });
     }
 
     // Sort all overdue candidate receipts strictly with newest end_date and newest created_at first

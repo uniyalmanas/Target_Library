@@ -1,7 +1,9 @@
 // Service Worker for LibraryOS PWA
-// Provides high-resilience offline support for desk seat matrix and API caching
-const STATIC_CACHE = 'libraryos-static-v5';
-const API_CACHE = 'libraryos-api-v5';
+// Provides offline support for static assets and a small set of low-risk APIs.
+// Sensitive/tenant-specific APIs are intentionally NOT cached to avoid leaking
+// data across sessions on shared devices.
+const STATIC_CACHE = 'libraryos-static-v6';
+const API_CACHE = 'libraryos-api-v6';
 
 const PRECACHE_ASSETS = [
   '/',
@@ -15,14 +17,11 @@ const PRECACHE_ASSETS = [
   '/icons/icon-maskable-512.png',
 ];
 
-// Read-only API endpoints to cache for offline resilience
+// Read-only, low-risk API endpoints to cache for offline resilience.
+// Never cache authenticated/PII-bearing endpoints (seats, receipts, collections, dashboard, members, etc.).
 const CACHABLE_API_PREFIXES = [
-  '/api/seats',
   '/api/libraries',
-  '/api/dashboard',
-  '/api/collections',
   '/api/platform-config',
-  '/api/receipts',
 ];
 
 self.addEventListener('install', (event) => {

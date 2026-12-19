@@ -12,6 +12,7 @@ import LibraryLogo from "@/lib/LibraryLogo";
 import ManagePasswordsModal from "@/components/superadmin/ManagePasswordsModal";
 import PlatformUpiModal from "@/components/superadmin/PlatformUpiModal";
 import { supabase } from "@/lib/supabase";
+import { PLATFORM_UPI_ID, PLATFORM_UPI_NAME, PLATFORM_SUPPORT_PHONE } from "@/lib/platformConfig";
 
 export default function SuperAdminPage() {
   const [libraries, setLibraries] = useState<Library[]>([]);
@@ -72,9 +73,9 @@ export default function SuperAdminPage() {
 
   // Founder SaaS Receiver UPI Configuration State
   const [showUpiModal, setShowUpiModal] = useState(false);
-  const [platformUpiId, setPlatformUpiId] = useState("uniyalmanas@oksbi");
-  const [platformUpiName, setPlatformUpiName] = useState("Manas Uniyal");
-  const [platformPhone, setPlatformPhone] = useState("8535035757");
+  const [platformUpiId, setPlatformUpiId] = useState(PLATFORM_UPI_ID);
+  const [platformUpiName, setPlatformUpiName] = useState(PLATFORM_UPI_NAME);
+  const [platformPhone, setPlatformPhone] = useState(PLATFORM_SUPPORT_PHONE);
   const [savingUpi, setSavingUpi] = useState(false);
   const [upiSaveFeedback, setUpiSaveFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
@@ -159,7 +160,7 @@ export default function SuperAdminPage() {
   const handleSavePlatformUpi = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!platformUpiId.trim()) {
-      setUpiSaveFeedback({ type: "error", message: "A valid UPI ID is required (e.g. uniyalmanas@oksbi)." });
+      setUpiSaveFeedback({ type: "error", message: "A valid UPI ID is required (e.g. yourname@okhdfcbank)." });
       return;
     }
     setSavingUpi(true);
@@ -1448,7 +1449,7 @@ export default function SuperAdminPage() {
                                 ₹0 (Free Trial)
                               </span>
                               <div className="text-[10px] text-text-muted mt-0.5">
-                                ₹{lib.monthly_fee}/mo due {lib.trial_ends_at ? new Date(lib.trial_ends_at).toLocaleDateString("en-IN", { month: "short", day: "numeric" }) : "7 days"}
+                                ₹{lib.monthly_fee}/mo due {lib.trial_ends_at ? new Date(lib.trial_ends_at).toLocaleDateString("en-IN", { month: "short", day: "numeric" }) : "21 days"}
                               </div>
                             </div>
                           ) : access.isBlocked ? (

@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { setStoredSession } from "@/lib/auth";
 import { SITE_URL } from "@/lib/site";
+import { monthlyFeeForSeats } from "@/lib/pricing";
 
 function SignupContent() {
   const router = useRouter();
@@ -304,7 +305,7 @@ function SignupContent() {
           verified_email_token: verifiedEmailToken || undefined,
           owner_password: ownerPassword.trim(),
           staff_password: staffPassword.trim(),
-          monthly_fee: Number(totalSeats) <= 100 ? 299 : 599,
+          monthly_fee: monthlyFeeForSeats(Number(totalSeats)),
         }),
       });
 

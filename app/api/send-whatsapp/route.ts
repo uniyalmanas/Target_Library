@@ -5,6 +5,8 @@ import { generateDueFeeWhatsAppMessage } from "@/lib/upi";
 import { getLibraryBySlug, getLibrarySettings, resolveLibraryId, DEFAULT_LIBRARY_ID, DEFAULT_SHIFTS } from "@/lib/tenant";
 import { getShiftDisplayLabel } from "@/lib/shifts";
 import { requireStaff } from "@/lib/serverAuth";
+import { SITE_URL } from "@/lib/site";
+import { createReceiptPassToken } from "@/lib/receiptAccess";
 
 // POST /api/send-whatsapp
 // Body: { receipt_no: number, type?: "receipt" | "due_reminder", slug?: string }
@@ -133,9 +135,11 @@ export async function POST(req: Request) {
 
     const paymentLabel = receipt.payment_mode === "online" ? "Online (UPI)" : "Cash";
 
-    // Build absolute URL for the digital pass page
-    const origin = req.headers.get("origin") || "http://localhost:3000";
-    const digitalPassUrl = `${origin}/receipts/${receipt.receipt_no}`;
+    // Build the pass URL from trusted server config, never from a client-supplied
+    // Origin header (which would let a caller poison links sent to students).
+    const passSlug = (slug || auth.session?.slug || "").trim();
+    const passToken = passSlug ? createReceiptPassToken(receipt.receipt_no, passSlug) : "";
+    const digitalPassUrl = `${SITE_URL}/receipts/${receipt.receipt_no}${passToken ? `?t=${encodeURIComponent(passToken)}` : ""}`;
 
     let messageText = "";
 
@@ -238,8 +242,8 @@ Thank you for choosing ${libraryName}!`;
         },
       });
     }
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("POST /api/send-whatsapp error:", error);
-    return NextResponse.json({ error: error.message || "Failed to dispatch WhatsApp message" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to dispatch WhatsApp message" }, { status: 500 });
   }
 }

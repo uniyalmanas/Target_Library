@@ -13,6 +13,7 @@ import { getShiftDisplayLabel, sortShiftsChronologically, getShiftNameWithTiming
 import { DEFAULT_SHIFTS } from "@/lib/tenant";
 import { fetchLibrarySettingsCached } from "@/lib/clientTenantCache";
 import { computeFeeVariance } from "@/lib/feeVariance";
+import { receiptAbsoluteUrl } from "@/lib/publicReceiptUrl";
 
 interface DailyPayment {
   receipt_no: number;
@@ -1059,10 +1060,9 @@ export function CollectionsContent({ tenantSlug }: { tenantSlug?: string }) {
 
                   const modeText = p.payment_mode === "online" ? "Online (UPI)" : "Cash";
                   const libDisplayName = libraryName || (slug !== "target-library" ? slug.replace(/-/g, " ").toUpperCase() : "The Target Library");
-                  const origin = typeof window !== "undefined" ? window.location.origin : "";
                   const seatTextForWa = isFloating ? "Floating Pass (Daily Vacancy Access)" : `Seat #${p.seat_number}`;
                   const whatsappMessage = encodeURIComponent(
-                    `Hello ${p.student_name.trim()}! Your fee payment of ₹${p.amount_paid} (${modeText}) for ${seatTextForWa} at ${libDisplayName} has been recorded.\n\nView Pass & Receipt: ${origin}/receipts/${p.receipt_no}`
+                    `Hello ${p.student_name.trim()}! Your fee payment of ₹${p.amount_paid} (${modeText}) for ${seatTextForWa} at ${libDisplayName} has been recorded.\n\nView Pass & Receipt: ${receiptAbsoluteUrl(p.receipt_no)}`
                   );
 
                   return (

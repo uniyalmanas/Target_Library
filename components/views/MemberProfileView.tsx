@@ -11,6 +11,7 @@ import VacateConfirmModal from "@/lib/VacateConfirmModal";
 import StudentIdCardModal from "@/components/StudentIdCardModal";
 import { computeFeeVariance } from "@/lib/feeVariance";
 import { getStoredSession } from "@/lib/auth";
+import { receiptAbsoluteUrl } from "@/lib/publicReceiptUrl";
 
 export function MemberProfileContent({
   tenantSlug,
@@ -153,8 +154,7 @@ export function MemberProfileContent({
   const phone = member.phone;
   let activeWaUrl = "";
   if (activeReceipt && phone) {
-    const origin = typeof window !== "undefined" ? window.location.origin : "";
-    const text = `${libraryDisplayName}\nReceipt No: ${activeReceipt.receipt_no}\nName: ${member.name}\nSeat No: ${activeReceipt.seats?.seat_number}\nType: ${shiftLabel(activeReceipt.shift_type, activeReceipt.subscription_type)}\nAmount Paid: Rs ${activeReceipt.amount_paid}\nValid till: ${activeReceipt.end_date}\nDigital Pass & Invoice: ${origin}/receipts/${activeReceipt.receipt_no}`;
+    const text = `${libraryDisplayName}\nReceipt No: ${activeReceipt.receipt_no}\nName: ${member.name}\nSeat No: ${activeReceipt.seats?.seat_number}\nType: ${shiftLabel(activeReceipt.shift_type, activeReceipt.subscription_type)}\nAmount Paid: Rs ${activeReceipt.amount_paid}\nValid till: ${activeReceipt.end_date}\nDigital Pass & Invoice: ${receiptAbsoluteUrl(activeReceipt.receipt_no)}`;
     const digits = phone.replace(/\D/g, "");
     const withCountryCode = digits.length === 10 ? `91${digits}` : digits;
     activeWaUrl = `https://wa.me/${withCountryCode}?text=${encodeURIComponent(text)}`;

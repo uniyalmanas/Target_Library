@@ -100,4 +100,17 @@ describe("API security & tenant isolation", () => {
     );
     expect(res.status).toBe(403);
   });
+
+  it("blocks tenantless GET /api/receipts for a staff session with no library context", async () => {
+    const { GET } = await import("@/app/api/receipts/route");
+    const token = createSessionToken({ role: "staff" });
+    const res = await GET(
+      new Request("http://localhost/api/receipts", {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+    );
+    expect(res.status).toBe(403);
+    const json = await res.json();
+    expect(json.error).toMatch(/tenant context/i);
+  });
 });
