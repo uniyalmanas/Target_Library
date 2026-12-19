@@ -1,6 +1,6 @@
 export const SITE_NAME = "LibraryOS";
 
-const envUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://library-ms-three.vercel.app").trim();
+const envUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.karopadhai.com").trim();
 export const SITE_URL = envUrl.replace(/\/+$/, "");
 
 export const SUPPORT_EMAIL = (process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "support@libraryos.in").trim();

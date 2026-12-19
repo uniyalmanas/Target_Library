@@ -15,7 +15,14 @@ export const config = {
 };
 
 // Known platform domain hosts
-const PLATFORM_DOMAINS = ["localhost", "127.0.0.1", "libraryos.in", "targetlibrary.in", "vercel.app"];
+const PLATFORM_DOMAINS = [
+  "localhost",
+  "127.0.0.1",
+  "karopadhai.com",
+  "libraryos.in",
+  "targetlibrary.in",
+  "vercel.app",
+];
 
 // Quick static mappings for edge performance
 const KNOWN_SUBDOMAINS: Record<string, string> = {
@@ -58,7 +65,7 @@ async function resolveDynamicTenantSlug(host: string, candidateSub?: string): Pr
     const safeSub = candidateSub ? candidateSub.replace(/[^a-z0-9-]/g, "") : "";
     const filter = safeSub
       ? `or=(custom_domain.eq.${safeHost},subdomain.eq.${safeSub},slug.eq.${safeSub})`
-      : `custom_domain.eq.${safeHost}`;
+      : `custom_domain=eq.${safeHost}`;
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 1200);
@@ -93,8 +100,14 @@ export async function middleware(req: NextRequest) {
   const pathname = url.pathname;
   const host = (req.headers.get("host") || "").toLowerCase().split(":")[0].trim();
 
-  // If path already explicitly starts with /l/[slug] or /superadmin, pass through
-  if (pathname.startsWith("/l/") || pathname.startsWith("/superadmin")) {
+  // Pass through explicit tenant paths, superadmin, and SEO/PWA metadata files
+  if (
+    pathname.startsWith("/l/") ||
+    pathname.startsWith("/superadmin") ||
+    pathname === "/robots.txt" ||
+    pathname === "/sitemap.xml" ||
+    pathname === "/manifest.webmanifest"
+  ) {
     return NextResponse.next();
   }
 
@@ -106,10 +119,11 @@ export async function middleware(req: NextRequest) {
     matchedSlug = KNOWN_CUSTOM_DOMAINS[host];
   }
 
-  // 2. Check subdomain match (e.g. target.libraryos.in, target.localhost)
+  // 2. Check subdomain match (e.g. target.karopadhai.com, target.libraryos.in, target.localhost)
   if (!matchedSlug) {
     const parts = host.split(".");
-    if (parts.length >= 2) {
+    const hasSubdomain = host.endsWith(".localhost") ? parts.length >= 2 : parts.length >= 3;
+    if (hasSubdomain) {
       const sub = parts[0];
       const reserved = ["www", "app", "api", "admin", "superadmin", "mail", "cdn", "assets"];
       if (!reserved.includes(sub)) {
@@ -124,9 +138,9 @@ export async function middleware(req: NextRequest) {
   }
 
   // 3. Dynamic DB lookup for custom domains / subdomains not in static fast-path
-  const isKnownPlatformRoot = PLATFORM_DOMAINS.some(
-    (d) => host === d || host === `www.${d}`
-  );
+  const isKnownPlatformRoot =
+    PLATFORM_DOMAINS.some((d) => host === d || host === `www.${d}`) ||
+    host.endsWith(".vercel.app");
   if (!matchedSlug && !isKnownPlatformRoot && host) {
     matchedSlug = await resolveDynamicTenantSlug(host, candidateSub);
   }
@@ -145,7 +159,7 @@ export async function middleware(req: NextRequest) {
 
     // If sub-features (e.g. /join, /print, /student, /settings, /site, /website)
     const tenantSubRoutes = ["/join", "/print", "/student", "/settings", "/site", "/website"];
-    if (tenantSubRoutes.some((r) => pathname.startsWith(r))) {
+    if (tenantSubRoutes.some((r) => pathname === r || pathname.startsWith(`${r}/`))) {
       return NextResponse.rewrite(new URL(`/l/${matchedSlug}${pathname}`, req.url));
     }
 
