@@ -51,13 +51,13 @@ export function isDemoSlug(slug?: string | null): boolean {
 export const DEMO_LIBRARY: Library = {
   id: DEMO_LIBRARY_ID,
   slug: DEMO_LIBRARY_SLUG,
-  name: "LibraryOS Demo Lounge",
+  name: "KaroPadhai Demo Lounge",
   city: "Innovation Hub",
   phone: "+91 98765 00000",
   address: "Demo Campus, Cyber City",
   logo_url: null, // Monogram DL emblem - NEVER /lib-logo.png
   upi_id: "demo@upi",
-  upi_name: "LibraryOS Demo Hub",
+  upi_name: "KaroPadhai Demo Hub",
   monthly_fee: 600,
   discount_code: "DEMO_PREVIEW",
   is_lifetime_fixed: false,

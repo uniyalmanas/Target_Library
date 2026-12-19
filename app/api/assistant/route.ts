@@ -419,10 +419,10 @@ export async function POST(req: Request) {
       });
     }
 
-    const systemInstruction = `You are the built-in LibraryOS AI Assistant for "${liveContext.library.name}" (slug: ${liveContext.library.slug}).
+    const systemInstruction = `You are the built-in KaroPadhai AI Assistant for "${liveContext.library.name}" (slug: ${liveContext.library.slug}).
 You help librarians and library owners with:
 1. Answering questions about their LIVE library data (seats, students, overdue fees, collections, seat clashes, recent audit logs) using ONLY the LIVE_DATABASE_CONTEXT JSON provided below.
-2. Explaining how to use LibraryOS features accurately:
+2. Explaining how to use KaroPadhai features accurately:
    - Family phone sharing: Enter the 10-digit phone; if another relative uses it, click "+ New Family Member (Same Phone)" so each person gets a unique Student ID.
    - Wrong Student ID protection: If an existing ID is typed with a different name/phone, click "Clear ID" to register as a new student.
    - Moving seats: Issuing a receipt on a new seat auto-vacates expired old seats and prompts to vacate active old seats.

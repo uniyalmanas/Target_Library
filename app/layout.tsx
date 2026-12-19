@@ -24,8 +24,8 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "LibraryOS • Modern Operating System for Study Libraries",
-    template: "%s | LibraryOS",
+    default: "KaroPadhai • Modern Operating System for Study Libraries",
+    template: "%s | KaroPadhai",
   },
   description: SITE_DESCRIPTION,
   manifest: "/manifest.webmanifest",
@@ -50,7 +50,7 @@ export const metadata: Metadata = {
     ],
   },
   openGraph: {
-    title: "LibraryOS • Modern Operating System for Study Libraries",
+    title: "KaroPadhai • Modern Operating System for Study Libraries",
     description: SITE_DESCRIPTION,
     url: SITE_URL,
     siteName: SITE_NAME,
@@ -59,7 +59,7 @@ export const metadata: Metadata = {
         url: "/libraryos-logo.png",
         width: 512,
         height: 512,
-        alt: "LibraryOS App Logo",
+        alt: "KaroPadhai App Logo",
       },
     ],
     locale: "en_IN",
@@ -67,7 +67,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary",
-    title: "LibraryOS • Modern Operating System for Study Libraries",
+    title: "KaroPadhai • Modern Operating System for Study Libraries",
     description: SITE_DESCRIPTION,
     images: ["/libraryos-logo.png"],
   },

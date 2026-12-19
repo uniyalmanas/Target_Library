@@ -346,7 +346,7 @@ export default function LibraryWebsiteBuilderPage({
     return <div className="p-12 text-center text-sm text-text-muted">Loading Library Site Studio...</div>;
   }
 
-  const platformDomain = process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "libraryos.in";
+  const platformDomain = process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "karopadhai.com";
   const shareUrl =
     typeof window !== "undefined"
       ? `${window.location.origin}/l/${encodeURIComponent(slug)}/site`

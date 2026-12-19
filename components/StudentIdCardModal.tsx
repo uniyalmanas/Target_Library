@@ -59,7 +59,7 @@ export default function StudentIdCardModal({
   const portalUrl =
     typeof window !== "undefined"
       ? `${window.location.origin}/l/${encodeURIComponent(librarySlug)}/student`
-      : `https://libraryos.in/l/${encodeURIComponent(librarySlug)}/student`;
+      : `https://www.karopadhai.com/l/${encodeURIComponent(librarySlug)}/student`;
 
   const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(
     portalUrl

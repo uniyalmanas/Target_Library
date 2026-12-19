@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "LibraryOS • Modern Library Management",
-    short_name: "LibraryOS",
+    name: "KaroPadhai • Modern Library Management",
+    short_name: "KaroPadhai",
     description: "Modern Operating System for Study Libraries, Seat Allocations & Dues Tracking",
     start_url: "/",
     scope: "/",

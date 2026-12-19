@@ -18,7 +18,7 @@ import DomainsTab from "@/components/settings/DomainsTab";
 import BackupTab from "@/components/settings/BackupTab";
 import BillingTab from "@/components/settings/BillingTab";
 
-export const PRESET_EMBLEMS = [
+const PRESET_EMBLEMS = [
   { id: "academy", label: "Academy Crest", icon: "🏛️", gradient: ["#8B5CF6", "#6D28D9"] },
   { id: "books", label: "Modern Stack", icon: "📚", gradient: ["#F43F5E", "#E11D48"] },
   { id: "scholar", label: "Scholar Laurel", icon: "🎓", gradient: ["#3B82F6", "#1D4ED8"] },
@@ -29,7 +29,7 @@ export const PRESET_EMBLEMS = [
   { id: "haven", label: "Quiet Haven", icon: "☕", gradient: ["#78350F", "#451A03"] },
 ];
 
-export const MONOGRAM_PALETTES = [
+const MONOGRAM_PALETTES = [
   { id: "sunrise", name: "Sunrise (Rose/Amber)", from: "#E11D48", to: "#F59E0B" },
   { id: "midnight", name: "Midnight (Indigo/Purple)", from: "#4F46E5", to: "#9333EA" },
   { id: "emerald", name: "Emerald (Teal/Emerald)", from: "#0D9488", to: "#10B981" },
@@ -3131,7 +3131,7 @@ export default function LibraryOwnerSettingsPage({
                 <button
                   type="button"
                   onClick={() => {
-                    const text = `*Notice from ${name || "LibraryOS"}*\n\nDear Student,\nPlease note that our schedule and fee structure for *${shiftToBroadcast.name}* (${shiftToBroadcast.start_time} - ${shiftToBroadcast.end_time}) has been updated.\n\n📌 Your active seat pass remains valid and unaffected until your renewal date.\nIf you have any questions, please contact the front desk.\nThank you!`;
+                    const text = `*Notice from ${name || "KaroPadhai"}*\n\nDear Student,\nPlease note that our schedule and fee structure for *${shiftToBroadcast.name}* (${shiftToBroadcast.start_time} - ${shiftToBroadcast.end_time}) has been updated.\n\n📌 Your active seat pass remains valid and unaffected until your renewal date.\nIf you have any questions, please contact the front desk.\nThank you!`;
                     navigator.clipboard.writeText(text);
                     setCopiedBroadcastText(true);
                     setTimeout(() => setCopiedBroadcastText(false), 2500);
@@ -3142,7 +3142,7 @@ export default function LibraryOwnerSettingsPage({
                 </button>
               </div>
               <p className="text-xs text-text-main font-mono bg-card-bg p-3 rounded-xl border border-panel-border whitespace-pre-wrap">
-                {`*Notice from ${name || "LibraryOS"}*\n\nDear Student,\nPlease note that our schedule and fee structure for *${shiftToBroadcast.name}* (${shiftToBroadcast.start_time} - ${shiftToBroadcast.end_time}) has been updated.\n\n📌 Your active seat pass remains valid and unaffected until your renewal date.\nIf you have any questions, please contact the front desk.\nThank you!`}
+                {`*Notice from ${name || "KaroPadhai"}*\n\nDear Student,\nPlease note that our schedule and fee structure for *${shiftToBroadcast.name}* (${shiftToBroadcast.start_time} - ${shiftToBroadcast.end_time}) has been updated.\n\n📌 Your active seat pass remains valid and unaffected until your renewal date.\nIf you have any questions, please contact the front desk.\nThank you!`}
               </p>
             </div>
 
@@ -3157,7 +3157,7 @@ export default function LibraryOwnerSettingsPage({
                 shiftStudents[shiftToBroadcast.id].map((student: any) => {
                   const phone = (student.phone || "").replace(/[^0-9]/g, "").slice(-10);
                   const waText = encodeURIComponent(
-                    `*Notice from ${name || "LibraryOS"}*\n\n` +
+                    `*Notice from ${name || "KaroPadhai"}*\n\n` +
                     `Dear ${student.name},\n` +
                     `Please note that our schedule/fee structure for *${shiftToBroadcast.name}* (${shiftToBroadcast.start_time} - ${shiftToBroadcast.end_time}) has been updated.\n\n` +
                     `📌 *Your Current Pass:* Seat #${student.seat_number}, valid until ${student.end_date}.\n` +

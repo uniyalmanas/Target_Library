@@ -1238,7 +1238,7 @@ export default function PublicLibrarySite({
           <div>
             © {new Date().getFullYear()} {library.name} • Powered by{" "}
             <Link href="/" className={`font-bold ${theme.accentText} hover:underline`}>
-              LibraryOS
+              KaroPadhai
             </Link>
           </div>
           <div className="flex items-center gap-4">

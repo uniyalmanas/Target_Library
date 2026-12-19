@@ -862,7 +862,7 @@ export default function SuperAdminPage() {
 
     const today = getTodayIST();
     downloadCsv({
-      filename: `LibraryOS_Tenants_Directory_${today}.csv`,
+      filename: `KaroPadhai_Tenants_Directory_${today}.csv`,
       headers,
       rows,
     });
@@ -2146,7 +2146,7 @@ export default function SuperAdminPage() {
                         : "bg-card-bg border-panel-border hover:bg-neutral-100 dark:hover:bg-neutral-800 text-text-main"
                     }`}
                   >
-                    <span>📚</span> LibraryOS Brand Emblem
+                    <span>📚</span> KaroPadhai Brand Emblem
                   </button>
 
                   {logoModalLib.slug === "target-library" && (
@@ -2218,7 +2218,7 @@ export default function SuperAdminPage() {
                     </span>
                   </h3>
                   <p className="text-xs text-text-muted">
-                    Configure the global SaaS brand logo shown on LibraryOS headers &amp; PWA.
+                    Configure the global SaaS brand logo shown on KaroPadhai headers &amp; PWA.
                   </p>
                 </div>
               </div>
@@ -2261,7 +2261,7 @@ export default function SuperAdminPage() {
                     <span className="font-extrabold text-sm text-text-main">
                       {newPlatformLogoPreview && newPlatformLogoPreview.startsWith("data:")
                         ? "Custom Founder Brand"
-                        : "LibraryOS Official Glowing Logo"}
+                        : "KaroPadhai Official Glowing Logo"}
                     </span>
                     {platformLogoFileSize && (
                       <span className="text-[10px] font-mono font-bold bg-purple-500/15 text-purple-600 dark:text-purple-400 px-2 py-0.5 rounded-full border border-purple-500/30">

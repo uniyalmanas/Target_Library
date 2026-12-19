@@ -5,7 +5,7 @@ import { requireSuperAdmin } from "@/lib/serverAuth";
 export const dynamic = "force-dynamic";
 
 const DEFAULT_UPI_ID = process.env.NEXT_PUBLIC_SAAS_UPI_ID || "";
-const DEFAULT_UPI_NAME = process.env.NEXT_PUBLIC_SAAS_UPI_NAME || "LibraryOS";
+const DEFAULT_UPI_NAME = process.env.NEXT_PUBLIC_SAAS_UPI_NAME || "KaroPadhai";
 const DEFAULT_PHONE = process.env.NEXT_PUBLIC_SAAS_PHONE || "";
 const DEFAULT_LOGO_URL = "/libraryos-logo.png";
 
@@ -85,7 +85,7 @@ export async function PUT(req: Request) {
       .upsert(
         {
           slug: "platform-config",
-          name: "LibraryOS Platform Settings",
+          name: "KaroPadhai Platform Settings",
           upi_id: cleanUpiId,
           upi_name: cleanUpiName,
           phone: cleanPhone,

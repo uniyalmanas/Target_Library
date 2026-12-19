@@ -359,7 +359,7 @@ function SignupContent() {
               📚
             </span>
             <span className="font-extrabold text-base tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-rose-600 to-amber-500">
-              LIBRARYOS
+              KAROPADHAI
             </span>
           </Link>
           <h1 className="text-2xl md:text-3xl font-black tracking-tight">

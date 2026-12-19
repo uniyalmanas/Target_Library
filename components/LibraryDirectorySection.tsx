@@ -163,7 +163,7 @@ export default function LibraryDirectorySection() {
           Find a Study Library Near You
         </h2>
         <p className="text-xs sm:text-sm text-text-muted">
-          Browse verified study libraries on LibraryOS, inspect seat capacity, shift timings &amp; monthly fees, and book your seat online.
+          Browse verified study libraries on KaroPadhai, inspect seat capacity, shift timings &amp; monthly fees, and book your seat online.
         </p>
       </div>
 
@@ -275,7 +275,7 @@ export default function LibraryDirectorySection() {
                           </h3>
                           {isVerified && (
                             <span
-                              title="Verified Active Library on LibraryOS"
+                              title="Verified Active Library on KaroPadhai"
                               className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 text-[9px] font-black uppercase border border-emerald-500/20 shrink-0"
                             >
                               ✓ Verified

@@ -33,7 +33,7 @@ export default function PWAInstallPrompt() {
     const isWindowStandalone = typeof window !== "undefined" && window.matchMedia("(display-mode: standalone)").matches;
     const isNavStandalone = typeof navigator !== "undefined" && (navigator as unknown as { standalone?: boolean }).standalone === true;
     if (isWindowStandalone || isNavStandalone) {
-      alert("LibraryOS is already installed and running as an application!");
+      alert("KaroPadhai is already installed and running as an application!");
       return;
     }
 
@@ -136,7 +136,7 @@ export default function PWAInstallPrompt() {
       {/* Floating Bottom Action Drawer */}
       {!dismissed && !isStandalone && (
         <aside
-          aria-label="Install LibraryOS Application"
+          aria-label="Install KaroPadhai Application"
           className="fixed bottom-3 left-3 right-3 sm:left-auto sm:right-6 sm:bottom-6 sm:max-w-md z-50 animate-in fade-in slide-in-from-bottom-5 duration-300 print:hidden"
         >
           <div className="bg-card-bg/95 backdrop-blur-xl border border-panel-border shadow-2xl rounded-3xl p-4 sm:p-5 flex flex-col gap-3 relative ring-1 ring-black/5 dark:ring-white/10">
@@ -156,7 +156,7 @@ export default function PWAInstallPrompt() {
                 <div className="w-full h-full bg-background rounded-[14px] flex items-center justify-center overflow-hidden">
                   <Image
                     src="/libraryos-logo.png"
-                    alt="LibraryOS App Icon"
+                    alt="KaroPadhai App Icon"
                     width={44}
                     height={44}
                     className="object-contain"
@@ -288,7 +288,7 @@ export default function PWAInstallPrompt() {
               <div className="flex items-center gap-2">
                 <span className="text-xl">📲</span>
                 <h3 className="font-extrabold text-base text-text-main">
-                  Install LibraryOS App
+                  Install KaroPadhai App
                 </h3>
               </div>
               <button
@@ -300,7 +300,7 @@ export default function PWAInstallPrompt() {
             </div>
 
             <p className="text-xs text-text-muted">
-              You can install LibraryOS as a native lightweight app directly through your browser:
+              You can install KaroPadhai as a native lightweight app directly through your browser:
             </p>
 
             <div className="space-y-2.5 text-xs text-text-main">

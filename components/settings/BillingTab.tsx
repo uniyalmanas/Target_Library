@@ -51,7 +51,7 @@ export default function BillingTab({
                 )}
               </div>
               <p className="text-xs text-text-muted mt-1">
-                Manage your LibraryOS software license, renewal dates, and instant payment receipts.
+                Manage your KaroPadhai software license, renewal dates, and instant payment receipts.
               </p>
             </div>
           </div>

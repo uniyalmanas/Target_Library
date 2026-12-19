@@ -110,3 +110,260 @@ body {
   scrollbar-width: thin;
   scrollbar-color: rgba(150, 150, 150, 0.25) transparent;
 }
+
+/* --- Editorial Typography & Anchor Spacing --- */
+html {
+  scroll-behavior: smooth;
+  container-type: scroll-state;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+section[id] {
+  scroll-margin-top: 5rem;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+.text-pretty {
+  text-wrap: pretty;
+}
+
+.pill-balance {
+  display: flex;
+  flex-wrap: wrap;
+  flex-wrap: balance;
+}
+
+/* --- Smart Sticky Header (scroll-state query + progressive fallback) --- */
+.smart-header {
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+@supports (container-type: scroll-state) {
+  @container scroll-state((scrolled: bottom) and (scrollable: top)) {
+    .smart-header:not(:focus-within):not([data-menu-open="true"]) {
+      transform: translateY(-100%);
+    }
+  }
+}
+
+.smart-header.is-hidden:not(:focus-within):not([data-menu-open="true"]) {
+  transform: translateY(-100%);
+}
+
+/* --- Subtle Scroll-Driven Hero Parallax (Compositor-only, Progressive Enhancement) --- */
+@supports ((animation-timeline: view()) and (animation-range: entry)) {
+  @media (prefers-reduced-motion: no-preference) {
+    .hero-parallax-stage {
+      view-timeline: --hero-stage block;
+    }
+
+    @keyframes heroImageDrift {
+      from {
+        transform: translate3d(0, 0, 0) scale(1.04);
+      }
+      to {
+        transform: translate3d(0, 36px, 0) scale(1.1);
+      }
+    }
+
+    @keyframes heroCardFloatSlow {
+      from {
+        transform: translate3d(0, 0, 0);
+      }
+      to {
+        transform: translate3d(0, -18px, 0);
+      }
+    }
+
+    @keyframes heroCardFloatFast {
+      from {
+        transform: translate3d(0, 0, 0);
+      }
+      to {
+        transform: translate3d(0, -30px, 0);
+      }
+    }
+
+    .hero-parallax-media {
+      animation: heroImageDrift linear both;
+      animation-timeline: --hero-stage;
+      animation-range: exit-crossing 0% exit 100%;
+    }
+
+    .hero-float-slow {
+      animation: heroCardFloatSlow linear both;
+      animation-timeline: --hero-stage;
+      animation-range: exit-crossing 0% exit 100%;
+    }
+
+    .hero-float-fast {
+      animation: heroCardFloatFast linear both;
+      animation-timeline: --hero-stage;
+      animation-range: exit-crossing 0% exit 100%;
+    }
+
+    @keyframes editorialReveal {
+      from {
+        opacity: 0.72;
+        transform: translate3d(0, 22px, 0);
+      }
+      to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+      }
+    }
+
+    .scroll-reveal {
+      animation: editorialReveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 32%;
+    }
+  }
+}
+
+/* --- Native <details> Accordion with Smooth ::details-content Transition --- */
+.mwg-accordion details > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  cursor: pointer;
+}
+
+.mwg-accordion details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.mwg-accordion .mwg-chevron {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  flex-shrink: 0;
+  rotate: -90deg;
+}
+
+.mwg-accordion details[open] > summary .mwg-chevron {
+  rotate: 0deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mwg-accordion .mwg-chevron {
+    transition: rotate 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+.mwg-accordion details::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+
+.mwg-accordion details:not([open])::details-content {
+  block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mwg-accordion details::details-content {
+    transition: block-size, content-visibility, display;
+    transition-duration: 0.28s;
+    transition-timing-function: ease-in-out;
+    transition-behavior: allow-discrete;
+  }
+}
+
+/* --- Accessible Single-Row Scrolling Tablist with Edge Fade --- */
+@property --tab-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --tab-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+.mwg-tablist {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: inline proximity;
+  --fade-size: 2rem;
+  mask:
+    linear-gradient(black, black) no-clip subtract,
+    linear-gradient(to right, black, transparent) 0 0 / var(--tab-fade-start) 100% no-repeat no-clip,
+    linear-gradient(to right, transparent, black) 100% 0 / var(--tab-fade-end) 100% no-repeat no-clip;
+}
+
+.mwg-tablist::-webkit-scrollbar {
+  display: none;
+}
+
+@supports (animation-timeline: scroll()) {
+  .mwg-tablist {
+    animation: tabRevealFadeStart linear both, tabHideFadeEnd linear both;
+    animation-timeline: scroll(self inline);
+    animation-range: 0 var(--fade-size), calc(100% - var(--fade-size)) 100%;
+  }
+}
+
+@keyframes tabRevealFadeStart {
+  to {
+    --tab-fade-start: var(--fade-size);
+  }
+}
+
+@keyframes tabHideFadeEnd {
+  from {
+    --tab-fade-end: var(--fade-size);
+  }
+}
+
+.mwg-tab {
+  position: relative;
+  flex: none;
+  scroll-snap-align: start;
+}
+
+.mwg-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0.75rem 0;
+  border-block-end: 2.5px solid #e11d48;
+  border-radius: 9999px;
+}
+
+/* --- Subgrid Pricing Card Alignment --- */
+.pricing-subgrid {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+}
+
+@supports (grid-template-rows: subgrid) {
+  @media (min-width: 768px) {
+    .pricing-card-grid {
+      grid-template-rows: auto auto 1fr auto;
+    }
+    .pricing-subgrid {
+      grid-row: span 4;
+      grid-template-rows: subgrid;
+    }
+  }
+}
+
+/* --- Crisp Editorial Focus Ring --- */
+:where(a, button, summary, input, [tabindex="0"]):focus-visible {
+  outline: 2px solid #e11d48;
+  outline-offset: 2px;
+}

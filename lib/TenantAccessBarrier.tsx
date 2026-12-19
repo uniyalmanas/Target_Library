@@ -269,7 +269,7 @@ export default function TenantAccessBarrier({
       upiId: saasUpiId,
       payeeName: saasPayeeName,
       amount: payAmount,
-      note: `LibraryOS sub ${library.slug}`,
+      note: `KaroPadhai sub ${library.slug}`,
     },
     260
   );
@@ -278,14 +278,14 @@ export default function TenantAccessBarrier({
     upiId: saasUpiId,
     payeeName: saasPayeeName,
     amount: payAmount,
-    note: `LibraryOS sub ${library.slug}`,
+    note: `KaroPadhai sub ${library.slug}`,
   });
 
   const cleanWaPhone = saasPhone.replace(/\D/g, "");
   const waPhoneWithCountry = cleanWaPhone.length === 10 ? `91${cleanWaPhone}` : cleanWaPhone;
 
   const waMessage = encodeURIComponent(
-    `Hi LibraryOS Admin, I am the owner of ${library.name} (/l/${library.slug}). I have completed the payment of ₹${payAmount} for the ${planName} plan and uploaded my screenshot on the portal. Please approve my workspace.`
+    `Hi KaroPadhai Admin, I am the owner of ${library.name} (/l/${library.slug}). I have completed the payment of ₹${payAmount} for the ${planName} plan and uploaded my screenshot on the portal. Please approve my workspace.`
   );
 
   const hasPendingVerification = existingRequest && existingRequest.status === "pending" && !showUploadForm;

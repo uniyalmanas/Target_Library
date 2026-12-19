@@ -882,7 +882,7 @@ export default function TenantDeskPage({
                   </span>
                 </div>
                 <p className="text-text-muted mt-0.5 leading-relaxed">
-                  You are evaluating LibraryOS. All your seats, shifts, student admissions, and fee receipts are safely preserved in the cloud database.
+                  You are evaluating KaroPadhai. All your seats, shifts, student admissions, and fee receipts are safely preserved in the cloud database.
                 </p>
               </div>
             </div>

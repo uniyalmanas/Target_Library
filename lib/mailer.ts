@@ -17,10 +17,10 @@ export async function sendOtpEmail(params: {
   libraryName?: string;
 }): Promise<void> {
   const { to, otp, purpose, libraryName } = params;
-  const appLabel = libraryName ? `LibraryOS (${libraryName})` : "LibraryOS";
+  const appLabel = libraryName ? `KaroPadhai (${libraryName})` : "KaroPadhai";
   const subject =
     purpose === "signup"
-      ? `${otp} is your LibraryOS email verification code`
+      ? `${otp} is your KaroPadhai email verification code`
       : `${otp} is your ${appLabel} new-device sign-in code`;
 
   const actionText =
@@ -59,7 +59,7 @@ export async function sendOtpEmail(params: {
     });
 
     await transporter.sendMail({
-      from: process.env.EMAIL_FROM || `"LibraryOS Security" <${smtpUser}>`,
+      from: process.env.EMAIL_FROM || `"KaroPadhai Security" <${smtpUser}>`,
       to,
       subject,
       text,
@@ -70,7 +70,7 @@ export async function sendOtpEmail(params: {
 
   // 2. Brevo REST API (300/day free)
   if (process.env.BREVO_API_KEY) {
-    const senderEmail = process.env.EMAIL_FROM || "noreply@libraryos.in";
+    const senderEmail = process.env.EMAIL_FROM || "noreply@karopadhai.com";
     const res = await fetch("https://api.brevo.com/v3/smtp/email", {
       method: "POST",
       headers: {
@@ -78,7 +78,7 @@ export async function sendOtpEmail(params: {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        sender: { name: "LibraryOS Security", email: senderEmail },
+        sender: { name: "KaroPadhai Security", email: senderEmail },
         to: [{ email: to }],
         subject,
         textContent: text,
@@ -94,7 +94,7 @@ export async function sendOtpEmail(params: {
 
   // 3. Resend REST API (3000/month free)
   if (process.env.RESEND_API_KEY) {
-    const from = process.env.EMAIL_FROM || "LibraryOS <onboarding@resend.dev>";
+    const from = process.env.EMAIL_FROM || "KaroPadhai <onboarding@resend.dev>";
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {

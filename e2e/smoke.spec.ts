@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-test.describe("LibraryOS Production Smoke Suite", () => {
+test.describe("KaroPadhai Production Smoke Suite", () => {
   test("GET /api/health returns ok", async ({ request }) => {
     const res = await request.get("/api/health");
     expect(res.status()).toBe(200);
@@ -11,7 +11,7 @@ test.describe("LibraryOS Production Smoke Suite", () => {
 
   test("Landing page renders without errors", async ({ page }) => {
     await page.goto("/");
-    await expect(page).toHaveTitle(/LibraryOS/i);
+    await expect(page).toHaveTitle(/KaroPadhai/i);
     await expect(page.locator("body")).toContainText(/Library/i);
   });
 

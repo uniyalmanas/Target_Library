@@ -171,7 +171,7 @@ export async function POST(req: Request) {
 
       if (libErr || !libData) {
         return NextResponse.json(
-          { error: `Library "${slug}" is not registered on LibraryOS. Only registered libraries can sign in.` },
+          { error: `Library "${slug}" is not registered on KaroPadhai. Only registered libraries can sign in.` },
           { status: 404 }
         );
       }

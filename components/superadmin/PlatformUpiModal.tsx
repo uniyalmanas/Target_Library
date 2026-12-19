@@ -147,7 +147,7 @@ export default function PlatformUpiModal({
                       upiId: platformUpiId || PLATFORM_UPI_ID,
                       payeeName: platformUpiName || PLATFORM_UPI_NAME,
                       amount: 599,
-                      note: "Test Scan - LibraryOS",
+                      note: "Test Scan - KaroPadhai",
                     },
                     180
                   )}

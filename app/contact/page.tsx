@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 };
 
 export default function ContactPage() {
-  const wa = whatsappLink("Hi LibraryOS Support, I need help with my library workspace.");
+  const wa = whatsappLink("Hi KaroPadhai Support, I need help with my library workspace.");
   return (
     <main className="min-h-screen bg-background text-foreground px-4 py-10">
       <div className="max-w-3xl mx-auto space-y-6">

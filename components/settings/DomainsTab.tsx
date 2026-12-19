@@ -44,7 +44,7 @@ export default function DomainsTab({
                 Custom Domains &amp; Dedicated Subdomain
               </h2>
               <p className="text-xs text-text-muted mt-0.5">
-                White-label your library with an instant .libraryos.in address or your own custom branded domain.
+                White-label your library with an instant .karopadhai.com address or your own custom branded domain.
               </p>
             </div>
           </div>
@@ -103,7 +103,7 @@ export default function DomainsTab({
 
               {subdomainInput && (
                 <span className="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-xl border border-emerald-500/20">
-                  https://{subdomainInput}.libraryos.in
+                  https://{subdomainInput}.karopadhai.com
                 </span>
               )}
             </div>
@@ -117,7 +117,7 @@ export default function DomainsTab({
                 placeholder="target"
                 className="px-3.5 py-2 text-xs font-mono font-bold rounded-xl border border-panel-border bg-input-bg focus:border-rose-500 focus:outline-none w-48"
               />
-              <span className="text-xs font-mono text-text-muted select-none">.libraryos.in</span>
+              <span className="text-xs font-mono text-text-muted select-none">.karopadhai.com</span>
             </div>
           </div>
 

@@ -114,7 +114,7 @@ function LoginContent() {
         }
       } else {
         if (!isFromStorage) {
-          setAuthError(`Library "${slugToLoad}" is not registered on LibraryOS. Only registered libraries can sign in.`);
+          setAuthError(`Library "${slugToLoad}" is not registered on KaroPadhai. Only registered libraries can sign in.`);
         } else {
           if (typeof window !== "undefined") {
             localStorage.removeItem("library_last_slug");
@@ -719,9 +719,9 @@ function LoginContent() {
             </p>
           </div>
 
-          {/* New to LibraryOS CTA */}
+          {/* New to KaroPadhai CTA */}
           <div className="pt-3 border-t border-panel-border text-center text-xs text-text-muted">
-            New to LibraryOS?{" "}
+            New to KaroPadhai?{" "}
             <Link
               href="/signup"
               className="font-bold text-rose-600 dark:text-rose-400 hover:underline"
@@ -793,7 +793,7 @@ function LoginContent() {
               <div className="flex items-center gap-2">
                 <span className="text-base">💬</span>
                 <span className="font-extrabold text-xs text-text-main">
-                  Method 2: Contact LibraryOS Support
+                  Method 2: Contact KaroPadhai Support
                 </span>
               </div>
               <p className="text-[11px] text-text-muted leading-relaxed">
@@ -801,7 +801,7 @@ function LoginContent() {
               </p>
               <div className="flex flex-col gap-2">
                 <a
-                  href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`Passcode reset help - ${library?.name || activeSlug || "my library"}`)}&body=${encodeURIComponent(`Hi LibraryOS Support,\n\nI need help resetting/accessing my library account.\n\nLibrary: ${library?.name || "N/A"}\nWorkspace: /l/${activeSlug || slugInput || "N/A"}\nRole: ${role}\n\nPlease assist me with verification and reset.`)}`}
+                  href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`Passcode reset help - ${library?.name || activeSlug || "my library"}`)}&body=${encodeURIComponent(`Hi KaroPadhai Support,\n\nI need help resetting/accessing my library account.\n\nLibrary: ${library?.name || "N/A"}\nWorkspace: /l/${activeSlug || slugInput || "N/A"}\nRole: ${role}\n\nPlease assist me with verification and reset.`)}`}
                   className="w-full py-2.5 px-3 rounded-xl bg-foreground hover:opacity-90 text-background font-bold text-xs transition flex items-center justify-center gap-1.5 shadow-xs"
                 >
                   <span>✉️</span> Email Support ({SUPPORT_EMAIL})

@@ -26,12 +26,12 @@ const headerCache: Record<string, LibraryHeaderInfo> = {
     totalSeats: 297,
   },
   "demo-library": {
-    name: "LibraryOS Demo Lounge",
+    name: "KaroPadhai Demo Lounge",
     logoUrl: null,
     totalSeats: 200,
   },
   "demo": {
-    name: "LibraryOS Demo Lounge",
+    name: "KaroPadhai Demo Lounge",
     logoUrl: null,
     totalSeats: 200,
   },
@@ -65,7 +65,7 @@ function HeaderNavbarContent() {
         initialSlug === "target-library"
           ? "The Target Library"
           : isDemoSlug(initialSlug)
-          ? "LibraryOS Demo Lounge"
+          ? "KaroPadhai Demo Lounge"
           : initialSlug.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
       logoUrl: initialSlug === "target-library" ? "/lib-logo.png" : null,
       totalSeats: isDemoSlug(initialSlug) ? 200 : 297,

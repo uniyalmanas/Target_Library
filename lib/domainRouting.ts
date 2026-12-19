@@ -12,7 +12,7 @@ export interface TenantDomainRecord {
 }
 
 const STORAGE_FILE = path.join(process.cwd(), "lib", "localDomainStorage.json");
-export const PLATFORM_BASE_DOMAIN = process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "libraryos.in";
+export const PLATFORM_BASE_DOMAIN = process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "karopadhai.com";
 export const CNAME_TARGET = process.env.NEXT_PUBLIC_CNAME_TARGET || "cname.vercel-dns.com";
 
 const INITIAL_DOMAIN_RECORDS: TenantDomainRecord[] = [
@@ -27,7 +27,7 @@ const INITIAL_DOMAIN_RECORDS: TenantDomainRecord[] = [
   },
   {
     slug: "demo-library",
-    name: "LibraryOS Demo Lounge",
+    name: "KaroPadhai Demo Lounge",
     subdomain: "demo",
     custom_domain: null,
     custom_domain_verified: false,

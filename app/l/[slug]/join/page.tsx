@@ -475,7 +475,7 @@ export default function StudentEntranceQRJoinPage({
           </Link>
         </div>
         <div>
-          Powered by <span className="font-bold">LibraryOS</span>
+          Powered by <span className="font-bold">KaroPadhai</span>
         </div>
       </div>
     </main>
