@@ -358,3 +358,81 @@ export function FaqSection() {
     </section>
   );
 }
+
+export function SavingsCalculatorSection() {
+  const [monthlyUpiStudents, setMonthlyUpiStudents] = useState<number>(150);
+  const avgFee = 800;
+  const monthlyUpiVolume = monthlyUpiStudents * avgFee;
+  const gatewayFeeLost = Math.round(monthlyUpiVolume * 0.02); // 2% typical gateway fee
+  const libraryOsCost = monthlyUpiStudents <= 100 ? 299 : 599;
+  const netMonthlySavings = Math.max(0, gatewayFeeLost - libraryOsCost);
+
+  return (
+    <div className="bg-card-bg border border-panel-border rounded-3xl p-6 sm:p-8 max-w-4xl mx-auto shadow-md space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-panel-border pb-4">
+        <div>
+          <span className="text-[11px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+            0% Soundbox UPI Calculator
+          </span>
+          <h3 className="text-lg sm:text-xl font-black text-text-main mt-0.5">
+            See How Much You Save vs. 2% Payment Gateways
+          </h3>
+        </div>
+        <div className="px-3.5 py-2 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 text-center shrink-0">
+          <div className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 uppercase">
+            Net Monthly Savings
+          </div>
+          <div className="text-lg font-black font-mono text-emerald-600 dark:text-emerald-400">
+            +₹{netMonthlySavings.toLocaleString("en-IN")}/mo
+          </div>
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <div className="flex items-center justify-between text-xs font-bold">
+          <span className="text-text-muted">Students paying online / UPI each month:</span>
+          <span className="font-mono font-black text-rose-600 dark:text-rose-400 text-sm">
+            {monthlyUpiStudents} students (~₹{monthlyUpiVolume.toLocaleString("en-IN")}/mo)
+          </span>
+        </div>
+        <input
+          type="range"
+          min={25}
+          max={450}
+          step={25}
+          value={monthlyUpiStudents}
+          onChange={(e) => setMonthlyUpiStudents(Number(e.target.value))}
+          className="w-full accent-rose-600 cursor-pointer"
+          aria-label="Students paying via UPI each month"
+        />
+        <div className="flex justify-between text-[10px] text-text-muted font-mono">
+          <span>25 students</span>
+          <span>150 students</span>
+          <span>300 students</span>
+          <span>450 students</span>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+        <div className="p-4 rounded-2xl bg-background border border-panel-border">
+          <div className="text-[11px] text-text-muted font-bold">Typical 2% Gateway Fee</div>
+          <div className="text-base font-black font-mono text-rose-600 dark:text-rose-400 mt-1">
+            -₹{gatewayFeeLost.toLocaleString("en-IN")}/mo lost
+          </div>
+        </div>
+        <div className="p-4 rounded-2xl bg-background border border-panel-border">
+          <div className="text-[11px] text-text-muted font-bold">LibraryOS Plan Cost</div>
+          <div className="text-base font-black font-mono text-text-main mt-1">
+            ₹{libraryOsCost}/mo flat
+          </div>
+        </div>
+        <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/25">
+          <div className="text-[11px] text-emerald-700 dark:text-emerald-300 font-bold">Soundbox UPI Fee</div>
+          <div className="text-base font-black font-mono text-emerald-600 dark:text-emerald-400 mt-1">
+            ₹0 (100% Yours)
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -4,9 +4,9 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { triggerPWAInstall } from "@/lib/PWAInstallPrompt";
 import ThemeToggle from "@/lib/ThemeToggle";
-import { whatsappLink } from "@/lib/site";
+import { SUPPORT_EMAIL, whatsappLink } from "@/lib/site";
 import LibraryDirectorySection from "@/components/LibraryDirectorySection";
-import { ProductShowcaseSection, FaqSection } from "@/components/LandingShowcase";
+import { ProductShowcaseSection, SavingsCalculatorSection, FaqSection } from "@/components/LandingShowcase";
 
 // Mini 24-seat interactive demo data for prospective library owners to test
 interface DemoSeat {
@@ -733,6 +733,9 @@ export default function SaaSMarketingLandingPage() {
           </div>
         </div>
 
+        {/* Interactive UPI Savings Calculator */}
+        <SavingsCalculatorSection />
+
         {/* Dedicated PWA App Download Banner */}
         <div className="bg-gradient-to-r from-rose-500/10 via-amber-500/10 to-rose-500/10 border-2 border-rose-500/30 rounded-3xl p-6 sm:p-8 max-w-3xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6 shadow-sm">
           <div className="flex items-center gap-4 text-center sm:text-left">
@@ -769,60 +772,141 @@ export default function SaaSMarketingLandingPage() {
       {/* 6b. FAQ Section */}
       <FaqSection />
 
-      {/* 6c. Final Sales CTA Banner */}
-      <section className="px-4 md:px-8 pb-16 max-w-5xl mx-auto">
-        <div className="rounded-3xl bg-gradient-to-br from-rose-600 via-rose-700 to-amber-600 text-white p-8 sm:p-10 text-center space-y-5 shadow-xl">
-          <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
-            Ready to Retire Your Paper Registers?
-          </h2>
-          <p className="text-xs sm:text-sm text-rose-100 max-w-xl mx-auto">
-            Set up your study library in under 3 minutes, test it free for 21 days, and keep 100% of your student fees.
-          </p>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
-            <Link
-              href="/signup"
-              className="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-white text-rose-700 hover:bg-rose-50 font-extrabold text-xs shadow-md transition"
-            >
-              Start 21-Day Free Trial →
-            </Link>
-            <Link
-              href="/contact"
-              className="w-full sm:w-auto px-6 py-3.5 rounded-2xl border border-white/30 bg-white/10 hover:bg-white/20 text-white font-bold text-xs transition"
-            >
-              Need Help? Talk to Support
-            </Link>
+      {/* 6c. Privacy & Ownership Assurance Strip */}
+      <section className="px-4 md:px-8 pb-12 max-w-5xl mx-auto">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="bg-card-bg border border-panel-border rounded-2xl p-5 space-y-1.5 shadow-xs">
+            <div className="text-base font-black text-text-main flex items-center gap-2">
+              <span>🔐</span> Isolated Library Lockers
+            </div>
+            <p className="text-xs text-text-muted leading-relaxed">
+              Your Student IDs, receipts, and seat maps are strictly isolated per library at both the API and database layers.
+            </p>
+          </div>
+          <div className="bg-card-bg border border-panel-border rounded-2xl p-5 space-y-1.5 shadow-xs">
+            <div className="text-base font-black text-text-main flex items-center gap-2">
+              <span>📒</span> Keep Your Register IDs
+            </div>
+            <p className="text-xs text-text-muted leading-relaxed">
+              Never renumber your physical register. Import existing IDs as-is and edit any student ID with live clash checks.
+            </p>
+          </div>
+          <div className="bg-card-bg border border-panel-border rounded-2xl p-5 space-y-1.5 shadow-xs">
+            <div className="text-base font-black text-text-main flex items-center gap-2">
+              <span>📤</span> 1-Click Data Export
+            </div>
+            <p className="text-xs text-text-muted leading-relaxed">
+              No lock-in ever. Download your full Excel (.xlsx), CSV, or JSON backup anytime straight from Owner Settings.
+            </p>
           </div>
         </div>
       </section>
 
-      {/* 7. Footer */}
-      <footer className="border-t border-panel-border bg-background py-10 px-4 md:px-8 text-xs text-text-muted">
-        <div className="max-w-7xl mx-auto flex flex-col gap-4">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
-            <div className="flex items-center gap-2.5">
-              <img
-                src="/libraryos-logo.png"
-                alt="LibraryOS"
-                className="w-7 h-7 rounded-lg object-contain bg-white p-0.5 border border-panel-border"
-              />
-              <span className="font-extrabold text-sm text-text-main tracking-widest">LIBRARYOS</span>
-              <span>• The Operating System for Indian Study Libraries</span>
+      {/* 6d. Final Sales CTA Banner */}
+      <section className="px-4 md:px-8 pb-20 max-w-5xl mx-auto">
+        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-rose-600 via-rose-700 to-amber-600 text-white p-8 sm:p-12 text-center space-y-5 shadow-2xl">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 border border-white/25 text-[11px] font-extrabold uppercase tracking-wider">
+            <span>🚀</span> 21-Day Free Trial • No Card Needed
+          </div>
+          <h2 className="text-2xl sm:text-4xl font-black tracking-tight max-w-2xl mx-auto">
+            Ready to Retire Your Paper Registers?
+          </h2>
+          <p className="text-xs sm:text-sm text-rose-100 max-w-xl mx-auto leading-relaxed">
+            Set up your study library in under 3 minutes, test every feature free for 21 days, and keep 100% of your student fees.
+          </p>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
+            <Link
+              href="/signup"
+              className="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-white text-rose-700 hover:bg-rose-50 font-extrabold text-xs shadow-md transition active:scale-95"
+            >
+              Start 21-Day Free Trial →
+            </Link>
+            <Link
+              href="/l/demo-library"
+              className="w-full sm:w-auto px-6 py-3.5 rounded-2xl border border-white/35 bg-white/10 hover:bg-white/20 text-white font-bold text-xs transition"
+            >
+              Explore Live Demo Desk ↗
+            </Link>
+            <Link
+              href="/contact"
+              className="w-full sm:w-auto px-5 py-3.5 rounded-2xl border border-white/25 bg-black/15 hover:bg-black/25 text-white font-bold text-xs transition"
+            >
+              Talk to Support
+            </Link>
+          </div>
+          <p className="text-[11px] text-rose-100/90 pt-1">
+            Setup in 3 minutes • Works on Mobile &amp; Laptop • Cancel anytime
+          </p>
+        </div>
+      </section>
+
+      {/* 7. Multi-Column SaaS Footer */}
+      <footer className="border-t border-panel-border bg-card-bg/40 py-12 px-4 md:px-8 text-xs text-text-muted">
+        <div className="max-w-7xl mx-auto space-y-10">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+            {/* Brand Column */}
+            <div className="space-y-3">
+              <div className="flex items-center gap-2.5">
+                <img
+                  src="/libraryos-logo.png"
+                  alt="LibraryOS"
+                  className="w-8 h-8 rounded-xl object-contain bg-white p-0.5 border border-panel-border"
+                />
+                <span className="font-extrabold text-sm text-text-main tracking-widest">LIBRARYOS</span>
+              </div>
+              <p className="text-xs text-text-muted leading-relaxed">
+                The operating system for Indian self-study libraries—seats, shifts, Soundbox UPI billing, QR admissions, and digital passes.
+              </p>
+              <div className="flex items-center gap-2 pt-1">
+                <ThemeToggle />
+                <button
+                  onClick={triggerPWAInstall}
+                  className="px-3 py-1.5 rounded-xl border border-panel-border bg-background hover:bg-neutral-500/10 text-text-main text-xs font-bold transition cursor-pointer"
+                >
+                  📲 Install App
+                </button>
+              </div>
             </div>
 
-            <div className="flex items-center gap-5 font-semibold flex-wrap justify-center">
-              <Link href="/login" className="hover:text-text-main transition">Client Login</Link>
-              <Link href="/signup" className="hover:text-text-main transition">Sign Up</Link>
-              <Link href="/l/demo-library" className="hover:text-text-main transition">Live Demo</Link>
-              <Link href="/contact" className="hover:text-text-main transition">Contact</Link>
+            {/* Product Column */}
+            <div className="space-y-2.5">
+              <h4 className="font-black text-text-main uppercase tracking-wider text-[11px]">Product</h4>
+              <ul className="space-y-2">
+                <li><a href="#interactive-demo" className="hover:text-text-main transition">Seat Matrix Simulator</a></li>
+                <li><a href="#showcase" className="hover:text-text-main transition">Product Tour</a></li>
+                <li><a href="#features" className="hover:text-text-main transition">Features</a></li>
+                <li><a href="#directory" className="hover:text-text-main transition">Find Libraries</a></li>
+                <li><Link href="/l/demo-library" className="hover:text-text-main transition text-rose-600 dark:text-rose-400 font-bold">✨ Live Demo Desk</Link></li>
+              </ul>
+            </div>
+
+            {/* Owners Column */}
+            <div className="space-y-2.5">
+              <h4 className="font-black text-text-main uppercase tracking-wider text-[11px]">For Owners</h4>
+              <ul className="space-y-2">
+                <li><Link href="/signup" className="hover:text-text-main transition">Start 21-Day Free Trial</Link></li>
+                <li><Link href="/login" className="hover:text-text-main transition">Client Sign In</Link></li>
+                <li><a href="#pricing" className="hover:text-text-main transition">Pricing &amp; UPI Calculator</a></li>
+                <li><a href="#faq" className="hover:text-text-main transition">FAQ</a></li>
+              </ul>
+            </div>
+
+            {/* Support & Legal Column */}
+            <div className="space-y-2.5">
+              <h4 className="font-black text-text-main uppercase tracking-wider text-[11px]">Support &amp; Legal</h4>
+              <ul className="space-y-2">
+                <li><Link href="/contact" className="hover:text-text-main transition">Contact &amp; Onboarding</Link></li>
+                <li><a href={`mailto:${SUPPORT_EMAIL}`} className="hover:text-text-main transition font-mono">{SUPPORT_EMAIL}</a></li>
+                <li><Link href="/terms" className="hover:text-text-main transition">Terms of Service</Link></li>
+                <li><Link href="/privacy" className="hover:text-text-main transition">Privacy Policy</Link></li>
+                <li><Link href="/refund" className="hover:text-text-main transition">Refund Policy</Link></li>
+              </ul>
             </div>
           </div>
-          <div className="flex items-center justify-center sm:justify-between gap-4 flex-wrap text-[11px] text-text-muted">
-            <div className="flex items-center gap-4">
-              <Link href="/terms" className="hover:text-text-main transition">Terms</Link>
-              <Link href="/privacy" className="hover:text-text-main transition">Privacy</Link>
-              <Link href="/refund" className="hover:text-text-main transition">Refund Policy</Link>
-            </div>
-            <span>© {new Date().getFullYear()} LibraryOS</span>
+
+          <div className="pt-6 border-t border-panel-border flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px]">
+            <span>© {new Date().getFullYear()} LibraryOS. Built for Indian Study Libraries.</span>
+            <span className="text-text-muted">Per-Library Isolated Data • 0% UPI Gateway Fee</span>
           </div>
         </div>
       </footer>
