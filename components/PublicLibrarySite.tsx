@@ -307,7 +307,7 @@ export default function PublicLibrarySite({
   previewMode = false,
   forceMobile = false,
 }: PublicSiteProps) {
-  const [lightboxPhoto, setLightboxPhoto] = useState<string | null>(null);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [calcShiftId, setCalcShiftId] = useState<string>(shifts[0]?.id || "full_day");
   const [calcMonths, setCalcMonths] = useState<number>(1);
@@ -336,15 +336,18 @@ export default function PublicLibrarySite({
     return () => window.removeEventListener("scroll", onScroll);
   }, [previewMode]);
 
-  // Close lightbox with Escape key
+  // Close or navigate lightbox with keyboard
   useEffect(() => {
-    if (!lightboxPhoto) return;
+    if (lightboxIndex === null) return;
+    const maxLen = Math.min(6, Math.max(1, ((config.photos || []).filter((p) => Boolean(p && p.trim())).length || PRESET_HERO_BACKGROUNDS.length)));
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setLightboxPhoto(null);
+      if (e.key === "Escape") setLightboxIndex(null);
+      else if (e.key === "ArrowRight") setLightboxIndex((i) => (i === null ? 0 : (i + 1) % maxLen));
+      else if (e.key === "ArrowLeft") setLightboxIndex((i) => (i === null ? 0 : (i - 1 + maxLen) % maxLen));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [lightboxPhoto]);
+  }, [lightboxIndex, config.photos]);
 
   const templateId: WebsiteTemplateId =
     config.template_id && TEMPLATE_THEMES[config.template_id]
@@ -523,7 +526,7 @@ export default function PublicLibrarySite({
                 {library.name}
               </div>
               <div className={`text-[11px] flex items-center gap-1 truncate ${theme.muted}`}>
-                <span>📍</span>
+                <IconMapPin className="w-3 h-3 shrink-0 opacity-75" />
                 <span className="truncate">{library.city} • {totalSeats} Seats</span>
               </div>
             </div>
@@ -667,12 +670,12 @@ export default function PublicLibrarySite({
           <div className={`${forceMobile ? "" : "lg:col-span-7"} space-y-5`}>
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-500/20 backdrop-blur-md text-emerald-200 border border-emerald-400/30">
-                <span>✅</span>
-                Verified Study Sanctuary
+                <IconShield className="w-3.5 h-3.5 shrink-0" />
+                <span>Verified Study Sanctuary</span>
               </span>
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-amber-500/20 backdrop-blur-md text-amber-100 border border-amber-400/30">
-                <span>🕒</span>
-                {timings}
+                <IconClock className="w-3.5 h-3.5 shrink-0" />
+                <span>{timings}</span>
               </span>
             </div>
 
@@ -793,25 +796,25 @@ export default function PublicLibrarySite({
       </section>
 
       {/* Key Metrics Strip */}
-      <section className={`py-5 px-4 ${theme.trustBg}`}>
-        <div className={`max-w-6xl mx-auto grid ${forceMobile ? "grid-cols-2" : "grid-cols-2 md:grid-cols-4"} gap-4 text-center`}>
+      <section className={`py-6 px-4 ${theme.trustBg}`}>
+        <div className={`max-w-6xl mx-auto grid ${forceMobile ? "grid-cols-2" : "grid-cols-2 md:grid-cols-4"} gap-6 text-center`}>
           <div className="py-1">
-            <div className="text-xl sm:text-2xl font-black tracking-tight tabular-nums text-amber-300">🪑 {totalSeats}+</div>
-            <div className="text-[11px] opacity-80 uppercase tracking-wider font-semibold mt-0.5">Dedicated Cubicles</div>
+            <div className="text-2xl sm:text-3xl font-black tracking-tight tabular-nums text-amber-300">{totalSeats}+</div>
+            <div className="text-[11px] opacity-80 uppercase tracking-[0.12em] font-semibold mt-1">Dedicated Cubicles</div>
           </div>
           <div className="py-1">
-            <div className="text-xl sm:text-2xl font-black tracking-tight tabular-nums text-sky-300">🕒 {shifts.length} Shifts</div>
-            <div className="text-[11px] opacity-80 uppercase tracking-wider font-semibold mt-0.5">Flexible Timings</div>
+            <div className="text-2xl sm:text-3xl font-black tracking-tight tabular-nums text-sky-300">{shifts.length} Shifts</div>
+            <div className="text-[11px] opacity-80 uppercase tracking-[0.12em] font-semibold mt-1">Flexible Timings</div>
           </div>
           <div className="py-1">
-            <div className="text-xl sm:text-2xl font-black tracking-tight tabular-nums text-emerald-300">
+            <div className="text-2xl sm:text-3xl font-black tracking-tight tabular-nums text-emerald-300">
               ₹{Number.isFinite(startingPrice) ? startingPrice : 600}
             </div>
-            <div className="text-[11px] opacity-80 uppercase tracking-wider font-semibold mt-0.5">Starting Monthly</div>
+            <div className="text-[11px] opacity-80 uppercase tracking-[0.12em] font-semibold mt-1">Starting Monthly</div>
           </div>
           <div className="py-1">
-            <div className="text-xl sm:text-2xl font-black tracking-tight tabular-nums text-rose-300">🎯 100%</div>
-            <div className="text-[11px] opacity-80 uppercase tracking-wider font-semibold truncate px-1 mt-0.5">
+            <div className="text-2xl sm:text-3xl font-black tracking-tight tabular-nums text-rose-300">100%</div>
+            <div className="text-[11px] opacity-80 uppercase tracking-[0.12em] font-semibold truncate px-1 mt-1">
               {config.target_students || "Exam-Focused Quiet Zone"}
             </div>
           </div>
@@ -881,7 +884,8 @@ export default function PublicLibrarySite({
                   <button
                     type="button"
                     key={`${src.slice(0, 32)}-${idx}`}
-                    onClick={() => setLightboxPhoto(src)}
+                    onClick={() => setLightboxIndex(idx)}
+                    aria-label={`Expand study space photo ${idx + 1}`}
                     className={`group relative rounded-2xl overflow-clip border ${theme.border} ${theme.cardBg} aspect-[16/10] shadow-sm cursor-pointer`}
                   >
                     <img
@@ -1024,9 +1028,16 @@ export default function PublicLibrarySite({
                         </button>
                       ))}
                     </div>
-                    <span className={`hidden sm:inline text-sm font-black ${theme.accentText}`}>
+                    <span className={`hidden sm:inline text-sm font-black tabular-nums ${theme.accentText}`}>
                       ₹{calcTotal.toLocaleString("en-IN")}
                     </span>
+                    <Link
+                      href={`/l/${encodeURIComponent(library.slug)}/join`}
+                      style={primaryBtnStyle}
+                      className={`px-3.5 py-2 rounded-full text-xs font-bold text-center whitespace-nowrap transition ${theme.primaryBtn}`}
+                    >
+                      Book Plan →
+                    </Link>
                   </div>
                 </div>
 
@@ -1297,9 +1308,9 @@ export default function PublicLibrarySite({
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-center">
           <div>
             © {new Date().getFullYear()} {library.name} • Powered by{" "}
-            <Link href="/" className={`font-bold ${theme.accentText} hover:underline`}>
+            <a href="https://www.karopadhai.com" className={`font-bold ${theme.accentText} hover:underline`}>
               KaroPadhai
-            </Link>
+            </a>
           </div>
           <div className="flex items-center gap-4">
             <Link href={`/l/${encodeURIComponent(library.slug)}/student`} className="hover:underline">
@@ -1351,30 +1362,64 @@ export default function PublicLibrarySite({
         </Link>
       </div>
 
-      {/* Lightbox Modal for Photos */}
-      {lightboxPhoto && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={`${library.name} photo preview`}
-          onClick={() => setLightboxPhoto(null)}
-          className="fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-4 cursor-pointer"
-        >
-          <button
-            type="button"
-            onClick={() => setLightboxPhoto(null)}
-            aria-label="Close photo"
-            className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white font-bold text-lg flex items-center justify-center cursor-pointer"
+      {/* Upgraded Lightbox Modal with Prev/Next & Counter */}
+      {lightboxIndex !== null && (() => {
+        const visiblePhotos = galleryPhotos.slice(0, 6);
+        const currentPhoto = visiblePhotos[lightboxIndex] || visiblePhotos[0];
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${library.name} photo preview`}
+            onClick={() => setLightboxIndex(null)}
+            className="fixed inset-0 z-50 bg-black/92 backdrop-blur-sm flex items-center justify-center p-4"
           >
-            ✕
-          </button>
-          <img
-            src={lightboxPhoto}
-            alt="Library preview"
-            className="max-w-full max-h-[85vh] rounded-2xl shadow-2xl object-contain"
-          />
-        </div>
-      )}
+            <div className="absolute top-4 left-4 px-3 py-1.5 rounded-full bg-white/15 text-white text-xs font-bold tabular-nums">
+              {lightboxIndex + 1} / {visiblePhotos.length}
+            </div>
+            <button
+              type="button"
+              onClick={() => setLightboxIndex(null)}
+              aria-label="Close photo"
+              className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white font-bold text-lg flex items-center justify-center cursor-pointer"
+            >
+              ✕
+            </button>
+            {visiblePhotos.length > 1 && (
+              <button
+                type="button"
+                aria-label="Previous photo"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLightboxIndex((lightboxIndex - 1 + visiblePhotos.length) % visiblePhotos.length);
+                }}
+                className="absolute left-3 sm:left-6 w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 text-white font-bold text-xl flex items-center justify-center cursor-pointer"
+              >
+                ‹
+              </button>
+            )}
+            <img
+              src={currentPhoto}
+              alt={`${library.name} photo ${lightboxIndex + 1}`}
+              onClick={(e) => e.stopPropagation()}
+              className="max-w-full max-h-[85vh] rounded-2xl shadow-2xl object-contain"
+            />
+            {visiblePhotos.length > 1 && (
+              <button
+                type="button"
+                aria-label="Next photo"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLightboxIndex((lightboxIndex + 1) % visiblePhotos.length);
+                }}
+                className="absolute right-3 sm:right-6 w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 text-white font-bold text-xl flex items-center justify-center cursor-pointer"
+              >
+                ›
+              </button>
+            )}
+          </div>
+        );
+      })()}
     </div>
   );
 }

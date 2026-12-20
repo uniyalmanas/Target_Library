@@ -1036,7 +1036,7 @@ export default function LibraryOwnerSettingsPage({
   };
 
   // Door QR URL
-  const origin = typeof window !== "undefined" ? window.location.origin : ((process.env.NEXT_PUBLIC_SITE_URL || "https://library-ms-three.vercel.app").replace(/\/+$/, ""));
+  const origin = typeof window !== "undefined" ? window.location.origin : ((process.env.NEXT_PUBLIC_SITE_URL || "https://www.karopadhai.com").replace(/\/+$/, ""));
   const entranceJoinUrl = `${origin}/l/${slug}/join`;
   const entranceQrImage = `https://api.qrserver.com/v1/create-qr-code/?size=350x350&data=${encodeURIComponent(
     entranceJoinUrl

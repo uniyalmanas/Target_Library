@@ -154,67 +154,83 @@ export default function LibraryDirectorySection() {
   };
 
   return (
-    <section id="directory" className="py-16 px-4 md:px-8 max-w-6xl mx-auto space-y-8">
-      <div className="text-center space-y-2 max-w-2xl mx-auto">
-        <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-rose-600 dark:text-rose-400">
-          <span>🏫</span>
-          <span>Student Discovery Portal</span>
-        </div>
-        <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
-          Find a Study Library Near You
+    <section id="directory" aria-labelledby="directory-heading" className="scroll-reveal py-20 sm:py-24 px-4 md:px-8 max-w-6xl mx-auto space-y-10">
+      <div className="text-center space-y-3 max-w-2xl mx-auto">
+        <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-rose-600 dark:text-rose-400">
+          Student Discovery Portal
+        </p>
+        <h2
+          id="directory-heading"
+          className="text-balance font-black tracking-[-0.03em] leading-[1.08] text-foreground"
+          style={{ fontSize: "clamp(1.85rem, 3.6vw, 2.75rem)" }}
+        >
+          Find a study library near you.
         </h2>
-        <p className="text-xs sm:text-sm text-text-muted">
-          Browse verified study libraries on KaroPadhai, inspect seat capacity, shift timings &amp; monthly fees, and book your seat online.
+        <p className="text-pretty text-sm sm:text-[15px] text-text-muted leading-relaxed">
+          Browse verified reading halls on KaroPadhai, compare seat counts, shift timings &amp; monthly fees, and book online.
         </p>
       </div>
 
       {/* Search & City Filter */}
-      <div className="flex flex-col lg:flex-row items-center justify-between gap-3 bg-card-bg border border-panel-border rounded-2xl p-3.5 shadow-sm">
+      <div className="flex flex-col lg:flex-row items-center justify-between gap-3 bg-card-bg border border-panel-border rounded-[24px] p-3.5 shadow-xs">
         <div className="relative w-full lg:w-80">
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted text-sm">
-            🔍
-          </span>
+          <svg
+            className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden="true"
+          >
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by library, area, or city..."
-            className="w-full pl-9 pr-3 py-2 rounded-xl bg-background border border-panel-border text-sm text-text-main focus:outline-none focus:ring-2 focus:ring-rose-500"
+            placeholder="Search library, area, or city..."
+            aria-label="Search study libraries"
+            className="w-full pl-10 pr-3.5 py-2.5 rounded-full bg-background border border-panel-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-rose-500"
           />
         </div>
 
-        <div className="flex items-center gap-1.5 flex-wrap w-full lg:w-auto">
+        <div className="pill-balance items-center gap-1.5 w-full lg:w-auto">
           <button
             type="button"
             onClick={handleNearMe}
             disabled={locating}
-            className="px-3 py-1.5 rounded-xl text-xs font-bold border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 transition cursor-pointer disabled:opacity-50"
+            className="px-3.5 py-2 rounded-full text-xs font-bold border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 transition cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
           >
-            {locating ? "Locating..." : detectedCity ? `📍 Near ${detectedCity}` : "📍 Near Me"}
+            <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+              <circle cx="12" cy="10" r="3" />
+            </svg>
+            <span>{locating ? "Locating..." : detectedCity ? `Near ${detectedCity}` : "Near Me"}</span>
           </button>
           <button
             type="button"
             onClick={() => setSelectedCity("all")}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+            className={`px-3.5 py-2 rounded-full text-xs font-bold border transition cursor-pointer ${
               selectedCity === "all"
-                ? "bg-rose-600 text-white border-rose-600"
-                : "bg-background border-panel-border text-text-muted hover:text-text-main"
+                ? "bg-foreground text-background border-foreground"
+                : "bg-background border-panel-border text-text-muted hover:text-foreground"
             }`}
           >
-            All Cities ({libraries.length})
+            All ({libraries.length})
           </button>
           {cities.slice(0, 8).map((city) => (
             <button
               type="button"
               key={city}
               onClick={() => setSelectedCity(city)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+              className={`px-3.5 py-2 rounded-full text-xs font-bold border transition cursor-pointer ${
                 selectedCity === city
-                  ? "bg-rose-600 text-white border-rose-600"
-                  : "bg-background border-panel-border text-text-muted hover:text-text-main"
+                  ? "bg-foreground text-background border-foreground"
+                  : "bg-background border-panel-border text-text-muted hover:text-foreground"
               }`}
             >
-              📍 {city}
+              {city}
             </button>
           ))}
         </div>
@@ -252,9 +268,9 @@ export default function LibraryDirectorySection() {
             return (
               <div
                 key={lib.id || lib.slug}
-                className="bg-card-bg border border-panel-border rounded-3xl p-5 shadow-sm hover:border-rose-500/40 hover:shadow-md transition-all flex flex-col justify-between gap-4"
+                className="bg-card-bg border border-panel-border rounded-[28px] p-6 shadow-xs hover:border-foreground/20 hover:shadow-md transition-all flex flex-col justify-between gap-5"
               >
-                <div className="space-y-3.5">
+                <div className="space-y-4">
                   {/* Top Row: Logo + Name + Badges */}
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
@@ -262,6 +278,9 @@ export default function LibraryDirectorySection() {
                         <img
                           src={lib.logo_url}
                           alt={lib.name}
+                          loading="lazy"
+                          width={48}
+                          height={48}
                           className="w-12 h-12 rounded-2xl object-cover border border-panel-border shrink-0 bg-white"
                         />
                       ) : (
@@ -271,20 +290,20 @@ export default function LibraryDirectorySection() {
                       )}
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <h3 className="font-black text-sm text-text-main truncate">
+                          <h3 className="font-black text-sm text-foreground truncate">
                             {lib.name}
                           </h3>
                           {isVerified && (
                             <span
                               title="Verified Active Library on KaroPadhai"
-                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 text-[9px] font-black uppercase border border-emerald-500/20 shrink-0"
+                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 text-[9px] font-black uppercase border border-emerald-500/20 shrink-0"
                             >
                               ✓ Verified
                             </span>
                           )}
                         </div>
                         <p className="text-xs text-text-muted truncate mt-0.5">
-                          📍 {lib.city || "India"}
+                          {lib.city || "India"}
                         </p>
                       </div>
                     </div>
@@ -292,7 +311,7 @@ export default function LibraryDirectorySection() {
                     {minPrice && (
                       <div className="text-right shrink-0">
                         <span className="text-[10px] text-text-muted block font-semibold">From</span>
-                        <span className="text-sm font-black text-emerald-600 dark:text-emerald-400 font-mono">
+                        <span className="text-sm font-black text-emerald-600 dark:text-emerald-400 font-mono tabular-nums">
                           ₹{minPrice}
                         </span>
                       </div>
@@ -301,25 +320,25 @@ export default function LibraryDirectorySection() {
 
                   {/* Address (if set) */}
                   {lib.address && lib.address.trim() && (
-                    <p className="text-[11px] text-text-muted line-clamp-2 leading-relaxed bg-background/60 rounded-xl px-3 py-2 border border-panel-border/60">
+                    <p className="text-xs text-text-muted line-clamp-2 leading-relaxed bg-background/70 rounded-2xl px-3.5 py-2.5 border border-panel-border/60">
                       {lib.address}
                     </p>
                   )}
 
-                  {/* Quick Facility & Shift Chips */}
-                  <div className="flex items-center gap-1.5 flex-wrap text-[10px] font-bold">
+                  {/* Quick Facility & Short URL Chips */}
+                  <div className="flex items-center gap-1.5 flex-wrap text-[11px] font-bold">
                     {totalSeats && (
-                      <span className="px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/20">
-                        🪑 {totalSeats} Seats
+                      <span className="px-2.5 py-1 rounded-full bg-rose-500/10 text-rose-700 dark:text-rose-300 tabular-nums">
+                        {totalSeats} Seats
                       </span>
                     )}
                     {shifts.length > 0 && (
-                      <span className="px-2.5 py-1 rounded-lg bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/20">
-                        ⏰ {shifts.length} Shift{shifts.length === 1 ? "" : "s"}
+                      <span className="px-2.5 py-1 rounded-full bg-sky-500/10 text-sky-700 dark:text-sky-300 tabular-nums">
+                        {shifts.length} Shift{shifts.length === 1 ? "" : "s"}
                       </span>
                     )}
-                    <span className="px-2.5 py-1 rounded-lg bg-neutral-500/10 text-text-muted border border-panel-border font-mono">
-                      /l/{lib.slug}
+                    <span className="px-2.5 py-1 rounded-full bg-neutral-500/8 text-text-muted font-mono text-[10px] truncate max-w-full">
+                      {lib.subdomain ? `${lib.subdomain}.karopadhai.com` : `/l/${lib.slug}`}
                     </span>
                   </div>
 
@@ -360,31 +379,36 @@ export default function LibraryDirectorySection() {
                   {lib.subdomain ? (
                     <a
                       href={`https://${encodeURIComponent(lib.subdomain)}.karopadhai.com`}
-                      className="flex-1 text-center px-3 py-2 rounded-xl bg-background border border-panel-border hover:bg-neutral-500/10 text-xs font-bold text-text-main transition"
+                      className="flex-1 text-center px-3.5 py-2.5 rounded-full bg-background border border-panel-border hover:border-foreground/25 text-xs font-bold text-foreground transition"
                       title={`${lib.subdomain}.karopadhai.com`}
                     >
-                      🌐 Website
+                      Visit Site ↗
                     </a>
                   ) : (
                     <Link
                       href={`/l/${encodeURIComponent(lib.slug)}/site`}
-                      className="flex-1 text-center px-3 py-2 rounded-xl bg-background border border-panel-border hover:bg-neutral-500/10 text-xs font-bold text-text-main transition"
+                      className="flex-1 text-center px-3.5 py-2.5 rounded-full bg-background border border-panel-border hover:border-foreground/25 text-xs font-bold text-foreground transition"
                     >
-                      🌐 Website
+                      Visit Site ↗
                     </Link>
                   )}
                   <Link
                     href={`/l/${encodeURIComponent(lib.slug)}/join`}
-                    className="flex-1 text-center px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition shadow-xs"
+                    className="flex-1 text-center px-3.5 py-2.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition shadow-xs"
                   >
-                    🪑 Book Seat
+                    Book Seat →
                   </Link>
                   <Link
                     href={`/l/${encodeURIComponent(lib.slug)}/student`}
                     title="Existing Student Digital Pass"
-                    className="px-2.5 py-2 rounded-xl bg-background border border-panel-border hover:bg-neutral-500/10 text-xs font-bold text-text-muted hover:text-text-main transition"
+                    aria-label={`${lib.name} Student Pass`}
+                    className="w-9 h-9 rounded-full bg-background border border-panel-border hover:border-foreground/25 text-text-muted hover:text-foreground transition inline-flex items-center justify-center shrink-0"
                   >
-                    🪪
+                    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                      <rect x="3" y="5" width="18" height="14" rx="2" />
+                      <circle cx="9" cy="12" r="2" />
+                      <path d="M14 10h4M14 14h3" />
+                    </svg>
                   </Link>
                 </div>
               </div>
