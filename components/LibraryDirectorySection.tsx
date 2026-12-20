@@ -401,18 +401,33 @@ export default function LibraryDirectorySection() {
                   >
                     Book Seat →
                   </Link>
-                  <Link
-                    href={`/l/${encodeURIComponent(lib.slug)}/student`}
-                    title="Existing Student Digital Pass"
-                    aria-label={`${lib.name} Student Pass`}
-                    className="w-9 h-9 rounded-full bg-background border border-panel-border hover:border-foreground/25 text-text-muted hover:text-foreground transition inline-flex items-center justify-center shrink-0"
-                  >
-                    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                      <rect x="3" y="5" width="18" height="14" rx="2" />
-                      <circle cx="9" cy="12" r="2" />
-                      <path d="M14 10h4M14 14h3" />
-                    </svg>
-                  </Link>
+                  {lib.subdomain ? (
+                    <a
+                      href={`https://${encodeURIComponent(lib.subdomain)}.karopadhai.com/student`}
+                      title={`${lib.name} Student Login`}
+                      aria-label={`${lib.name} Student Login`}
+                      className="w-9 h-9 rounded-full bg-background border border-panel-border hover:border-foreground/25 text-text-muted hover:text-foreground transition inline-flex items-center justify-center shrink-0"
+                    >
+                      <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                        <rect x="3" y="5" width="18" height="14" rx="2" />
+                        <circle cx="9" cy="12" r="2" />
+                        <path d="M14 10h4M14 14h3" />
+                      </svg>
+                    </a>
+                  ) : (
+                    <Link
+                      href={`/l/${encodeURIComponent(lib.slug)}/student`}
+                      title={`${lib.name} Student Login`}
+                      aria-label={`${lib.name} Student Login`}
+                      className="w-9 h-9 rounded-full bg-background border border-panel-border hover:border-foreground/25 text-text-muted hover:text-foreground transition inline-flex items-center justify-center shrink-0"
+                    >
+                      <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                        <rect x="3" y="5" width="18" height="14" rx="2" />
+                        <circle cx="9" cy="12" r="2" />
+                        <path d="M14 10h4M14 14h3" />
+                      </svg>
+                    </Link>
+                  )}
                 </div>
               </div>
             );

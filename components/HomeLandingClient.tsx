@@ -163,6 +163,7 @@ export default function SaaSMarketingLandingPage() {
             <a href="#showcase" className="hover:text-foreground transition-colors whitespace-nowrap">Product</a>
             <a href="#features" className="hover:text-foreground transition-colors whitespace-nowrap">Features</a>
             <a href="#directory" className="hover:text-foreground transition-colors whitespace-nowrap">Libraries</a>
+            <Link href="/student" className="hover:text-foreground transition-colors whitespace-nowrap">Students</Link>
             <a href="#pricing" className="hover:text-foreground transition-colors whitespace-nowrap">Pricing</a>
             <a href="#faq" className="hover:text-foreground transition-colors whitespace-nowrap">FAQ</a>
           </nav>
@@ -231,8 +232,9 @@ export default function SaaSMarketingLandingPage() {
             <a href="#directory" onClick={() => setMobileMenuOpen(false)} className="px-3.5 py-2.5 rounded-xl bg-card-bg border border-panel-border text-foreground">Find Libraries</a>
             <a href="#pricing" onClick={() => setMobileMenuOpen(false)} className="px-3.5 py-2.5 rounded-xl bg-card-bg border border-panel-border text-foreground">Pricing</a>
             <a href="#faq" onClick={() => setMobileMenuOpen(false)} className="px-3.5 py-2.5 rounded-xl bg-card-bg border border-panel-border text-foreground">FAQ</a>
+            <Link href="/student" onClick={() => setMobileMenuOpen(false)} className="px-3.5 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-300">Student Portal</Link>
             <Link href="/l/demo-library" onClick={() => setMobileMenuOpen(false)} className="px-3.5 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400">Live Demo Desk</Link>
-            <Link href="/login" onClick={() => setMobileMenuOpen(false)} className="px-3.5 py-2.5 rounded-xl bg-card-bg border border-panel-border text-foreground">Client Sign In</Link>
+            <Link href="/login" onClick={() => setMobileMenuOpen(false)} className="col-span-2 px-3.5 py-2.5 rounded-xl bg-card-bg border border-panel-border text-foreground text-center">Owner / Staff Sign In</Link>
             <button
               type="button"
               onClick={() => {
@@ -1150,6 +1152,7 @@ export default function SaaSMarketingLandingPage() {
                 <li><a href="#showcase" className="hover:text-foreground transition">Product Tour</a></li>
                 <li><Link href="/libraries" className="hover:text-foreground transition">Libraries Near Me</Link></li>
                 <li><Link href="/libraries/dehradun" className="hover:text-foreground transition">Libraries in Dehradun</Link></li>
+                <li><Link href="/student" className="hover:text-foreground transition font-bold text-foreground">Student Portal Login</Link></li>
                 <li><Link href="/l/demo-library" className="hover:text-foreground transition text-rose-600 dark:text-rose-400 font-bold">Live Demo Desk</Link></li>
               </ul>
             </div>
