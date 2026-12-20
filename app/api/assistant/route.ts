@@ -15,11 +15,128 @@ const MODEL_FALLBACK_ORDER = [
   "gemma-4-26b-a4b-it",
 ];
 
+interface ReceiptMember {
+  student_id?: number;
+  name?: string | null;
+  phone?: string | null;
+}
+
+type MemberJoin = ReceiptMember | ReceiptMember[] | null | undefined;
+
+interface AssistantReceiptRow {
+  receipt_no: number;
+  student_id: number;
+  seat_id: number;
+  subscription_type: string;
+  shift_type: string | null;
+  amount_paid: number | null;
+  expected_amount?: number | null;
+  payment_mode: string | null;
+  start_date: string;
+  end_date: string;
+  is_vacated?: boolean | null;
+  is_cancelled?: boolean | null;
+  members?: MemberJoin;
+}
+
+interface DualSeatStudent {
+  student_id: number;
+  name?: string | null;
+  phone?: string | null;
+  seats: Array<{
+    seat: number;
+    receipt_no: number;
+    status: string;
+    dates: string;
+  }>;
+}
+
+interface FullDayClash {
+  seat: number;
+  occupants: Array<{
+    receipt_no: number;
+    student_id: number;
+    name?: string | null;
+    phone?: string | null;
+    status: string;
+    dates: string;
+  }>;
+}
+
+interface MatchedStudent {
+  student_id: number;
+  name?: string | null;
+  phone?: string | null;
+  seat: number | string;
+  receipt_no: number;
+  status: string;
+  dates: string;
+  amount_paid: number | null;
+}
+
+interface CollectionSummary {
+  total: number;
+  cash: number;
+  upi: number;
+  count: number;
+}
+
+interface AssistantLibraryContext {
+  today_ist: string;
+  library: {
+    name: string;
+    slug: string;
+    total_seats: number;
+  };
+  stats: {
+    active_receipts: number;
+    overdue_receipts: number;
+    collections_today_by_start_date: CollectionSummary;
+    collections_this_month_by_start_date: CollectionSummary;
+  };
+  health_alerts: {
+    dual_seat_students: DualSeatStudent[];
+    full_day_seat_clashes: FullDayClash[];
+  };
+  targeted_lookup: {
+    seats: Array<{
+      seat: number;
+      receipts: Array<{
+        receipt_no: number;
+        student_id: number;
+        name?: string | null;
+        phone?: string | null;
+        plan: string;
+        shift: string | null;
+        amount_paid: number | null;
+        status: string;
+        dates: string;
+      }>;
+    }>;
+    students: MatchedStudent[];
+  };
+  most_overdue_sample: Array<{
+    seat: number | string;
+    student_id: number;
+    name?: string | null;
+    phone?: string | null;
+    end_date: string;
+    amount_paid: number | null;
+    receipt_no: number;
+  }>;
+  recent_audit_logs: Array<Record<string, unknown>>;
+}
+
+function getMember(m: MemberJoin): ReceiptMember | null {
+  if (!m) return null;
+  return Array.isArray(m) ? (m[0] ?? null) : m;
+}
+
 function isHindiQuery(q: string): boolean {
   return /[\u0900-\u097F]/.test(q) || /\b(kaun|kitna|kitne|batao|bata|kya|aaj|mahine|mahina|khali|baitha|baithi|paisa|paise|udhar|baaki|baki|kahan|kaise)\b/i.test(q);
 }
 
-function tryFastDirectReply(ctx: any, question: string): string | null {
+function tryFastDirectReply(ctx: AssistantLibraryContext, question: string): string | null {
   const q = question.toLowerCase();
   const hi = isHindiQuery(question);
   const lines: string[] = [];
@@ -64,12 +181,12 @@ function tryFastDirectReply(ctx: any, question: string): string | null {
     );
     for (const d of dual.slice(0, 4)) {
       lines.push(
-        `• #${d.student_id} ${d.name}: ${d.seats.map((s: any) => `Seat #${s.seat} [${s.status}]`).join(" & ")}`
+        `• #${d.student_id} ${d.name}: ${d.seats.map((s) => `Seat #${s.seat} [${s.status}]`).join(" & ")}`
       );
     }
     for (const c of clashes.slice(0, 4)) {
       lines.push(
-        `• Seat #${c.seat}: ${c.occupants.map((o: any) => `#${o.student_id} ${o.name} [${o.status}]`).join(" vs ")}`
+        `• Seat #${c.seat}: ${c.occupants.map((o) => `#${o.student_id} ${o.name} [${o.status}]`).join(" vs ")}`
       );
     }
     return lines.join("\n");
@@ -106,7 +223,7 @@ function tryFastDirectReply(ctx: any, question: string): string | null {
   return null;
 }
 
-function buildDeterministicFallbackReply(ctx: any, question: string): string {
+function buildDeterministicFallbackReply(ctx: AssistantLibraryContext, question: string): string {
   const direct = tryFastDirectReply(ctx, question);
   if (direct) return direct;
   return [
@@ -154,7 +271,11 @@ function extractLookupHints(text: string) {
   };
 }
 
-async function gatherLiveLibraryContext(libraryId: string, slug: string, latestQuestion: string) {
+async function gatherLiveLibraryContext(
+  libraryId: string,
+  slug: string,
+  latestQuestion: string
+): Promise<AssistantLibraryContext> {
   const today = getTodayIST();
   const cutoff45 = computeEndDate(today, -45);
   const hints = extractLookupHints(latestQuestion);
@@ -179,17 +300,18 @@ async function gatherLiveLibraryContext(libraryId: string, slug: string, latestQ
       .limit(10),
   ]);
 
-  const visible = (visibleReceiptsRes.data || []).filter((r: any) => !r.is_cancelled);
-  const active = visible.filter((r: any) => r.end_date >= today);
-  const overdue = visible.filter((r: any) => r.end_date < today);
+  const rawReceipts = (visibleReceiptsRes.data || []) as AssistantReceiptRow[];
+  const visible = rawReceipts.filter((r) => !r.is_cancelled);
+  const active = visible.filter((r) => r.end_date >= today);
+  const overdue = visible.filter((r) => r.end_date < today);
 
   // Compute today's collections & monthly collections from active/recent receipts
   const monthPrefix = today.slice(0, 7);
-  const todayReceipts = visible.filter((r: any) => r.start_date === today);
-  const monthReceipts = visible.filter((r: any) => String(r.start_date || "").startsWith(monthPrefix));
+  const todayReceipts = visible.filter((r) => r.start_date === today);
+  const monthReceipts = visible.filter((r) => String(r.start_date || "").startsWith(monthPrefix));
 
-  const sumByMode = (arr: any[]) =>
-    arr.reduce(
+  const sumByMode = (arr: AssistantReceiptRow[]): CollectionSummary =>
+    arr.reduce<CollectionSummary>(
       (acc, r) => {
         const amt = Number(r.amount_paid) || 0;
         acc.total += amt;
@@ -203,15 +325,15 @@ async function gatherLiveLibraryContext(libraryId: string, slug: string, latestQ
   // Detect true live multi-seat students or clashes (matching /api/seats deduplication:
   // 1) latest receipt per (student_id, seat_id, shift_type)
   // 2) an active full_day receipt on a seat supersedes older overdue receipts on that seat)
-  const nonFloating = visible.filter((r: any) => r.shift_type !== "floating");
-  const sortedDesc = [...nonFloating].sort((a: any, b: any) => {
+  const nonFloating = visible.filter((r) => r.shift_type !== "floating");
+  const sortedDesc = [...nonFloating].sort((a, b) => {
     const endCmp = String(b.end_date || "").localeCompare(String(a.end_date || ""));
     if (endCmp !== 0) return endCmp;
     return (Number(b.receipt_no) || 0) - (Number(a.receipt_no) || 0);
   });
 
   const claimedShiftSeat = new Set<string>();
-  const dedupedNonFloating: any[] = [];
+  const dedupedNonFloating: AssistantReceiptRow[] = [];
   for (const r of sortedDesc) {
     const key = `${r.student_id}-${r.seat_id}-${r.shift_type || "default"}`;
     if (claimedShiftSeat.has(key)) continue;
@@ -219,35 +341,34 @@ async function gatherLiveLibraryContext(libraryId: string, slug: string, latestQ
     dedupedNonFloating.push(r);
   }
 
-  const bySeatAll = new Map<number, any[]>();
+  const bySeatAll = new Map<number, AssistantReceiptRow[]>();
   for (const r of dedupedNonFloating) {
     if (!bySeatAll.has(r.seat_id)) bySeatAll.set(r.seat_id, []);
     bySeatAll.get(r.seat_id)!.push(r);
   }
 
   // Filter out overdue receipts superseded by an active full_day receipt on the same seat
-  const effectiveNonFloating: any[] = [];
-  const bySeat = new Map<number, any[]>();
-  const byStudent = new Map<number, any[]>();
+  const bySeat = new Map<number, AssistantReceiptRow[]>();
+  const byStudent = new Map<number, AssistantReceiptRow[]>();
   for (const [seatId, list] of bySeatAll.entries()) {
     const hasActiveFullDay = list.some((x) => x.end_date >= today && x.subscription_type === "full_day");
     const effectiveList = list.filter((x) => !(hasActiveFullDay && x.end_date < today));
     bySeat.set(seatId, effectiveList);
     for (const r of effectiveList) {
-      effectiveNonFloating.push(r);
       if (!byStudent.has(r.student_id)) byStudent.set(r.student_id, []);
       byStudent.get(r.student_id)!.push(r);
     }
   }
 
-  const dualSeatStudents: any[] = [];
+  const dualSeatStudents: DualSeatStudent[] = [];
   for (const [sid, list] of byStudent.entries()) {
     const distinctSeats = [...new Set(list.map((x) => x.seat_id))];
     if (distinctSeats.length > 1) {
+      const member = getMember(list[0]?.members);
       dualSeatStudents.push({
         student_id: sid,
-        name: list[0]?.members?.name,
-        phone: list[0]?.members?.phone,
+        name: member?.name,
+        phone: member?.phone,
         seats: list.map((x) => ({
           seat: x.seat_id,
           receipt_no: x.receipt_no,
@@ -258,20 +379,23 @@ async function gatherLiveLibraryContext(libraryId: string, slug: string, latestQ
     }
   }
 
-  const fullDayClashes: any[] = [];
+  const fullDayClashes: FullDayClash[] = [];
   for (const [seatId, list] of bySeat.entries()) {
     const distinctStudents = new Set(list.map((x) => x.student_id));
     if (distinctStudents.size > 1 && list.some((x) => x.subscription_type === "full_day")) {
       fullDayClashes.push({
         seat: seatId,
-        occupants: list.map((x) => ({
-          receipt_no: x.receipt_no,
-          student_id: x.student_id,
-          name: x.members?.name,
-          phone: x.members?.phone,
-          status: x.end_date >= today ? "ACTIVE" : "OVERDUE",
-          dates: `${x.start_date} to ${x.end_date}`,
-        })),
+        occupants: list.map((x) => {
+          const member = getMember(x.members);
+          return {
+            receipt_no: x.receipt_no,
+            student_id: x.student_id,
+            name: member?.name,
+            phone: member?.phone,
+            status: x.end_date >= today ? "ACTIVE" : "OVERDUE",
+            dates: `${x.start_date} to ${x.end_date}`,
+          };
+        }),
       });
     }
   }
@@ -279,24 +403,27 @@ async function gatherLiveLibraryContext(libraryId: string, slug: string, latestQ
   // Targeted lookups based on question hints
   const targetedSeats = hints.seats.map((seatNum) => ({
     seat: seatNum,
-    receipts: (bySeat.get(seatNum) || []).map((x) => ({
-      receipt_no: x.receipt_no,
-      student_id: x.student_id,
-      name: x.members?.name,
-      phone: x.members?.phone,
-      plan: x.subscription_type,
-      shift: x.shift_type,
-      amount_paid: x.amount_paid,
-      status: x.end_date >= today ? "ACTIVE" : "OVERDUE",
-      dates: `${x.start_date} to ${x.end_date}`,
-    })),
+    receipts: (bySeat.get(seatNum) || []).map((x) => {
+      const member = getMember(x.members);
+      return {
+        receipt_no: x.receipt_no,
+        student_id: x.student_id,
+        name: member?.name,
+        phone: member?.phone,
+        plan: x.subscription_type,
+        shift: x.shift_type,
+        amount_paid: x.amount_paid,
+        status: x.end_date >= today ? "ACTIVE" : "OVERDUE",
+        dates: `${x.start_date} to ${x.end_date}`,
+      };
+    }),
   }));
 
-  const matchedStudents: any[] = [];
+  const matchedStudents: MatchedStudent[] = [];
   if (hints.phones.length > 0 || hints.studentIds.length > 0 || hints.nameKeywords.length > 0) {
     const seenIds = new Set<number>();
     for (const r of visible) {
-      const m = r.members as any;
+      const m = getMember(r.members);
       if (!m) continue;
       const phoneMatch = hints.phones.some((p) => String(m.phone || "").includes(p));
       const idMatch = hints.studentIds.includes(Number(r.student_id));
@@ -321,17 +448,20 @@ async function gatherLiveLibraryContext(libraryId: string, slug: string, latestQ
 
   const topOverdue = overdue
     .slice()
-    .sort((a: any, b: any) => String(a.end_date).localeCompare(String(b.end_date)))
+    .sort((a, b) => String(a.end_date).localeCompare(String(b.end_date)))
     .slice(0, 15)
-    .map((r: any) => ({
-      seat: r.shift_type === "floating" ? "Floating" : r.seat_id,
-      student_id: r.student_id,
-      name: r.members?.name,
-      phone: r.members?.phone,
-      end_date: r.end_date,
-      amount_paid: r.amount_paid,
-      receipt_no: r.receipt_no,
-    }));
+    .map((r) => {
+      const member = getMember(r.members);
+      return {
+        seat: r.shift_type === "floating" ? "Floating" : r.seat_id,
+        student_id: r.student_id,
+        name: member?.name,
+        phone: member?.phone,
+        end_date: r.end_date,
+        amount_paid: r.amount_paid,
+        receipt_no: r.receipt_no,
+      };
+    });
 
   return {
     today_ist: today,
@@ -449,7 +579,6 @@ ${JSON.stringify(liveContext)}`;
     });
     let replyText = "";
     let usedModel = "";
-    let lastError = "";
 
     for (const model of MODEL_FALLBACK_ORDER) {
       try {
@@ -473,8 +602,7 @@ ${JSON.stringify(liveContext)}`;
           usedModel = model;
           break;
         }
-      } catch (err: any) {
-        lastError = err?.message || String(err);
+      } catch {
         // Continue to next fallback model on 404 / 503 / 429 / timeout
       }
     }
@@ -488,10 +616,10 @@ ${JSON.stringify(liveContext)}`;
       reply: replyText,
       model: usedModel,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("POST /api/assistant error:", err);
     return NextResponse.json(
-      { error: err?.message || "Failed to process assistant request." },
+      { error: err instanceof Error ? err.message : "Failed to process assistant request." },
       { status: 500 }
     );
   }

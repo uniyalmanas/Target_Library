@@ -1,4 +1,4 @@
-import { getTodayIST, computeEndDate, computeCalendarMonthEnd } from "@/lib/dates";
+import { getTodayIST, computeCalendarMonthEnd } from "@/lib/dates";
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { getLibraryBySlug, getLibrarySettings, resolveLibraryId, DEFAULT_LIBRARY_ID, DEFAULT_SHIFTS, isDemoSlug } from "@/lib/tenant";
@@ -273,33 +273,40 @@ export async function PUT(req: Request) {
         .neq("is_vacated", true)
         .gte("end_date", todayStr);
 
-      let conflictingReceipt: any = null;
-      const conflict = (activeOnSeat ?? [])
-        .filter((r: any) => !r.is_vacated && !r.is_cancelled)
-        .some((r) => {
-        const isDateOverlap = r.start_date <= eDate && r.end_date >= sDate;
-        if (!isDateOverlap) return false;
+      interface ActiveSeatReceipt {
+        receipt_no: number;
+        subscription_type: string;
+        shift_type: string | null;
+        start_date: string;
+        end_date: string;
+        is_vacated?: boolean | null;
+        is_cancelled?: boolean | null;
+        members?: { name?: string | null } | Array<{ name?: string | null }> | null;
+      }
 
-        if (r.subscription_type === "full_day" || request.subscription_type === "full_day") {
-          conflictingReceipt = r;
-          return true;
-        }
+      const activeReceipts = (activeOnSeat ?? []) as ActiveSeatReceipt[];
+      const conflictingReceipt = activeReceipts
+        .filter((r) => !r.is_vacated && !r.is_cancelled)
+        .find((r) => {
+          const isDateOverlap = r.start_date <= eDate && r.end_date >= sDate;
+          if (!isDateOverlap) return false;
+          if (r.subscription_type === "full_day" || request.subscription_type === "full_day") {
+            return true;
+          }
+          return doShiftsClash(r.shift_type, request.shift_type, shiftsConfig);
+        });
 
-        if (doShiftsClash(r.shift_type, request.shift_type, shiftsConfig)) {
-          conflictingReceipt = r;
-          return true;
-        }
-
-        return false;
-      });
-
-      if (conflict) {
+      if (conflictingReceipt) {
         const conflictShiftName = getShiftDisplayLabel(
-          conflictingReceipt?.shift_type,
-          conflictingReceipt?.subscription_type,
+          conflictingReceipt.shift_type,
+          conflictingReceipt.subscription_type,
           shiftsConfig
         );
-        const occupantName = conflictingReceipt?.members?.name ? ` by ${conflictingReceipt.members.name}` : "";
+        const occupantMember = conflictingReceipt.members;
+        const occupantRawName = Array.isArray(occupantMember)
+          ? occupantMember[0]?.name
+          : occupantMember?.name;
+        const occupantName = occupantRawName ? ` by ${occupantRawName}` : "";
         return NextResponse.json(
           {
             error: `Seat #${seat_id} is already occupied${occupantName} for conflicting shift: "${conflictShiftName}". Please select another seat.`,
