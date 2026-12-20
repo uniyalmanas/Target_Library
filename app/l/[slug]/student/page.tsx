@@ -1,427 +1,860 @@
 "use client";
 
-import { useEffect, useState, use } from "react";
+import { useCallback, useEffect, useState, use, Suspense } from "react";
 import Link from "next/link";
-import { useSearchParams, useRouter } from "next/navigation";
-import { Suspense } from "react";
+import { usePathname } from "next/navigation";
+import { supabase } from "@/lib/supabase";
 import LibraryLogo from "@/lib/LibraryLogo";
 import { getShiftDisplayLabel } from "@/lib/shifts";
 import { DEFAULT_SHIFTS } from "@/lib/tenant";
+import type { ShiftConfig } from "@/lib/types";
 
-interface StudentPassData {
+interface StudentReceiptItem {
+  id: string;
+  receipt_no: number;
+  seat_id: number | null;
+  seat_number?: number | null;
+  subscription_type: string | null;
+  shift_type: string | null;
+  has_sheet?: boolean | null;
+  amount_paid: number | null;
+  start_date: string;
+  end_date: string;
+  payment_mode: string | null;
+  utr_number?: string | null;
+  is_vacated?: boolean | null;
+}
+
+interface PendingAdmission {
+  id: string;
+  amount_paid: number;
+  utr_number: string | null;
+  status: string;
+  created_at: string;
+}
+
+interface StudentReviewRecord {
+  id: string;
+  rating: number;
+  title: string | null;
+  comment: string;
+  display_name: string;
+  exam_tag: string | null;
+  owner_reply: string | null;
+  owner_replied_at: string | null;
+  is_hidden?: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+interface StudentAccountData {
   success: boolean;
+  authMethod: "google" | "pin";
   library: {
     id: string;
     name: string;
     slug: string;
-    city: string;
-    phone: string;
-    address: string;
+    city: string | null;
+    phone: string | null;
+    address: string | null;
     logo_url?: string | null;
   };
+  settings?: {
+    shifts_config?: ShiftConfig[];
+    website_config?: {
+      timings?: string;
+      amenities?: string[];
+    } | null;
+  } | null;
   member: {
     student_id: number;
     name: string;
+    default_display_name: string;
     phone: string | null;
-    email?: string;
-    aadhar_no?: string | null;
-    has_sheet?: boolean;
-    created_at: string;
-  } | null;
+    email: string | null;
+    has_pin: boolean;
+    aadhar_no: string | null;
+    date_of_joining: string | null;
+    created_at: string | null;
+  };
   activeSeat: {
     seat_number: number;
-    seat_id?: number;
-    type?: string;
+    seat_id: number | null;
   } | null;
-  latestReceipt: {
-    receipt_no: number;
-    amount_paid: number;
-    amount?: number;
-    start_date: string;
-    end_date: string;
-    payment_mode: string;
-    utr_number?: string;
-    shift_type?: string;
-  } | null;
-  receipts: any[];
-  pendingAdmissions: any[];
+  latestReceipt: StudentReceiptItem | null;
+  receipts: StudentReceiptItem[];
+  pendingAdmissions: PendingAdmission[];
   daysRemaining: number;
   status: "active" | "expiring_soon" | "expired" | "pending_verification" | "not_found";
+  myReview: StudentReviewRecord | null;
+  reviewsAvailable: boolean;
 }
 
 function StudentPortalContent({ slug }: { slug: string }) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const queryPhone = searchParams.get("phone") || "";
+  const pathname = usePathname() || "";
+  // On *.karopadhai.com/student, keep links clean (/ , /join , /student).
+  // On www.karopadhai.com/l/<slug>/student, prefix with /l/<slug>.
+  const isSubdomainRoute = !pathname.startsWith("/l/");
+  const basePath = isSubdomainRoute ? "" : `/l/${encodeURIComponent(slug)}`;
+  const siteHref = isSubdomainRoute ? "/" : `${basePath}/site`;
+  const joinHref = `${basePath}/join`;
+  const studentSelfPath = isSubdomainRoute ? "/student" : `/l/${encodeURIComponent(slug)}/student`;
 
-  const [phoneNumber, setPhoneNumber] = useState(queryPhone);
-  const [loading, setLoading] = useState(false);
-  const [data, setData] = useState<StudentPassData | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [hasSearched, setHasSearched] = useState(false);
+  const [checking, setChecking] = useState(true);
+  const [data, setData] = useState<StudentAccountData | null>(null);
+  const [authTab, setAuthTab] = useState<"google" | "pin">("google");
 
-  const fetchStudentPass = async (phoneToLookup: string) => {
-    const clean = phoneToLookup.replace(/\D/g, "");
-    if (clean.length < 10) {
-      setErrorMsg("Please enter a valid 10-digit mobile number.");
-      return;
-    }
+  // Login states
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [phone, setPhone] = useState("");
+  const [pin, setPin] = useState("");
+  const [loginLoading, setLoginLoading] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
 
-    setLoading(true);
-    setErrorMsg(null);
-    setHasSearched(true);
+  // PIN management state
+  const [newPin, setNewPin] = useState("");
+  const [pinSaving, setPinSaving] = useState(false);
+  const [pinMsg, setPinMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
+  // Review state
+  const [rating, setRating] = useState(5);
+  const [reviewTitle, setReviewTitle] = useState("");
+  const [reviewComment, setReviewComment] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [examTag, setExamTag] = useState("");
+  const [reviewSaving, setReviewSaving] = useState(false);
+  const [reviewMsg, setReviewMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+
+  const loadAccount = useCallback(async () => {
+    setChecking(true);
     try {
-      const res = await fetch(`/api/libraries/${slug}/student?phone=${encodeURIComponent(clean)}`);
-      const json = await res.json();
-
+      const res = await fetch(`/api/libraries/${encodeURIComponent(slug)}/student`, {
+        cache: "no-store",
+      });
+      if (res.status === 401) {
+        setData(null);
+        return;
+      }
+      const json = (await res.json()) as StudentAccountData & { error?: string };
       if (!res.ok) {
-        throw new Error(json.error || "Failed to find student record.");
+        setData(null);
+        setAuthError(json.error || "Could not load your account.");
+        return;
       }
-
       setData(json);
-      if (typeof window !== "undefined") {
-        localStorage.setItem(`student_phone_${slug}`, clean);
+      setAuthError(null);
+
+      // Hydrate review editor with existing verified review or privacy-safe defaults
+      if (json.myReview) {
+        setRating(json.myReview.rating);
+        setReviewTitle(json.myReview.title || "");
+        setReviewComment(json.myReview.comment || "");
+        setDisplayName(json.myReview.display_name || json.member.default_display_name);
+        setExamTag(json.myReview.exam_tag || "");
+      } else {
+        setDisplayName(json.member.default_display_name || "");
       }
-    } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : "Error fetching pass");
+    } catch {
       setData(null);
     } finally {
-      setLoading(false);
+      setChecking(false);
     }
-  };
+  }, [slug]);
 
-  // Auto-load if phone in query or localStorage
   useEffect(() => {
-    const savedPhone = queryPhone || (typeof window !== "undefined" ? localStorage.getItem(`student_phone_${slug}`) : null);
-    if (savedPhone) {
-      setPhoneNumber(savedPhone);
-      fetchStudentPass(savedPhone);
-    }
-  }, [slug, queryPhone]);
+    let active = true;
+    fetch(`/api/libraries/${encodeURIComponent(slug)}/student`, { cache: "no-store" })
+      .then(async (res) => {
+        if (!active) return;
+        if (res.status === 401) {
+          setData(null);
+          return;
+        }
+        const json = (await res.json()) as StudentAccountData & { error?: string };
+        if (!active) return;
+        if (!res.ok) {
+          setData(null);
+          setAuthError(json.error || "Could not load your account.");
+          return;
+        }
+        setData(json);
+        setAuthError(null);
+        if (json.myReview) {
+          setRating(json.myReview.rating);
+          setReviewTitle(json.myReview.title || "");
+          setReviewComment(json.myReview.comment || "");
+          setDisplayName(json.myReview.display_name || json.member.default_display_name);
+          setExamTag(json.myReview.exam_tag || "");
+        } else {
+          setDisplayName(json.member.default_display_name || "");
+        }
+      })
+      .catch(() => {
+        if (active) setData(null);
+      })
+      .finally(() => {
+        if (active) setChecking(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [slug]);
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    fetchStudentPass(phoneNumber);
+  const handleGoogleSignIn = async () => {
+    setGoogleLoading(true);
+    setAuthError(null);
+    try {
+      const redirectTo = `${window.location.origin}/auth/callback?mode=student&slug=${encodeURIComponent(
+        slug
+      )}&next=${encodeURIComponent(studentSelfPath)}`;
+
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo,
+          queryParams: { prompt: "select_account" },
+        },
+      });
+      if (error) {
+        setAuthError(error.message || "Google sign-in could not start.");
+        setGoogleLoading(false);
+      }
+    } catch (err: unknown) {
+      setAuthError(err instanceof Error ? err.message : "Google sign-in failed.");
+      setGoogleLoading(false);
+    }
   };
 
-  const handleClearSession = () => {
+  const handlePinLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    const cleanPhone = phone.replace(/\D/g, "").slice(-10);
+    if (cleanPhone.length !== 10) {
+      setAuthError("Please enter your 10-digit registered mobile number.");
+      return;
+    }
+    if (!/^\d{4,6}$/.test(pin.trim())) {
+      setAuthError("PIN must be 4 to 6 numeric digits.");
+      return;
+    }
+    setLoginLoading(true);
+    try {
+      const res = await fetch(`/api/libraries/${encodeURIComponent(slug)}/student/auth`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "pin_login", phone: cleanPhone, pin: pin.trim() }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setAuthError(json.error || "Invalid mobile number or PIN.");
+        return;
+      }
+      setPin("");
+      await loadAccount();
+    } catch (err: unknown) {
+      setAuthError(err instanceof Error ? err.message : "Sign-in failed.");
+    } finally {
+      setLoginLoading(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    await fetch(`/api/libraries/${encodeURIComponent(slug)}/student/auth`, { method: "DELETE" });
+    setData(null);
+    setPin("");
+    setReviewMsg(null);
+    setPinMsg(null);
     if (typeof window !== "undefined") {
       localStorage.removeItem(`student_phone_${slug}`);
     }
-    setData(null);
-    setHasSearched(false);
-    setPhoneNumber("");
   };
 
-  // Generate QR for Digital Verification
-  const verificationUrl = typeof window !== "undefined" && data?.member
-    ? `${window.location.origin}/l/${slug}/student?phone=${data.member.phone}`
+  const handleSavePin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPinMsg(null);
+    if (!/^\d{4,6}$/.test(newPin.trim())) {
+      setPinMsg({ type: "err", text: "PIN must be 4 to 6 numeric digits." });
+      return;
+    }
+    setPinSaving(true);
+    try {
+      const res = await fetch(`/api/libraries/${encodeURIComponent(slug)}/student`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin: newPin.trim() }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setPinMsg({ type: "err", text: json.error || "Could not update PIN." });
+        return;
+      }
+      setNewPin("");
+      setPinMsg({ type: "ok", text: "PIN saved! You can now sign in with Phone + PIN on any device." });
+      await loadAccount();
+    } catch {
+      setPinMsg({ type: "err", text: "Network error while saving PIN." });
+    } finally {
+      setPinSaving(false);
+    }
+  };
+
+  const handleSaveReview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setReviewMsg(null);
+    if (reviewComment.trim().length < 10) {
+      setReviewMsg({ type: "err", text: "Please write at least 10 characters about your experience." });
+      return;
+    }
+    setReviewSaving(true);
+    try {
+      const res = await fetch(`/api/libraries/${encodeURIComponent(slug)}/reviews`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          rating,
+          title: reviewTitle.trim(),
+          comment: reviewComment.trim(),
+          display_name: displayName.trim(),
+          exam_tag: examTag.trim(),
+        }),
+      });
+      const json = (await res.json()) as { error?: string; review?: StudentReviewRecord };
+      if (!res.ok) {
+        setReviewMsg({ type: "err", text: json.error || "Could not save review." });
+        return;
+      }
+      setReviewMsg({
+        type: "ok",
+        text: data?.myReview
+          ? "Your verified review has been updated."
+          : "Thank you! Your verified review is now live on the library website.",
+      });
+      if (json.review && data) {
+        setData({ ...data, myReview: json.review });
+      }
+    } catch {
+      setReviewMsg({ type: "err", text: "Network error while saving review." });
+    } finally {
+      setReviewSaving(false);
+    }
+  };
+
+  const handleDeleteReview = async () => {
+    if (!data?.myReview) return;
+    setReviewSaving(true);
+    setReviewMsg(null);
+    try {
+      const res = await fetch(
+        `/api/libraries/${encodeURIComponent(slug)}/reviews?id=${encodeURIComponent(data.myReview.id)}`,
+        { method: "DELETE" }
+      );
+      if (!res.ok) {
+        setReviewMsg({ type: "err", text: "Could not delete review." });
+        return;
+      }
+      setData({ ...data, myReview: null });
+      setReviewTitle("");
+      setReviewComment("");
+      setExamTag("");
+      setRating(5);
+      setReviewMsg({ type: "ok", text: "Your review was removed." });
+    } finally {
+      setReviewSaving(false);
+    }
+  };
+
+  const qrImage = data?.member
+    ? `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(
+        `KAROPADHAI-PASS:${data.library.slug}:${data.member.student_id}`
+      )}`
     : "";
-  const qrImage = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(
-    verificationUrl || `STUDENT:${data?.member?.name || "STUDENT"}`
-  )}`;
+
+  if (checking) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4">
+        <div className="w-8 h-8 border-3 border-rose-500 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
 
   return (
-    <main className="min-h-screen bg-background text-text-main pb-16 pt-4 px-4 max-w-md mx-auto">
+    <main className="min-h-screen bg-background text-text-main pb-20 pt-5 px-4 max-w-lg mx-auto">
       {/* Top Navbar */}
-      <div className="flex items-center justify-between mb-4 pb-3 border-b border-panel-border">
+      <header className="flex items-center justify-between mb-6 pb-3.5 border-b border-panel-border">
         <Link
-          href={`/l/${slug}/join`}
-          className="text-xs text-text-muted hover:text-text-main flex items-center gap-1 font-semibold transition"
+          href={siteHref}
+          className="text-xs text-text-muted hover:text-text-main flex items-center gap-1.5 font-semibold transition"
         >
-          ← Admission QR
+          ← Library Website
         </Link>
-        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
-          📱 Student ID Pass
+        <span className="text-[10px] font-extrabold uppercase tracking-[0.12em] px-2.5 py-1 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
+          Student Account
         </span>
-        {data && (
+        {data ? (
           <button
-            onClick={handleClearSession}
-            className="text-xs text-text-muted hover:text-rose-500 font-semibold cursor-pointer transition"
+            type="button"
+            onClick={handleSignOut}
+            className="text-xs text-text-muted hover:text-rose-600 font-semibold cursor-pointer transition"
           >
-            Switch
+            Sign Out
           </button>
+        ) : (
+          <Link href={joinHref} className="text-xs text-rose-600 dark:text-rose-400 font-bold hover:underline">
+            Join
+          </Link>
         )}
-      </div>
+      </header>
 
-      {/* Lookup Card if no student found or before search */}
-      {!data?.member && !data?.pendingAdmissions?.length && (
-        <div className="bg-card-bg border border-panel-border rounded-3xl p-6 text-center shadow-sm">
-          <div className="w-14 h-14 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-2xl flex items-center justify-center mx-auto mb-3 shadow-inner">
-            🪪
+      {/* ─── UNAUTHENTICATED SIGN-IN VIEW ─── */}
+      {!data && (
+        <div className="bg-card-bg border border-panel-border rounded-[28px] p-6 sm:p-8 shadow-sm space-y-6">
+          <div className="text-center space-y-2">
+            <div className="w-12 h-12 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
+              <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+                <path d="M6 12v5c3 3 9 3 12 0v-5" />
+              </svg>
+            </div>
+            <h1 className="text-2xl font-black tracking-tight">Student Portal</h1>
+            <p className="text-xs sm:text-sm text-text-muted leading-relaxed">
+              Sign in securely to view your allocated seat, shift timings, fee receipts, and share a verified review.
+            </p>
           </div>
-          <h1 className="text-xl font-black tracking-tight">Student Digital Pass</h1>
-          <p className="text-xs text-text-muted mt-1 leading-relaxed">
-            Enter your registered 10-digit mobile number to view your seat number, shift timings, and fee receipts.
-          </p>
 
-          {errorMsg && (
-            <div className="mt-4 p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-bold">
-              ⚠️ {errorMsg}
+          {authError && (
+            <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-rose-700 dark:text-rose-300 text-xs leading-relaxed">
+              {authError}
             </div>
           )}
 
-          <form onSubmit={handleSearchSubmit} className="mt-5 space-y-3.5">
-            <div>
-              <input
-                type="tel"
-                name="phone"
-                id="student_portal_phone"
-                autoComplete="tel"
-                inputMode="numeric"
-                pattern="[0-9]{10}"
-                maxLength={10}
-                placeholder="Enter 10-digit mobile number"
-                value={phoneNumber}
-                onChange={(e) => setPhoneNumber(e.target.value.replace(/\D/g, "").slice(0, 10))}
-                autoFocus
-                required
-                className="w-full bg-background border border-panel-border rounded-xl px-4 py-3 text-center text-base font-mono tracking-widest text-text-main focus:outline-none focus:ring-2 focus:ring-rose-500"
-              />
-            </div>
-
+          {/* Method Tabs */}
+          <div className="grid grid-cols-2 p-1 rounded-2xl bg-neutral-500/10 text-xs font-bold">
             <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+              type="button"
+              onClick={() => {
+                setAuthTab("google");
+                setAuthError(null);
+              }}
+              className={`py-2.5 rounded-xl transition cursor-pointer ${
+                authTab === "google"
+                  ? "bg-card-bg text-text-main shadow-xs"
+                  : "text-text-muted hover:text-text-main"
+              }`}
             >
-              {loading ? (
-                <>
-                  <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-                  Looking up your pass...
-                </>
-              ) : (
-                <>🔍 Open My Library Pass</>
-              )}
+              Google Sign-In
             </button>
-          </form>
+            <button
+              type="button"
+              onClick={() => {
+                setAuthTab("pin");
+                setAuthError(null);
+              }}
+              className={`py-2.5 rounded-xl transition cursor-pointer ${
+                authTab === "pin"
+                  ? "bg-card-bg text-text-main shadow-xs"
+                  : "text-text-muted hover:text-text-main"
+              }`}
+            >
+              Phone + PIN
+            </button>
+          </div>
 
-          {hasSearched && !loading && (
-            <div className="mt-6 pt-4 border-t border-panel-border text-center">
-              <p className="text-xs text-text-muted">
-                No active membership found for this number.
-              </p>
-              <Link
-                href={`/l/${slug}/join`}
-                className="mt-2 inline-block px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-sm transition"
+          {authTab === "google" ? (
+            <div className="space-y-4">
+              <button
+                type="button"
+                onClick={handleGoogleSignIn}
+                disabled={googleLoading}
+                className="w-full py-3.5 px-4 rounded-full bg-foreground text-background hover:opacity-90 font-bold text-sm transition flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-60"
               >
-                ⚡ Apply for Admission via Door QR
-              </Link>
+                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" />
+                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
+                </svg>
+                <span>{googleLoading ? "Redirecting to Google..." : "Continue with Google"}</span>
+              </button>
+              <p className="text-[11px] text-center text-text-muted leading-relaxed">
+                First time signing in? You&apos;ll verify your registered 10-digit mobile number once to connect your seat and receipts.
+              </p>
             </div>
+          ) : (
+            <form onSubmit={handlePinLogin} className="space-y-3.5">
+              <div>
+                <label htmlFor="student_phone" className="block text-[11px] font-bold text-text-muted mb-1">
+                  Registered Mobile Number
+                </label>
+                <input
+                  id="student_phone"
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  placeholder="10-digit mobile number"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                  required
+                  className="w-full bg-background border border-panel-border rounded-xl px-4 py-3 text-sm font-mono tracking-wider focus:outline-none focus:ring-2 focus:ring-rose-500"
+                />
+              </div>
+              <div>
+                <label htmlFor="student_pin" className="block text-[11px] font-bold text-text-muted mb-1">
+                  Student Portal PIN (4–6 digits)
+                </label>
+                <input
+                  id="student_pin"
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="••••"
+                  value={pin}
+                  onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  required
+                  className="w-full bg-background border border-panel-border rounded-xl px-4 py-3 text-sm font-mono tracking-[0.3em] focus:outline-none focus:ring-2 focus:ring-rose-500"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={loginLoading}
+                className="w-full py-3.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm transition cursor-pointer disabled:opacity-60"
+              >
+                {loginLoading ? "Signing in..." : "Sign In to My Account →"}
+              </button>
+              <p className="text-[11px] text-center text-text-muted">
+                No PIN yet? Use Google Sign-In above or ask the reception desk to set a PIN for you.
+              </p>
+            </form>
           )}
-        </div>
-      )}
 
-      {/* Pending Admission Notice */}
-      {data?.status === "pending_verification" && !data.member && (
-        <div className="bg-amber-500/10 border border-amber-500/30 rounded-3xl p-5 mb-5 text-left">
-          <div className="flex items-center gap-2 mb-2">
-            <span className="text-xl">⏳</span>
-            <h2 className="font-extrabold text-sm text-amber-700 dark:text-amber-300">
-              Admission Request Pending
-            </h2>
-          </div>
-          <p className="text-xs text-text-muted leading-relaxed">
-            Your admission request of ₹{data.pendingAdmissions[0]?.amount_paid} (UTR:{" "}
-            <span className="font-mono font-bold text-text-main">
-              {data.pendingAdmissions[0]?.utr_number}
-            </span>
-            ) has been submitted to the front desk.
-          </p>
-          <div className="mt-3 p-3 rounded-xl bg-background/60 border border-amber-500/20 text-[11px] text-text-muted">
-            The librarian will verify the transaction on the soundbox and allocate your seat. Please show your UTR at the reception desk.
+          <div className="pt-4 border-t border-panel-border text-center text-xs text-text-muted">
+            New student?{" "}
+            <Link href={joinHref} className="font-bold text-rose-600 dark:text-rose-400 hover:underline">
+              Apply via Admission QR →
+            </Link>
           </div>
         </div>
       )}
 
-      {/* Active Digital Membership Pass */}
-      {data?.member && (
-        <div className="space-y-4 animate-in fade-in duration-200">
+      {/* ─── AUTHENTICATED STUDENT DASHBOARD ─── */}
+      {data && (
+        <div className="space-y-5">
           {/* Virtual ID Card */}
-          <div className="relative overflow-hidden rounded-3xl bg-linear-to-br from-neutral-900 via-neutral-800 to-neutral-900 text-white p-6 shadow-2xl border border-neutral-700">
-            {/* Background Glow */}
-            <div className="absolute -top-12 -right-12 w-36 h-36 bg-rose-500/20 rounded-full blur-2xl pointer-events-none"></div>
-
-            {/* Header: Library Name & Branch */}
-            <div className="flex items-center justify-between border-b border-neutral-700/60 pb-3 mb-4">
-              <div className="flex items-center gap-2.5">
+          <section className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-neutral-900 via-neutral-800 to-neutral-900 text-white p-6 shadow-xl border border-neutral-700/80">
+            <div className="flex items-center justify-between border-b border-neutral-700/60 pb-3.5 mb-4">
+              <div className="flex items-center gap-2.5 min-w-0">
                 <LibraryLogo
-                  slug={slug}
+                  slug={data.library.slug}
                   logoUrl={data.library.logo_url}
                   name={data.library.name}
                   size="md"
                 />
-                <div>
-                  <h3 className="font-black text-sm tracking-tight text-white">
+                <div className="min-w-0">
+                  <h2 className="font-black text-sm tracking-tight text-white truncate">
                     {data.library.name}
-                  </h3>
-                  <p className="text-[10px] text-neutral-400 uppercase tracking-widest">
-                    📍 {data.library.city || "Dehradun"}
+                  </h2>
+                  <p className="text-[10px] text-neutral-400 uppercase tracking-wider truncate">
+                    {data.library.city || "India"}
                   </p>
                 </div>
               </div>
-
-              {/* Status Badge */}
-              <div>
-                {data.status === "active" && (
-                  <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                    ACTIVE
-                  </span>
-                )}
-                {data.status === "expiring_soon" && (
-                  <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center gap-1">
-                    ⚠️ {data.daysRemaining} DAYS LEFT
-                  </span>
-                )}
-                {data.status === "expired" && (
-                  <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/30">
-                    EXPIRED
-                  </span>
-                )}
-              </div>
+              <span
+                className={`text-[10px] font-bold px-2.5 py-1 rounded-full border shrink-0 ${
+                  data.status === "active"
+                    ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
+                    : data.status === "expiring_soon"
+                    ? "bg-amber-500/20 text-amber-300 border-amber-500/30"
+                    : "bg-rose-500/20 text-rose-300 border-rose-500/30"
+                }`}
+              >
+                {data.status === "active"
+                  ? "ACTIVE"
+                  : data.status === "expiring_soon"
+                  ? `${data.daysRemaining}D LEFT`
+                  : data.status === "pending_verification"
+                  ? "PENDING"
+                  : "EXPIRED"}
+              </span>
             </div>
 
-            {/* Member Identity Details */}
             <div className="flex items-start justify-between gap-4 mb-5">
-              <div>
+              <div className="min-w-0">
                 <div className="text-[10px] uppercase font-bold text-neutral-400 tracking-wider">
-                  Student Name
+                  Student
                 </div>
-                <h2 className="text-xl font-extrabold text-white mt-0.5 tracking-tight">
+                <h1 className="text-xl font-black text-white mt-0.5 truncate">
                   {data.member.name}
-                </h2>
-                <div className="text-xs text-neutral-300 font-mono mt-0.5">
-                  ID: #{String(data.member.student_id).padStart(4, "0")} • +91 {data.member.phone || "N/A"}
+                </h1>
+                <div className="text-xs text-neutral-300 font-mono mt-1">
+                  ID #{String(data.member.student_id).padStart(4, "0")}
+                  {data.member.phone ? ` • +91 ${data.member.phone}` : ""}
                 </div>
+                {data.member.email && (
+                  <div className="text-[11px] text-neutral-400 truncate mt-0.5">
+                    {data.member.email}
+                  </div>
+                )}
               </div>
-
-              {/* QR Code */}
-              <div className="p-1.5 bg-white rounded-xl shadow-xs shrink-0">
-                <img
-                  src={qrImage}
-                  alt="Student Pass QR"
-                  className="w-16 h-16 rounded-lg"
-                />
-              </div>
+              {qrImage && (
+                <div className="p-1.5 bg-white rounded-xl shrink-0">
+                  <img src={qrImage} alt="Student Pass QR" width={64} height={64} className="w-16 h-16 rounded-lg" />
+                </div>
+              )}
             </div>
 
-            {/* Seat and Shift Allocation Box */}
-            <div className="grid grid-cols-2 gap-3 p-3.5 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-xs">
+            <div className="grid grid-cols-2 gap-3 p-3.5 rounded-2xl bg-white/5 border border-white/10">
               <div>
-                <div className="text-[10px] uppercase font-bold text-neutral-400">
-                  Allocated Seat
-                </div>
-                <div className="text-lg font-black text-rose-400 mt-0.5">
+                <div className="text-[10px] uppercase font-bold text-neutral-400">Allocated Seat</div>
+                <div className="text-lg font-black text-rose-400 mt-0.5 tabular-nums">
                   {data.activeSeat ? `Seat #${data.activeSeat.seat_number}` : "Unallocated"}
                 </div>
-                <div className="text-[10px] text-neutral-400 capitalize">
-                  {data.activeSeat ? `${data.activeSeat.type || "Standard"} Table` : "Visit desk for seat"}
-                </div>
               </div>
-
               <div>
-                <div className="text-[10px] uppercase font-bold text-neutral-400">
-                  Plan & Shift
-                </div>
-                <div className="text-sm font-bold text-white mt-0.5">
-                  {getShiftDisplayLabel(
-                    data.latestReceipt?.shift_type,
-                    (data.latestReceipt as any)?.subscription_type || (data.latestReceipt?.shift_type ? "half_day" : "full_day"),
-                    (data as any)?.settings?.shifts_config || DEFAULT_SHIFTS
-                  )}
-                </div>
-                <div className="text-[10px] text-neutral-400">
-                  {data.member.has_sheet ? "Bed Sheet: Included" : "Standard Seat"}
+                <div className="text-[10px] uppercase font-bold text-neutral-400">Plan &amp; Shift</div>
+                <div className="text-xs sm:text-sm font-bold text-white mt-1 leading-tight">
+                  {data.latestReceipt
+                    ? getShiftDisplayLabel(
+                        data.latestReceipt.shift_type,
+                        data.latestReceipt.subscription_type ||
+                          (data.latestReceipt.shift_type ? "half_day" : "full_day"),
+                        data.settings?.shifts_config || DEFAULT_SHIFTS
+                      )
+                    : "No active plan"}
                 </div>
               </div>
             </div>
 
-            {/* Validity Footer */}
             {data.latestReceipt && (
               <div className="mt-4 pt-3 border-t border-neutral-800 flex items-center justify-between text-[11px] text-neutral-400">
-                <div>
-                  Valid: <span className="text-white font-medium">{new Date(data.latestReceipt.start_date).toLocaleDateString("en-IN", { month: "short", day: "numeric" })} – {new Date(data.latestReceipt.end_date).toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" })}</span>
-                </div>
-                <div>
-                  Paid: <span className="font-bold text-emerald-400">₹{data.latestReceipt.amount_paid ?? data.latestReceipt.amount}</span>
-                </div>
+                <span>
+                  Valid:{" "}
+                  <strong className="text-white font-semibold">
+                    {new Date(data.latestReceipt.start_date).toLocaleDateString("en-IN", {
+                      day: "numeric",
+                      month: "short",
+                    })}{" "}
+                    –{" "}
+                    {new Date(data.latestReceipt.end_date).toLocaleDateString("en-IN", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    })}
+                  </strong>
+                </span>
+                <span>
+                  Paid: <strong className="text-emerald-400">₹{data.latestReceipt.amount_paid ?? 0}</strong>
+                </span>
               </div>
             )}
-          </div>
+          </section>
 
-          {/* Quick Action Buttons */}
+          {/* Quick Actions */}
           <div className="grid grid-cols-2 gap-2.5">
             {data.latestReceipt && (
               <Link
-                href={`/receipts/${data.latestReceipt.receipt_no}?slug=${encodeURIComponent(slug)}`}
+                href={`/receipts/${data.latestReceipt.receipt_no}?slug=${encodeURIComponent(data.library.slug)}`}
                 target="_blank"
-                className="py-2.5 px-3 rounded-xl bg-card-bg border border-panel-border hover:border-rose-500/40 text-text-main text-xs font-bold text-center shadow-xs transition flex items-center justify-center gap-1.5"
+                className="py-3 px-4 rounded-2xl bg-card-bg border border-panel-border hover:border-foreground/25 text-text-main text-xs font-bold text-center transition"
               >
-                <span>📄</span> View Fee Receipt
+                View Latest Receipt ↗
               </Link>
             )}
-
             <Link
-              href={`/l/${slug}/join`}
-              className="py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold text-center shadow-xs transition active:scale-95 flex items-center justify-center gap-1.5"
+              href={joinHref}
+              className="py-3 px-4 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold text-center transition"
             >
-              <span>🔄</span> Renew Next Month
+              Renew / Book Seat →
             </Link>
           </div>
 
-          {/* Library Amenities & Contact Card */}
-          <div className="bg-card-bg border border-panel-border rounded-2xl p-4 shadow-sm space-y-2 text-xs">
-            <div className="font-extrabold text-text-main flex items-center justify-between">
-              <span>🏛️ Library Information</span>
-              {data.library.phone && (
-                <a
-                  href={`tel:${data.library.phone}`}
-                  className="text-rose-600 dark:text-rose-400 font-bold hover:underline"
-                >
-                  📞 {data.library.phone}
-                </a>
-              )}
-            </div>
-            <p className="text-text-muted leading-relaxed">
-              📍 {data.library.address || data.library.city || "Dehradun"}
-            </p>
-            <div className="pt-2 border-t border-panel-border flex items-center justify-between text-[11px] text-text-muted">
-              <span>High-speed Wi-Fi • Silent Zone • CCTV</span>
-              <span className="font-semibold text-emerald-600 dark:text-emerald-400">Open Daily</span>
-            </div>
-          </div>
+          {/* Pending Admission Banner */}
+          {data.pendingAdmissions.length > 0 && (
+            <section className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs space-y-1">
+              <div className="font-extrabold text-amber-800 dark:text-amber-200">
+                Pending Admission Verification
+              </div>
+              <p className="text-text-muted">
+                Payment of ₹{data.pendingAdmissions[0].amount_paid}
+                {data.pendingAdmissions[0].utr_number ? ` (UTR: ${data.pendingAdmissions[0].utr_number})` : ""} is awaiting desk confirmation.
+              </p>
+            </section>
+          )}
 
-          {/* Past Receipts Section */}
-          {data.receipts && data.receipts.length > 0 && (
-            <div className="bg-card-bg border border-panel-border rounded-2xl p-4 shadow-sm">
-              <h4 className="font-extrabold text-xs uppercase tracking-wider text-text-muted mb-3">
+          {/* ─── VERIFIED STUDENT FEEDBACK / REVIEW SECTION ─── */}
+          {data.reviewsAvailable && (
+            <section
+              id="review"
+              className="bg-card-bg border border-panel-border rounded-[28px] p-5 sm:p-6 shadow-sm space-y-4"
+            >
+              <div>
+                <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-400">
+                  Verified Student Feedback
+                </span>
+                <h3 className="text-lg font-black tracking-tight mt-0.5">
+                  {data.myReview ? "Edit Your Review" : `Rate ${data.library.name}`}
+                </h3>
+                <p className="text-xs text-text-muted mt-0.5">
+                  Your honest review appears publicly on {data.library.name}&apos;s website. Only your display name is shown—never your phone or email.
+                </p>
+              </div>
+
+              {data.myReview?.owner_reply && (
+                <div className="rounded-2xl bg-neutral-500/10 border border-panel-border p-3.5 text-xs space-y-1">
+                  <div className="font-extrabold text-text-main">Owner&apos;s Reply</div>
+                  <p className="text-text-muted leading-relaxed">{data.myReview.owner_reply}</p>
+                </div>
+              )}
+
+              {reviewMsg && (
+                <div
+                  className={`p-3 rounded-xl text-xs font-semibold ${
+                    reviewMsg.type === "ok"
+                      ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25"
+                      : "bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/25"
+                  }`}
+                >
+                  {reviewMsg.text}
+                </div>
+              )}
+
+              <form onSubmit={handleSaveReview} className="space-y-3.5">
+                {/* Interactive Star Rating */}
+                <div>
+                  <span className="block text-[11px] font-bold text-text-muted mb-1.5">Your Rating</span>
+                  <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Star rating">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <button
+                        key={star}
+                        type="button"
+                        onClick={() => setRating(star)}
+                        aria-label={`${star} star${star > 1 ? "s" : ""}`}
+                        aria-pressed={rating === star}
+                        className={`w-10 h-10 rounded-xl border text-lg transition cursor-pointer ${
+                          star <= rating
+                            ? "bg-amber-400/20 border-amber-400/50 text-amber-500"
+                            : "bg-background border-panel-border text-text-muted"
+                        }`}
+                      >
+                        ★
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="review_display_name" className="block text-[11px] font-bold text-text-muted mb-1">
+                      Public Display Name
+                    </label>
+                    <input
+                      id="review_display_name"
+                      type="text"
+                      maxLength={50}
+                      value={displayName}
+                      onChange={(e) => setDisplayName(e.target.value)}
+                      placeholder={data.member.default_display_name}
+                      className="w-full bg-background border border-panel-border rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="review_exam_tag" className="block text-[11px] font-bold text-text-muted mb-1">
+                      Preparing For (Optional)
+                    </label>
+                    <input
+                      id="review_exam_tag"
+                      type="text"
+                      maxLength={40}
+                      value={examTag}
+                      onChange={(e) => setExamTag(e.target.value)}
+                      placeholder="e.g. UPSC, NEET, CA"
+                      className="w-full bg-background border border-panel-border rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="review_title" className="block text-[11px] font-bold text-text-muted mb-1">
+                    Short Headline (Optional)
+                  </label>
+                  <input
+                    id="review_title"
+                    type="text"
+                    maxLength={80}
+                    value={reviewTitle}
+                    onChange={(e) => setReviewTitle(e.target.value)}
+                    placeholder="e.g. Peaceful hall with strong Wi-Fi"
+                    className="w-full bg-background border border-panel-border rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="review_comment" className="block text-[11px] font-bold text-text-muted mb-1">
+                    Your Feedback (10–800 chars)
+                  </label>
+                  <textarea
+                    id="review_comment"
+                    rows={3}
+                    maxLength={800}
+                    value={reviewComment}
+                    onChange={(e) => setReviewComment(e.target.value)}
+                    placeholder="Share what you like about the seating, cleanliness, silence, AC, Wi-Fi, or staff..."
+                    required
+                    className="w-full bg-background border border-panel-border rounded-xl px-3.5 py-2.5 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-rose-500"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="submit"
+                    disabled={reviewSaving}
+                    className="px-5 py-2.5 rounded-full bg-foreground text-background text-xs font-bold hover:opacity-90 transition cursor-pointer disabled:opacity-60"
+                  >
+                    {reviewSaving ? "Saving..." : data.myReview ? "Update Review" : "Post Verified Review"}
+                  </button>
+                  {data.myReview && (
+                    <button
+                      type="button"
+                      disabled={reviewSaving}
+                      onClick={handleDeleteReview}
+                      className="px-4 py-2.5 rounded-full border border-panel-border text-xs font-bold text-text-muted hover:text-rose-600 transition cursor-pointer"
+                    >
+                      Delete
+                    </button>
+                  )}
+                </div>
+              </form>
+            </section>
+          )}
+
+          {/* Receipt History */}
+          {data.receipts.length > 0 && (
+            <section className="bg-card-bg border border-panel-border rounded-[28px] p-5 shadow-sm space-y-3">
+              <h3 className="font-extrabold text-xs uppercase tracking-wider text-text-muted">
                 Receipt History ({data.receipts.length})
-              </h4>
+              </h3>
               <div className="space-y-2">
-                {data.receipts.slice(0, 4).map((r: any) => (
+                {data.receipts.slice(0, 10).map((r) => (
                   <div
                     key={r.id}
-                    className="flex items-center justify-between p-2.5 rounded-xl bg-neutral-500/5 border border-panel-border text-xs"
+                    className="flex items-center justify-between p-3 rounded-2xl bg-neutral-500/5 border border-panel-border text-xs"
                   >
                     <div>
                       <div className="font-bold text-text-main">
                         Receipt #{r.receipt_no}
+                        {r.seat_number ? ` • Seat #${r.seat_number}` : ""}
                       </div>
-                      <div className="text-[10px] text-text-muted">
-                        {new Date(r.start_date).toLocaleDateString("en-IN")} to {new Date(r.end_date).toLocaleDateString("en-IN")}
+                      <div className="text-[11px] text-text-muted">
+                        {new Date(r.start_date).toLocaleDateString("en-IN")} to{" "}
+                        {new Date(r.end_date).toLocaleDateString("en-IN")}
                       </div>
                     </div>
-
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3 shrink-0">
                       <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                        ₹{r.amount_paid ?? r.amount}
+                        ₹{r.amount_paid ?? 0}
                       </span>
                       <Link
-                        href={`/receipts/${r.receipt_no}?slug=${encodeURIComponent(slug)}`}
+                        href={`/receipts/${r.receipt_no}?slug=${encodeURIComponent(data.library.slug)}`}
                         target="_blank"
-                        className="px-2 py-1 rounded-lg bg-neutral-500/10 hover:bg-neutral-500/20 text-text-main font-semibold text-[11px] transition"
+                        className="px-2.5 py-1 rounded-lg bg-neutral-500/10 hover:bg-neutral-500/20 font-semibold text-[11px]"
                       >
                         Print ↗
                       </Link>
@@ -429,8 +862,49 @@ function StudentPortalContent({ slug }: { slug: string }) {
                   </div>
                 ))}
               </div>
-            </div>
+            </section>
           )}
+
+          {/* Optional PIN Security Card */}
+          <section className="bg-card-bg border border-panel-border rounded-[28px] p-5 shadow-sm space-y-3">
+            <div>
+              <h3 className="font-extrabold text-sm">
+                {data.member.has_pin ? "Change Quick-Login PIN" : "Set Optional Quick-Login PIN"}
+              </h3>
+              <p className="text-[11px] text-text-muted mt-0.5">
+                Set a 4–6 digit PIN to sign in with your mobile number on devices without Google Sign-In.
+              </p>
+            </div>
+            {pinMsg && (
+              <div
+                className={`p-2.5 rounded-xl text-xs font-semibold ${
+                  pinMsg.type === "ok"
+                    ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                    : "bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                }`}
+              >
+                {pinMsg.text}
+              </div>
+            )}
+            <form onSubmit={handleSavePin} className="flex items-center gap-2.5">
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                placeholder="4–6 digit PIN"
+                value={newPin}
+                onChange={(e) => setNewPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                className="flex-1 bg-background border border-panel-border rounded-xl px-3.5 py-2.5 text-xs font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-rose-500"
+              />
+              <button
+                type="submit"
+                disabled={pinSaving}
+                className="px-4 py-2.5 rounded-xl bg-foreground text-background text-xs font-bold cursor-pointer disabled:opacity-60 whitespace-nowrap"
+              >
+                {pinSaving ? "Saving..." : "Save PIN"}
+              </button>
+            </form>
+          </section>
         </div>
       )}
     </main>
@@ -448,7 +922,7 @@ export default function StudentPortalPage({
     <Suspense
       fallback={
         <div className="min-h-screen flex items-center justify-center p-4">
-          <div className="w-8 h-8 border-3 border-rose-500 border-t-transparent rounded-full animate-spin"></div>
+          <div className="w-8 h-8 border-3 border-rose-500 border-t-transparent rounded-full animate-spin" />
         </div>
       }
     >

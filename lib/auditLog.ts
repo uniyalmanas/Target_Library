@@ -11,7 +11,9 @@ export type AuditAction =
   | "ADMISSION_REJECTED"
   | "EXPENSE_CREATED"
   | "EXPENSE_UPDATED"
-  | "EXPENSE_DELETED";
+  | "EXPENSE_DELETED"
+  | "STUDENT_PIN_RESET"
+  | "STUDENT_EMAIL_UNLINKED";
 
 export interface AuditLogInput {
   libraryId: string;

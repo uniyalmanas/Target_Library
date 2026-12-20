@@ -159,12 +159,12 @@ describe("Launch readiness security & billing guards", () => {
     expect(json.library?.owner_email).toBe("secret-owner@example.com");
   });
 
-  it("rejects invalid phone on GET /api/libraries/[slug]/student", async () => {
+  it("blocks unauthenticated GET /api/libraries/[slug]/student with 401", async () => {
     const { GET } = await import("@/app/api/libraries/[slug]/student/route");
     const res = await GET(new Request("http://localhost/api/libraries/alpha-library/student?phone=123"), {
       params: Promise.resolve({ slug: "alpha-library" }),
     });
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(401);
   });
 
   it("blocks unauthenticated POST /api/receipts with 401", async () => {

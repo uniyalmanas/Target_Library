@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import PublicLibrarySite from "@/components/PublicLibrarySite";
 import { findLibraryBySlug, getLibrarySettings, DEFAULT_SHIFTS } from "@/lib/tenant";
 import { getLibraryPublicUrl, isHiddenDirectorySlug, normalizeCity } from "@/lib/directory";
+import { getPublicLibraryReviews } from "@/lib/reviews";
 import { sortShiftsChronologically } from "@/lib/shifts";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 
@@ -113,7 +115,19 @@ export default async function LibraryPublicWebsitePage({
     notFound();
   }
 
-  const settings = await getLibrarySettings(library.id);
+  const [settings, reviewSummary, reqHeaders] = await Promise.all([
+    getLibrarySettings(library.id),
+    getPublicLibraryReviews(library.id),
+    headers(),
+  ]);
+  const host = (reqHeaders.get("host") || "").toLowerCase().split(":")[0].trim();
+  const isPlatformRoot =
+    host === "localhost" ||
+    host === "127.0.0.1" ||
+    host === "karopadhai.com" ||
+    host === "www.karopadhai.com" ||
+    host.endsWith(".vercel.app");
+  const basePath = isPlatformRoot ? `/l/${encodeURIComponent(library.slug)}` : "";
   const config = settings?.website_config || {};
   const city = formatCityDisplay(library.city);
 
@@ -170,6 +184,32 @@ export default async function LibraryPublicWebsitePage({
       value: true,
     }));
   }
+  // Only emit AggregateRating and Review schema from genuine verified student reviews
+  if (reviewSummary.count > 0 && reviewSummary.average !== null) {
+    jsonLd.aggregateRating = {
+      "@type": "AggregateRating",
+      ratingValue: reviewSummary.average,
+      reviewCount: reviewSummary.count,
+      bestRating: 5,
+      worstRating: 1,
+    };
+    jsonLd.review = reviewSummary.reviews.slice(0, 10).map((rev) => ({
+      "@type": "Review",
+      author: {
+        "@type": "Person",
+        name: rev.display_name,
+      },
+      datePublished: rev.created_at.slice(0, 10),
+      ...(rev.title ? { name: rev.title } : {}),
+      reviewBody: rev.comment,
+      reviewRating: {
+        "@type": "Rating",
+        ratingValue: rev.rating,
+        bestRating: 5,
+        worstRating: 1,
+      },
+    }));
+  }
 
   return (
     <>
@@ -189,6 +229,9 @@ export default async function LibraryPublicWebsitePage({
         totalSeats={settings?.total_seats || 50}
         shifts={shifts}
         config={config}
+        basePath={basePath}
+        reviews={reviewSummary.reviews}
+        reviewStats={{ count: reviewSummary.count, average: reviewSummary.average }}
       />
     </>
   );

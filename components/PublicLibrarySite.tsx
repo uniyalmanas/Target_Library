@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ShiftConfig, WebsiteConfig, WebsiteTemplateId } from "@/lib/types";
 import { formatShiftTiming } from "@/lib/shifts";
+import type { PublicLibraryReview } from "@/lib/reviews";
 
 export interface PublicSiteProps {
   library: {
@@ -19,6 +20,9 @@ export interface PublicSiteProps {
   config: WebsiteConfig;
   previewMode?: boolean;
   forceMobile?: boolean;
+  basePath?: string;
+  reviews?: PublicLibraryReview[];
+  reviewStats?: { count: number; average: number | null };
 }
 
 export const PRESET_HERO_BACKGROUNDS = [
@@ -306,7 +310,16 @@ export default function PublicLibrarySite({
   config,
   previewMode = false,
   forceMobile = false,
+  basePath,
+  reviews = [],
+  reviewStats,
 }: PublicSiteProps) {
+  const effectiveBase = basePath !== undefined ? basePath : `/l/${encodeURIComponent(library.slug)}`;
+  const studentHref = `${effectiveBase}/student`;
+  const joinHref = `${effectiveBase}/join`;
+  const deskHref = effectiveBase ? effectiveBase : "/desk";
+  const reviewCount = reviewStats?.count ?? reviews.length;
+  const reviewAverage = reviewStats?.average ?? null;
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [calcShiftId, setCalcShiftId] = useState<string>(shifts[0]?.id || "full_day");
@@ -559,14 +572,14 @@ export default function PublicLibrarySite({
           <div className="flex items-center gap-2 shrink-0">
             {!forceMobile && (
               <Link
-                href={`/l/${encodeURIComponent(library.slug)}/student`}
+                href={studentHref}
                 className={`hidden sm:inline-flex px-3.5 py-2 rounded-xl text-xs font-semibold transition ${theme.secondaryBtn}`}
               >
-                🎓 Student Portal
+                Student Portal
               </Link>
             )}
             <Link
-              href={`/l/${encodeURIComponent(library.slug)}/join`}
+              href={joinHref}
               style={primaryBtnStyle}
               className={`px-4 sm:px-5 py-2 rounded-full text-xs font-bold shadow-sm transition active:scale-95 whitespace-nowrap ${theme.primaryBtn}`}
             >
@@ -622,16 +635,16 @@ export default function PublicLibrarySite({
             </a>
             <div className="pt-2 mt-2 border-t border-black/5 grid grid-cols-2 gap-2">
               <Link
-                href={`/l/${encodeURIComponent(library.slug)}/student`}
+                href={studentHref}
                 className={`py-2.5 px-3 rounded-xl text-center font-bold ${theme.secondaryBtn}`}
               >
-                🎓 Student Portal
+                Student Portal
               </Link>
               <Link
-                href={`/l/${encodeURIComponent(library.slug)}`}
+                href={deskHref}
                 className={`py-2.5 px-3 rounded-xl text-center font-bold ${theme.secondaryBtn}`}
               >
-                🔐 Staff Login
+                Staff Login
               </Link>
             </div>
           </nav>
@@ -691,7 +704,7 @@ export default function PublicLibrarySite({
 
             <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3 pt-1">
               <Link
-                href={`/l/${encodeURIComponent(library.slug)}/join`}
+                href={joinHref}
                 style={primaryBtnStyle}
                 className={`px-7 py-3.5 rounded-full text-sm font-extrabold shadow-lg transition active:scale-[0.98] text-center ${
                   customAccent ? "" : "bg-white text-slate-950 hover:bg-slate-100"
@@ -785,7 +798,7 @@ export default function PublicLibrarySite({
               </div>
 
               <Link
-                href={`/l/${encodeURIComponent(library.slug)}/join`}
+                href={joinHref}
                 className="w-full py-3.5 rounded-full bg-white text-slate-950 font-extrabold text-xs text-center block shadow-md hover:bg-slate-100 transition"
               >
                 Reserve Your Seat Online →
@@ -1032,7 +1045,7 @@ export default function PublicLibrarySite({
                       ₹{calcTotal.toLocaleString("en-IN")}
                     </span>
                     <Link
-                      href={`/l/${encodeURIComponent(library.slug)}/join`}
+                      href={joinHref}
                       style={primaryBtnStyle}
                       className={`px-3.5 py-2 rounded-full text-xs font-bold text-center whitespace-nowrap transition ${theme.primaryBtn}`}
                     >
@@ -1070,7 +1083,7 @@ export default function PublicLibrarySite({
                             <span className={`text-[11px] font-medium ${theme.muted}`}>/ month</span>
                           </div>
                           <Link
-                            href={`/l/${encodeURIComponent(library.slug)}/join`}
+                            href={joinHref}
                             style={primaryBtnStyle}
                             className={`w-full py-2.5 rounded-full text-xs font-bold text-center block transition ${theme.primaryBtn}`}
                           >
@@ -1155,18 +1168,99 @@ export default function PublicLibrarySite({
             </div>
           </section>
 
-          {/* 7. STUDENT STORIES & RESULTS */}
-          {testimonials.length > 0 && (
-            <section id="stories" className={`${theme.sectionTint} ${forceMobile ? "py-10" : "py-12 sm:py-16"}`}>
-              <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-5">
+          {/* 7. VERIFIED STUDENT REVIEWS & COMMUNITY FEEDBACK */}
+          <section id="reviews" className={`${theme.sectionTint} ${forceMobile ? "py-10" : "py-12 sm:py-16"}`}>
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                 <div>
                   <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider border ${theme.badge}`}>
-                    <span>🏆</span> Aspirant Community
+                    {reviewCount > 0 ? "Verified Student Reviews" : "Student Feedback"}
                   </span>
                   <h2 className={`text-xl sm:text-2xl font-black tracking-tight mt-2 ${theme.heading}`}>
-                    What Our Members Say
+                    {reviewCount > 0
+                      ? `Rated ${reviewAverage?.toFixed(1) ?? "—"} / 5 by ${reviewCount} Verified ${reviewCount === 1 ? "Student" : "Students"}`
+                      : "Verified Student Reviews"}
                   </h2>
                 </div>
+                {!previewMode && (
+                  <Link
+                    href={`${studentHref}#review`}
+                    className={`self-start sm:self-auto px-4 py-2.5 rounded-full text-xs font-bold transition whitespace-nowrap ${theme.secondaryBtn}`}
+                  >
+                    Write a Verified Review →
+                  </Link>
+                )}
+              </div>
+
+              {reviews.length > 0 ? (
+                <div
+                  className={`grid grid-cols-1 ${
+                    forceMobile
+                      ? ""
+                      : reviews.length === 1
+                      ? "max-w-xl"
+                      : reviews.length === 2
+                      ? "md:grid-cols-2"
+                      : "md:grid-cols-3"
+                  } gap-4`}
+                >
+                  {reviews.map((rev) => (
+                    <article
+                      key={rev.id}
+                      className={`rounded-2xl border ${theme.border} ${theme.cardBg} p-5 shadow-sm flex flex-col justify-between gap-4`}
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="text-amber-400 text-xs tracking-widest" aria-label={`${rev.rating} out of 5 stars`}>
+                            {"★".repeat(Math.max(1, Math.min(5, rev.rating)))}
+                            <span className="opacity-25">
+                              {"★".repeat(Math.max(0, 5 - rev.rating))}
+                            </span>
+                          </div>
+                          <span className={`text-[10px] font-bold uppercase tracking-wider ${theme.accentText}`}>
+                            Verified
+                          </span>
+                        </div>
+                        {rev.title && (
+                          <h3 className={`text-sm font-black ${theme.heading}`}>{rev.title}</h3>
+                        )}
+                        <p className={`text-xs sm:text-sm leading-relaxed ${theme.muted}`}>
+                          &ldquo;{rev.comment}&rdquo;
+                        </p>
+                        {rev.owner_reply && (
+                          <div className="mt-3 pt-2.5 border-t border-black/5 dark:border-white/10 text-[11px]">
+                            <span className={`font-bold ${theme.heading}`}>Owner reply: </span>
+                            <span className={theme.muted}>{rev.owner_reply}</span>
+                          </div>
+                        )}
+                      </div>
+                      <div className="pt-3 border-t border-black/5 dark:border-white/5 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className={`w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-black shrink-0 ${theme.badge}`}>
+                            {rev.display_name.slice(0, 2).toUpperCase()}
+                          </span>
+                          <div className="min-w-0">
+                            <div className={`font-extrabold text-xs truncate ${theme.heading}`}>
+                              {rev.display_name}
+                            </div>
+                            <div className={`text-[10px] ${theme.muted}`}>
+                              {new Date(rev.created_at).toLocaleDateString("en-IN", {
+                                month: "short",
+                                year: "numeric",
+                              })}
+                            </div>
+                          </div>
+                        </div>
+                        {rev.exam_tag && (
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${theme.badge}`}>
+                            {rev.exam_tag}
+                          </span>
+                        )}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              ) : testimonials.length > 0 ? (
                 <div
                   className={`grid grid-cols-1 ${
                     forceMobile
@@ -1183,12 +1277,9 @@ export default function PublicLibrarySite({
                       key={`${t.name}-${idx}`}
                       className={`rounded-2xl border ${theme.border} ${theme.cardBg} p-5 shadow-sm flex flex-col justify-between gap-4`}
                     >
-                      <div className="space-y-2.5">
-                        <div className="text-amber-400 text-xs tracking-widest">★★★★★</div>
-                        <p className={`text-xs sm:text-sm leading-relaxed ${theme.muted}`}>
-                          &ldquo;{t.quote}&rdquo;
-                        </p>
-                      </div>
+                      <p className={`text-xs sm:text-sm leading-relaxed ${theme.muted}`}>
+                        &ldquo;{t.quote}&rdquo;
+                      </p>
                       <div className="pt-3 border-t border-black/5 dark:border-white/5 flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2.5 min-w-0">
                           <span className={`w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-black shrink-0 ${theme.badge}`}>
@@ -1205,9 +1296,29 @@ export default function PublicLibrarySite({
                     </div>
                   ))}
                 </div>
-              </div>
-            </section>
-          )}
+              ) : (
+                <div className={`rounded-2xl border ${theme.border} ${theme.cardBg} p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4`}>
+                  <div className="space-y-1">
+                    <h3 className={`text-sm sm:text-base font-black ${theme.heading}`}>
+                      Studying at {library.name}?
+                    </h3>
+                    <p className={`text-xs sm:text-sm ${theme.muted}`}>
+                      Sign in to your Student Account to share the first verified review and help fellow students choose confidently.
+                    </p>
+                  </div>
+                  {!previewMode && (
+                    <Link
+                      href={`${studentHref}#review`}
+                      style={primaryBtnStyle}
+                      className={`px-5 py-2.5 rounded-full text-xs font-bold shrink-0 text-center transition ${theme.primaryBtn}`}
+                    >
+                      Sign In &amp; Review →
+                    </Link>
+                  )}
+                </div>
+              )}
+            </div>
+          </section>
 
           {/* 8. NATIVE ACCESSIBLE FAQ ACCORDION */}
           <section
@@ -1268,7 +1379,7 @@ export default function PublicLibrarySite({
 
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 pt-2">
                   <Link
-                    href={`/l/${encodeURIComponent(library.slug)}/join`}
+                    href={joinHref}
                     className="px-7 py-3.5 rounded-full text-sm font-extrabold bg-white hover:bg-slate-100 text-slate-950 shadow-md transition active:scale-[0.98] text-center"
                   >
                     {primaryCtaLabel}
@@ -1313,10 +1424,10 @@ export default function PublicLibrarySite({
             </a>
           </div>
           <div className="flex items-center gap-4">
-            <Link href={`/l/${encodeURIComponent(library.slug)}/student`} className="hover:underline">
+            <Link href={studentHref} className="hover:underline">
               Student Portal
             </Link>
-            <Link href={`/l/${encodeURIComponent(library.slug)}`} className="hover:underline">
+            <Link href={deskHref} className="hover:underline">
               Staff Login
             </Link>
           </div>
@@ -1354,7 +1465,7 @@ export default function PublicLibrarySite({
           </a>
         )}
         <Link
-          href={`/l/${encodeURIComponent(library.slug)}/join`}
+          href={joinHref}
           style={primaryBtnStyle}
           className={`flex-[1.3] min-h-[44px] rounded-xl font-extrabold text-xs flex items-center justify-center gap-1 ${theme.primaryBtn}`}
         >
