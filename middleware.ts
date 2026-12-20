@@ -41,8 +41,12 @@ const KNOWN_CUSTOM_DOMAINS: Record<string, string> = {
 const dynamicDomainCache = new Map<string, { slug: string | null; expires: number }>();
 const DOMAIN_CACHE_TTL_MS = 60 * 1000;
 
-async function resolveDynamicTenantSlug(host: string, candidateSub?: string): Promise<string | null> {
-  const cacheKey = candidateSub ? `${host}|${candidateSub}` : host;
+async function resolveDynamicTenantSlug(
+  host: string,
+  candidateSub?: string,
+  isPlatformSubdomain?: boolean
+): Promise<string | null> {
+  const cacheKey = candidateSub ? `${host}|${candidateSub}|${isPlatformSubdomain ? "p" : "c"}` : host;
   const now = Date.now();
   const cached = dynamicDomainCache.get(cacheKey);
   if (cached && now < cached.expires) {
@@ -63,9 +67,12 @@ async function resolveDynamicTenantSlug(host: string, candidateSub?: string): Pr
   try {
     const safeHost = host.replace(/[^a-z0-9.-]/g, "");
     const safeSub = candidateSub ? candidateSub.replace(/[^a-z0-9-]/g, "") : "";
-    const filter = safeSub
-      ? `or=(custom_domain.eq.${safeHost},subdomain.eq.${safeSub},slug.eq.${safeSub})`
-      : `custom_domain=eq.${safeHost}`;
+    const filter =
+      isPlatformSubdomain && safeSub
+        ? `or=(subdomain.eq.${safeSub},slug.eq.${safeSub})`
+        : safeSub
+        ? `or=(custom_domain.eq.${safeHost},subdomain.eq.${safeSub},slug.eq.${safeSub})`
+        : `custom_domain=eq.${safeHost}`;
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 1200);
@@ -141,8 +148,11 @@ export async function middleware(req: NextRequest) {
   const isKnownPlatformRoot =
     PLATFORM_DOMAINS.some((d) => host === d || host === `www.${d}`) ||
     host.endsWith(".vercel.app");
+  const isPlatformSubdomain =
+    Boolean(candidateSub) &&
+    PLATFORM_DOMAINS.some((d) => host.endsWith(`.${d}`));
   if (!matchedSlug && !isKnownPlatformRoot && host) {
-    matchedSlug = await resolveDynamicTenantSlug(host, candidateSub);
+    matchedSlug = await resolveDynamicTenantSlug(host, candidateSub, isPlatformSubdomain);
   }
 
   // 3. If a tenant domain was matched, rewrite internally

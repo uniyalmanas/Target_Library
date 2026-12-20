@@ -93,4 +93,24 @@ describe("middleware domain routing", () => {
     expect(calledUrl).not.toContain("custom_domain.eq.");
     expect(res.headers.get("x-middleware-rewrite")).toBeNull();
   });
+
+  it("resolves dynamic karopadhai.com subdomains via subdomain/slug without custom_domain", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(
+        new Response(JSON.stringify([{ slug: "students-library" }]), { status: 200 })
+      );
+    const { middleware } = await import("@/middleware");
+    const res = await middleware(
+      makeReq("https://students.karopadhai.com/", "students.karopadhai.com")
+    );
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const calledUrl = String(fetchSpy.mock.calls[0][0]);
+    expect(calledUrl).toContain("or=(subdomain.eq.students,slug.eq.students)");
+    expect(calledUrl).not.toContain("custom_domain");
+    expect(res.headers.get("x-middleware-rewrite")).toBe(
+      "https://students.karopadhai.com/l/students-library/site"
+    );
+  });
 });

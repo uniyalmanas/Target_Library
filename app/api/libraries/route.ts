@@ -11,7 +11,7 @@ import { monthlyFeeForSeats } from "@/lib/pricing";
 export const dynamic = "force-dynamic";
 
 const PUBLIC_LIBRARY_FIELDS =
-  "id, slug, name, city, address, logo_url, subscription_status, trial_ends_at, subscription_ends_at";
+  "id, slug, subdomain, name, city, address, logo_url, subscription_status, trial_ends_at, subscription_ends_at";
 
 const PUBLIC_DIRECTORY_FIELDS =
   `${PUBLIC_LIBRARY_FIELDS}, library_settings(total_seats, shifts_config)`;
@@ -20,6 +20,7 @@ function sanitizePublicLibrary(lib: Record<string, any>) {
   return {
     id: lib.id,
     slug: lib.slug,
+    subdomain: lib.subdomain ?? null,
     name: lib.name,
     city: lib.city,
     logo_url: lib.logo_url ?? null,

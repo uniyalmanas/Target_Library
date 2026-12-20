@@ -21,6 +21,7 @@ interface DirectoryLibrarySettings {
 interface DirectoryLibrary {
   id: string;
   slug: string;
+  subdomain?: string | null;
   name: string;
   city: string | null;
   address?: string | null;
@@ -356,12 +357,22 @@ export default function LibraryDirectorySection() {
 
                 {/* Action Footer */}
                 <div className="flex items-center gap-2 pt-3 border-t border-panel-border">
-                  <Link
-                    href={`/l/${encodeURIComponent(lib.slug)}/site`}
-                    className="flex-1 text-center px-3 py-2 rounded-xl bg-background border border-panel-border hover:bg-neutral-500/10 text-xs font-bold text-text-main transition"
-                  >
-                    🌐 Website
-                  </Link>
+                  {lib.subdomain ? (
+                    <a
+                      href={`https://${encodeURIComponent(lib.subdomain)}.karopadhai.com`}
+                      className="flex-1 text-center px-3 py-2 rounded-xl bg-background border border-panel-border hover:bg-neutral-500/10 text-xs font-bold text-text-main transition"
+                      title={`${lib.subdomain}.karopadhai.com`}
+                    >
+                      🌐 Website
+                    </a>
+                  ) : (
+                    <Link
+                      href={`/l/${encodeURIComponent(lib.slug)}/site`}
+                      className="flex-1 text-center px-3 py-2 rounded-xl bg-background border border-panel-border hover:bg-neutral-500/10 text-xs font-bold text-text-main transition"
+                    >
+                      🌐 Website
+                    </Link>
+                  )}
                   <Link
                     href={`/l/${encodeURIComponent(lib.slug)}/join`}
                     className="flex-1 text-center px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition shadow-xs"

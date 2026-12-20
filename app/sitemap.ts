@@ -45,7 +45,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 3000);
       const res = await fetch(
-        `${supabaseUrl}/rest/v1/libraries?select=slug,updated_at,subscription_status&limit=200`,
+        `${supabaseUrl}/rest/v1/libraries?select=slug,subdomain,updated_at,subscription_status&limit=200`,
         {
           headers: {
             apikey: supabaseKey,
@@ -60,14 +60,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       if (res.ok) {
         const rows = (await res.json()) as Array<{
           slug?: string;
+          subdomain?: string | null;
           updated_at?: string | null;
           subscription_status?: string | null;
         }>;
         for (const row of rows) {
           if (!row.slug || isHiddenSlug(row.slug)) continue;
           if (row.subscription_status === "suspended") continue;
+          const loc = row.subdomain
+            ? `https://${encodeURIComponent(row.subdomain)}.karopadhai.com`
+            : `${SITE_URL}/l/${encodeURIComponent(row.slug)}/site`;
           entries.push({
-            url: `${SITE_URL}/l/${encodeURIComponent(row.slug)}/site`,
+            url: loc,
             lastModified: row.updated_at ? new Date(row.updated_at) : now,
             changeFrequency: "weekly",
             priority: 0.8,
