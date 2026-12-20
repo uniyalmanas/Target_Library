@@ -9,6 +9,8 @@ import { getStoredSession } from "@/lib/auth";
 function isPathPublic(pathname: string): boolean {
   return (
     pathname === "/" ||
+    pathname === "/libraries" ||
+    pathname.startsWith("/libraries/") ||
     pathname === "/library-management-app" ||
     pathname === "/features" ||
     pathname === "/login" ||

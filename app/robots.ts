@@ -7,6 +7,8 @@ export default function robots(): MetadataRoute.Robots {
       userAgent: "*",
       allow: [
         "/",
+        "/libraries",
+        "/libraries/",
         "/library-management-app",
         "/features",
         "/l/*/site",

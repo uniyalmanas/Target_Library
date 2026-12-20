@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import useSWR from "swr";
 import Link from "next/link";
+import { normalizeCity } from "@/lib/directory";
 
 interface PublicShift {
   id: string;
@@ -75,27 +76,29 @@ export default function LibraryDirectorySection() {
   }, [data]);
 
   const cities = useMemo(() => {
-    const set = new Set<string>();
+    const map = new Map<string, string>();
     for (const lib of libraries) {
-      if (lib.city && lib.city.trim()) {
-        set.add(lib.city.trim());
+      const normalized = normalizeCity(lib.city);
+      if (normalized && !map.has(normalized.slug)) {
+        map.set(normalized.slug, normalized.name);
       }
     }
-    return Array.from(set).sort((a, b) => a.localeCompare(b));
+    return Array.from(map.values()).sort((a, b) => a.localeCompare(b));
   }, [libraries]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return libraries.filter((lib) => {
-      const city = (lib.city || "").trim();
+      const rawCity = (lib.city || "").trim();
+      const normalizedCity = normalizeCity(rawCity)?.name || rawCity;
       const address = (lib.address || "").trim();
-      if (selectedCity !== "all" && city.toLowerCase() !== selectedCity.toLowerCase()) {
+      if (selectedCity !== "all" && normalizedCity.toLowerCase() !== selectedCity.toLowerCase()) {
         return false;
       }
       if (!q) return true;
       return (
         lib.name.toLowerCase().includes(q) ||
-        city.toLowerCase().includes(q) ||
+        rawCity.toLowerCase().includes(q) ||
         address.toLowerCase().includes(q) ||
         lib.slug.toLowerCase().includes(q)
       );

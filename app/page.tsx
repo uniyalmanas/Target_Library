@@ -1148,7 +1148,8 @@ export default function SaaSMarketingLandingPage() {
                 <li><Link href="/features" className="hover:text-foreground transition">All Features</Link></li>
                 <li><a href="#interactive-demo" className="hover:text-foreground transition">Seat Matrix Simulator</a></li>
                 <li><a href="#showcase" className="hover:text-foreground transition">Product Tour</a></li>
-                <li><a href="#directory" className="hover:text-foreground transition">Find Libraries</a></li>
+                <li><Link href="/libraries" className="hover:text-foreground transition">Libraries Near Me</Link></li>
+                <li><Link href="/libraries/dehradun" className="hover:text-foreground transition">Libraries in Dehradun</Link></li>
                 <li><Link href="/l/demo-library" className="hover:text-foreground transition text-rose-600 dark:text-rose-400 font-bold">Live Demo Desk</Link></li>
               </ul>
             </div>
