@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, use, Suspense } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import LibraryLogo from "@/lib/LibraryLogo";
 import { getShiftDisplayLabel } from "@/lib/shifts";
@@ -92,6 +92,8 @@ interface StudentAccountData {
 
 function StudentPortalContent({ slug }: { slug: string }) {
   const pathname = usePathname() || "";
+  const searchParams = useSearchParams();
+  const claimToken = searchParams.get("claim") || "";
   // On *.karopadhai.com/student, keep links clean (/ , /join , /student).
   // On www.karopadhai.com/l/<slug>/student, prefix with /l/<slug>.
   const isSubdomainRoute = !pathname.startsWith("/l/");
@@ -102,10 +104,25 @@ function StudentPortalContent({ slug }: { slug: string }) {
 
   const [checking, setChecking] = useState(true);
   const [data, setData] = useState<StudentAccountData | null>(null);
-  const [authTab, setAuthTab] = useState<"google" | "pin">("google");
+  const [authTab, setAuthTab] = useState<"pin" | "google">("pin");
+
+  // WhatsApp Claim Link activation state (ATM-style set PIN + optional Google)
+  const [claimInfo, setClaimInfo] = useState<{
+    student_id: number;
+    firstName: string;
+    maskedPhone: string;
+    libraryName: string;
+    hasPin: boolean;
+    hasEmail: boolean;
+  } | null>(null);
+  const [claimError, setClaimError] = useState<string | null>(null);
+  const [claimPin, setClaimPin] = useState("");
+  const [claimPinConfirm, setClaimPinConfirm] = useState("");
+  const [claimSaving, setClaimSaving] = useState(false);
 
   // Login states
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [linkingGoogle, setLinkingGoogle] = useState(false);
   const [phone, setPhone] = useState("");
   const [pin, setPin] = useState("");
   const [loginLoading, setLoginLoading] = useState(false);
@@ -163,6 +180,51 @@ function StudentPortalContent({ slug }: { slug: string }) {
 
   useEffect(() => {
     let active = true;
+    // If opened from a signed WhatsApp activation link (?claim=...), verify it first
+    if (claimToken) {
+      fetch(`/api/libraries/${encodeURIComponent(slug)}/student/auth`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "inspect_claim", claim_token: claimToken }),
+      })
+        .then(async (res) => {
+          const json = (await res.json()) as {
+            valid?: boolean;
+            error?: string;
+            student_id?: number;
+            firstName?: string;
+            maskedPhone?: string;
+            libraryName?: string;
+            hasPin?: boolean;
+            hasEmail?: boolean;
+          };
+          if (!active) return;
+          if (!res.ok || !json.valid) {
+            setClaimError(json.error || "This activation link is invalid or expired.");
+            setClaimInfo(null);
+            return;
+          }
+          setClaimInfo({
+            student_id: json.student_id || 0,
+            firstName: json.firstName || "Student",
+            maskedPhone: json.maskedPhone || "••••",
+            libraryName: json.libraryName || slug,
+            hasPin: Boolean(json.hasPin),
+            hasEmail: Boolean(json.hasEmail),
+          });
+          setClaimError(null);
+        })
+        .catch(() => {
+          if (active) setClaimError("Could not verify activation link right now.");
+        })
+        .finally(() => {
+          if (active) setChecking(false);
+        });
+      return () => {
+        active = false;
+      };
+    }
+
     fetch(`/api/libraries/${encodeURIComponent(slug)}/student`, { cache: "no-store" })
       .then(async (res) => {
         if (!active) return;
@@ -198,7 +260,99 @@ function StudentPortalContent({ slug }: { slug: string }) {
     return () => {
       active = false;
     };
-  }, [slug]);
+  }, [slug, claimToken]);
+
+  const handleClaimActivate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setClaimError(null);
+    if (!/^\d{4,6}$/.test(claimPin.trim())) {
+      setClaimError("Please choose a 4 to 6 digit numeric PIN.");
+      return;
+    }
+    if (claimPin.trim() !== claimPinConfirm.trim()) {
+      setClaimError("PIN and Confirm PIN do not match.");
+      return;
+    }
+    setClaimSaving(true);
+    try {
+      const res = await fetch(`/api/libraries/${encodeURIComponent(slug)}/student/auth`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "claim_activate",
+          claim_token: claimToken,
+          pin: claimPin.trim(),
+        }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setClaimError(json.error || "Could not activate account.");
+        return;
+      }
+      // Clean ?claim= from URL and load fresh authenticated account
+      if (typeof window !== "undefined") {
+        window.history.replaceState({}, "", studentSelfPath);
+      }
+      setClaimInfo(null);
+      setClaimPin("");
+      setClaimPinConfirm("");
+      await loadAccount();
+    } catch {
+      setClaimError("Network error while activating account.");
+    } finally {
+      setClaimSaving(false);
+    }
+  };
+
+  const handleClaimWithGoogle = async () => {
+    setGoogleLoading(true);
+    setClaimError(null);
+    try {
+      const redirectTo = `${window.location.origin}/auth/callback?mode=student&slug=${encodeURIComponent(
+        slug
+      )}&claim=${encodeURIComponent(claimToken)}&next=${encodeURIComponent(studentSelfPath)}`;
+
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo,
+          queryParams: { prompt: "select_account" },
+        },
+      });
+      if (error) {
+        setClaimError(error.message || "Google sign-in could not start.");
+        setGoogleLoading(false);
+      }
+    } catch (err: unknown) {
+      setClaimError(err instanceof Error ? err.message : "Google sign-in failed.");
+      setGoogleLoading(false);
+    }
+  };
+
+  const handleLinkGoogleInsideAccount = async () => {
+    setLinkingGoogle(true);
+    setPinMsg(null);
+    try {
+      const redirectTo = `${window.location.origin}/auth/callback?mode=student_link&slug=${encodeURIComponent(
+        slug
+      )}&next=${encodeURIComponent(studentSelfPath)}`;
+
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo,
+          queryParams: { prompt: "select_account" },
+        },
+      });
+      if (error) {
+        setPinMsg({ type: "err", text: error.message || "Could not start Google linking." });
+        setLinkingGoogle(false);
+      }
+    } catch {
+      setPinMsg({ type: "err", text: "Could not start Google linking." });
+      setLinkingGoogle(false);
+    }
+  };
 
   const handleGoogleSignIn = async () => {
     setGoogleLoading(true);
@@ -405,8 +559,113 @@ function StudentPortalContent({ slug }: { slug: string }) {
         )}
       </header>
 
+      {/* ─── WHATSAPP CLAIM LINK ACTIVATION VIEW (ATM-Style PIN + Optional Gmail) ─── */}
+      {!data && claimToken && (
+        <div className="bg-card-bg border border-panel-border rounded-[28px] p-6 sm:p-8 shadow-sm space-y-5 mb-5">
+          {claimInfo ? (
+            <>
+              <div className="text-center space-y-2">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-[10px] font-extrabold uppercase tracking-[0.12em]">
+                  Verified via WhatsApp Link
+                </span>
+                <h1 className="text-2xl font-black tracking-tight">
+                  Welcome, {claimInfo.firstName}!
+                </h1>
+                <p className="text-xs sm:text-sm text-text-muted leading-relaxed">
+                  Activate your <strong className="text-foreground">{claimInfo.libraryName}</strong> account (ID #{String(claimInfo.student_id).padStart(4, "0")} • {claimInfo.maskedPhone}) by setting your personal 4–6 digit PIN.
+                </p>
+              </div>
+
+              {claimError && (
+                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-700 dark:text-rose-300 text-xs">
+                  {claimError}
+                </div>
+              )}
+
+              <form onSubmit={handleClaimActivate} className="space-y-3.5">
+                <div>
+                  <label htmlFor="claim_pin" className="block text-[11px] font-bold text-text-muted mb-1">
+                    Create 4–6 Digit PIN
+                  </label>
+                  <input
+                    id="claim_pin"
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={6}
+                    placeholder="••••"
+                    value={claimPin}
+                    onChange={(e) => setClaimPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    required
+                    className="w-full bg-background border border-panel-border rounded-xl px-4 py-3 text-sm font-mono tracking-[0.3em] text-center focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="claim_pin_confirm" className="block text-[11px] font-bold text-text-muted mb-1">
+                    Confirm PIN
+                  </label>
+                  <input
+                    id="claim_pin_confirm"
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={6}
+                    placeholder="••••"
+                    value={claimPinConfirm}
+                    onChange={(e) => setClaimPinConfirm(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    required
+                    className="w-full bg-background border border-panel-border rounded-xl px-4 py-3 text-sm font-mono tracking-[0.3em] text-center focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={claimSaving}
+                  className="w-full py-3.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition cursor-pointer disabled:opacity-60"
+                >
+                  {claimSaving ? "Activating Account..." : "Set PIN & Open My Account →"}
+                </button>
+              </form>
+
+              <div className="relative py-1 text-center text-[11px] text-text-muted">
+                <span className="bg-card-bg px-2 relative z-10">or link Gmail immediately</span>
+                <div className="absolute inset-x-0 top-1/2 border-t border-panel-border" />
+              </div>
+
+              <button
+                type="button"
+                onClick={handleClaimWithGoogle}
+                disabled={googleLoading}
+                className="w-full py-3 px-4 rounded-full border border-panel-border bg-background hover:border-foreground/25 text-foreground font-bold text-xs transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+              >
+                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" />
+                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
+                </svg>
+                <span>{googleLoading ? "Opening Google..." : "Link Google Account Instead"}</span>
+              </button>
+              <p className="text-[11px] text-center text-text-muted">
+                You can also link your Gmail anytime after setting your PIN inside your account.
+              </p>
+            </>
+          ) : (
+            <div className="text-center space-y-3">
+              <h1 className="text-lg font-black">Activation Link Unavailable</h1>
+              <p className="text-xs text-rose-600 dark:text-rose-400 leading-relaxed">
+                {claimError || "This link has expired or already been used."}
+              </p>
+              <Link
+                href={studentSelfPath}
+                className="inline-block px-5 py-2.5 rounded-full bg-foreground text-background text-xs font-bold"
+              >
+                Go to Student Sign-In
+              </Link>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* ─── UNAUTHENTICATED SIGN-IN VIEW ─── */}
-      {!data && (
+      {!data && !claimToken && (
         <div className="bg-card-bg border border-panel-border rounded-[28px] p-6 sm:p-8 shadow-sm space-y-6">
           <div className="text-center space-y-2">
             <div className="w-12 h-12 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
@@ -476,7 +735,7 @@ function StudentPortalContent({ slug }: { slug: string }) {
                 <span>{googleLoading ? "Redirecting to Google..." : "Continue with Google"}</span>
               </button>
               <p className="text-[11px] text-center text-text-muted leading-relaxed">
-                First time signing in? You&apos;ll verify your registered 10-digit mobile number once to connect your seat and receipts.
+                For your security, first-time Gmail linking requires the personal activation link your library sends you on WhatsApp (or sign in with Phone + PIN and link Gmail inside your account).
               </p>
             </div>
           ) : (
@@ -521,7 +780,7 @@ function StudentPortalContent({ slug }: { slug: string }) {
                 {loginLoading ? "Signing in..." : "Sign In to My Account →"}
               </button>
               <p className="text-[11px] text-center text-text-muted">
-                No PIN yet? Use Google Sign-In above or ask the reception desk to set a PIN for you.
+                First time? Ask your library reception desk for your personal WhatsApp activation link to set your PIN.
               </p>
             </form>
           )}
@@ -865,14 +1124,36 @@ function StudentPortalContent({ slug }: { slug: string }) {
             </section>
           )}
 
-          {/* Optional PIN Security Card */}
-          <section className="bg-card-bg border border-panel-border rounded-[28px] p-5 shadow-sm space-y-3">
+          {/* Optional Gmail Link & PIN Security Card */}
+          <section className="bg-card-bg border border-panel-border rounded-[28px] p-5 shadow-sm space-y-4">
+            {!data.member.email && (
+              <div className="p-3.5 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <div className="font-extrabold text-xs text-foreground">
+                    Link Your Gmail for 1-Tap Login (Optional)
+                  </div>
+                  <p className="text-[11px] text-text-muted mt-0.5">
+                    Connect your Google account now so you won&apos;t need to type your PIN next time.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleLinkGoogleInsideAccount}
+                  disabled={linkingGoogle}
+                  className="px-4 py-2 rounded-full bg-foreground text-background text-xs font-bold whitespace-nowrap cursor-pointer disabled:opacity-60"
+                >
+                  {linkingGoogle ? "Opening..." : "Link Google"}
+                </button>
+              </div>
+            )}
             <div>
               <h3 className="font-extrabold text-sm">
-                {data.member.has_pin ? "Change Quick-Login PIN" : "Set Optional Quick-Login PIN"}
+                {data.member.has_pin ? "Change Quick-Login PIN" : "Set Quick-Login PIN"}
               </h3>
               <p className="text-[11px] text-text-muted mt-0.5">
-                Set a 4–6 digit PIN to sign in with your mobile number on devices without Google Sign-In.
+                {data.member.email
+                  ? `Gmail linked: ${data.member.email}. You can also set a 4–6 digit PIN for Phone + PIN sign-in.`
+                  : "Set or update a 4–6 digit PIN for signing in with your mobile number."}
               </p>
             </div>
             {pinMsg && (

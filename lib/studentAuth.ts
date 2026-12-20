@@ -135,3 +135,70 @@ export function safeRelativeRedirect(raw?: string | null, fallback: string = "/"
   }
   return trimmed;
 }
+
+const CLAIM_DURATION_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+
+export interface StudentClaimPayload {
+  purpose: "student_claim";
+  libraryId: string;
+  slug: string;
+  studentId: number;
+  fp: string; // single-use fingerprint of (pin_updated_at + email)
+  exp: number;
+}
+
+/**
+ * Generates a short fingerprint of a student's current auth credentials.
+ * The moment the student sets a PIN or links a Google email, the fingerprint
+ * changes and any previously issued WhatsApp claim link is automatically invalidated.
+ */
+export function buildClaimFingerprint(
+  pinUpdatedAt?: string | null,
+  email?: string | null
+): string {
+  const raw = `${pinUpdatedAt || "none"}|${(email || "none").toLowerCase().trim()}`;
+  return crypto.createHash("sha256").update(raw).digest("hex").slice(0, 16);
+}
+
+export function createStudentClaimToken(
+  payload: Omit<StudentClaimPayload, "purpose" | "exp">,
+  durationMs: number = CLAIM_DURATION_MS
+): string {
+  const secret = getSecretKey();
+  const data: StudentClaimPayload = {
+    purpose: "student_claim",
+    ...payload,
+    exp: Date.now() + durationMs,
+  };
+  const encoded = Buffer.from(JSON.stringify(data)).toString("base64url");
+  const signature = crypto.createHmac("sha256", secret).update(encoded).digest("base64url");
+  return `${encoded}.${signature}`;
+}
+
+export function verifyStudentClaimToken(token?: string | null): StudentClaimPayload | null {
+  if (!token || typeof token !== "string") return null;
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+
+  const [encoded, signature] = parts;
+  const secret = getSecretKey();
+
+  try {
+    const expectedSig = crypto.createHmac("sha256", secret).update(encoded).digest("base64url");
+    const sigBuf = Buffer.from(signature);
+    const expBuf = Buffer.from(expectedSig);
+    if (sigBuf.length !== expBuf.length) return null;
+    if (!crypto.timingSafeEqual(sigBuf, expBuf)) return null;
+
+    const payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")) as StudentClaimPayload;
+    if (payload.purpose !== "student_claim" || !payload.exp || Date.now() > payload.exp) {
+      return null;
+    }
+    if (!payload.libraryId || !payload.slug || !payload.fp || !Number.isFinite(Number(payload.studentId))) {
+      return null;
+    }
+    return payload;
+  } catch {
+    return null;
+  }
+}

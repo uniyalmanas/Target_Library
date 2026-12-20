@@ -13,7 +13,8 @@ export type AuditAction =
   | "EXPENSE_UPDATED"
   | "EXPENSE_DELETED"
   | "STUDENT_PIN_RESET"
-  | "STUDENT_EMAIL_UNLINKED";
+  | "STUDENT_EMAIL_UNLINKED"
+  | "STUDENT_CLAIM_LINK_CREATED";
 
 export interface AuditLogInput {
   libraryId: string;

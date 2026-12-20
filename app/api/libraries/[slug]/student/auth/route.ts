@@ -13,8 +13,10 @@ import {
   createStudentSessionToken,
   setStudentSessionCookie,
   clearStudentSessionCookie,
+  getStudentSession,
   isValidStudentPin,
-  getPublicReviewerName,
+  buildClaimFingerprint,
+  verifyStudentClaimToken,
 } from "@/lib/studentAuth";
 import { isMissingSchemaError } from "@/lib/reviews";
 
@@ -26,6 +28,7 @@ interface MemberAuthRow {
   phone: string | null;
   email?: string | null;
   student_pin_hash?: string | null;
+  student_pin_updated_at?: string | null;
 }
 
 const PIN_RATE_OPTS = {
@@ -33,6 +36,12 @@ const PIN_RATE_OPTS = {
   maxAttempts: 8,
   lockoutDurationMs: 15 * 60 * 1000,
 };
+
+function maskPhone(phone?: string | null): string {
+  const digits = (phone || "").replace(/\D/g, "");
+  if (digits.length < 4) return "••••";
+  return `••••••${digits.slice(-4)}`;
+}
 
 export async function POST(
   req: Request,
@@ -44,6 +53,7 @@ export async function POST(
     const body = (await req.json()) as {
       action?: string;
       access_token?: string;
+      claim_token?: string;
       phone?: string;
       pin?: string;
       student_id?: number;
@@ -52,7 +62,151 @@ export async function POST(
     const action = body.action || "";
     const ip = getClientIp(req);
 
-    // ─── A. GOOGLE SIGN-IN (Primary, ₹0 cost) ───
+    // ─── A. INSPECT SIGNED WHATSAPP CLAIM LINK (Single-Use Pre-Check) ───
+    if (action === "inspect_claim") {
+      const claim = verifyStudentClaimToken(body.claim_token);
+      if (!claim || claim.libraryId !== library.id) {
+        return NextResponse.json(
+          { error: "This activation link is invalid or expired. Please ask your library desk for a fresh WhatsApp link." },
+          { status: 400 }
+        );
+      }
+
+      const { data: member, error } = await supabase
+        .from("members")
+        .select("student_id, name, phone, email, student_pin_updated_at")
+        .eq("library_id", library.id)
+        .eq("student_id", claim.studentId)
+        .maybeSingle();
+
+      if (error) {
+        if (isMissingSchemaError(error)) {
+          return NextResponse.json(
+            { error: "Student accounts migration pending in Supabase." },
+            { status: 503 }
+          );
+        }
+        throw error;
+      }
+
+      if (!member) {
+        return NextResponse.json({ error: "Student record not found." }, { status: 404 });
+      }
+
+      const currentFp = buildClaimFingerprint(member.student_pin_updated_at, member.email);
+      if (currentFp !== claim.fp) {
+        return NextResponse.json(
+          {
+            error:
+              "This activation link has already been used. Please sign in with your Phone + PIN or Google account.",
+          },
+          { status: 410 }
+        );
+      }
+
+      const firstName = (member.name || "Student").trim().split(/\s+/)[0];
+      return NextResponse.json({
+        valid: true,
+        student_id: member.student_id,
+        firstName,
+        maskedPhone: maskPhone(member.phone),
+        hasPin: Boolean(member.student_pin_updated_at),
+        hasEmail: Boolean(member.email),
+        libraryName: library.name,
+      });
+    }
+
+    // ─── B. ACTIVATE STUDENT ACCOUNT VIA WHATSAPP CLAIM LINK (ATM-Style PIN + Optional Gmail) ───
+    if (action === "claim_activate") {
+      const claim = verifyStudentClaimToken(body.claim_token);
+      if (!claim || claim.libraryId !== library.id) {
+        return NextResponse.json(
+          { error: "This activation link is invalid or expired. Ask your library desk for a new WhatsApp link." },
+          { status: 400 }
+        );
+      }
+
+      if (!isValidStudentPin(body.pin)) {
+        return NextResponse.json(
+          { error: "Please choose a 4 to 6 digit numeric PIN." },
+          { status: 400 }
+        );
+      }
+
+      const { data: member, error: memErr } = await supabase
+        .from("members")
+        .select("student_id, name, phone, email, student_pin_updated_at")
+        .eq("library_id", library.id)
+        .eq("student_id", claim.studentId)
+        .maybeSingle();
+
+      if (memErr) throw memErr;
+      if (!member) {
+        return NextResponse.json({ error: "Student record not found." }, { status: 404 });
+      }
+
+      const currentFp = buildClaimFingerprint(member.student_pin_updated_at, member.email);
+      if (currentFp !== claim.fp) {
+        return NextResponse.json(
+          { error: "This activation link has already been used. Sign in normally below." },
+          { status: 410 }
+        );
+      }
+
+      let linkedEmail: string | null = member.email || null;
+      if (body.access_token) {
+        const { data: userData, error: userErr } = await supabase.auth.getUser(body.access_token);
+        if (userErr || !userData?.user?.email) {
+          return NextResponse.json(
+            { error: userErr?.message || "Invalid Google account token." },
+            { status: 401 }
+          );
+        }
+        linkedEmail = userData.user.email.toLowerCase().trim();
+      }
+
+      const nowIso = new Date().toISOString();
+      const pinHash = await bcrypt.hash(body.pin.trim(), 10);
+      const updates: Record<string, unknown> = {
+        student_pin_hash: pinHash,
+        student_pin_updated_at: nowIso,
+        last_student_login_at: nowIso,
+      };
+      if (linkedEmail) {
+        updates.email = linkedEmail;
+      }
+
+      const { error: updateErr } = await supabase
+        .from("members")
+        .update(updates)
+        .eq("library_id", library.id)
+        .eq("student_id", member.student_id);
+
+      if (updateErr) throw updateErr;
+
+      const token = createStudentSessionToken({
+        libraryId: library.id,
+        slug: library.slug,
+        studentId: member.student_id,
+        memberName: member.name,
+        phone: member.phone,
+        email: linkedEmail,
+        authMethod: linkedEmail && body.access_token ? "google" : "pin",
+      });
+
+      const res = NextResponse.json({
+        success: true,
+        student: {
+          student_id: member.student_id,
+          name: member.name,
+          email: linkedEmail,
+        },
+      });
+      setStudentSessionCookie(res, token);
+      return res;
+    }
+
+    // ─── C. GOOGLE SIGN-IN (Already-linked accounts OR with valid WhatsApp claim_token ONLY) ───
     if (action === "google_login") {
       if (!body.access_token) {
         return NextResponse.json({ error: "Missing Google access token." }, { status: 400 });
@@ -67,7 +221,6 @@ export async function POST(
       }
 
       const verifiedEmail = userData.user.email.toLowerCase().trim();
-      const requestedStudentId = body.student_id ? Number(body.student_id) : null;
 
       // 1. Check if this Google email is already linked to a member in this library
       const { data: linkedMembers, error: emailErr } = await supabase
@@ -90,112 +243,41 @@ export async function POST(
         throw emailErr;
       }
 
-      let matched: MemberAuthRow | null = null;
-      if (linkedMembers && linkedMembers.length > 0) {
-        matched =
-          (requestedStudentId
-            ? linkedMembers.find((m) => m.student_id === requestedStudentId)
-            : linkedMembers[0]) || linkedMembers[0];
-      }
+      let matched: MemberAuthRow | null =
+        linkedMembers && linkedMembers.length > 0 ? linkedMembers[0] : null;
 
-      // 2. First-time Google login: link to existing member via registered 10-digit phone
+      // 2. If not linked yet, REQUIRE a valid single-use WhatsApp claim token (NO blind phone-only linking!)
       if (!matched) {
-        const cleanPhone = normalizePhone10(body.phone || "");
-        if (!cleanPhone || cleanPhone.length !== 10) {
-          return NextResponse.json(
-            {
-              error: "Enter your registered 10-digit mobile number to link your Google account.",
-              needsPhoneLink: true,
-              email: verifiedEmail,
-            },
-            { status: 409 }
-          );
-        }
-
-        const linkRateKey = `student_google_link_${ip}_${library.slug}`;
-        const linkCheck = await checkSharedRateLimit(linkRateKey, PIN_RATE_OPTS);
-        if (!linkCheck.allowed) {
-          return NextResponse.json(
-            { error: "Too many attempts. Please wait a few minutes and try again." },
-            { status: 429 }
-          );
-        }
-
-        const { data: phoneMembers, error: phoneErr } = await supabase
-          .from("members")
-          .select("student_id, name, phone, email")
-          .eq("library_id", library.id)
-          .or(`phone.eq.${cleanPhone},phone.ilike.%${cleanPhone}%`)
-          .order("student_id", { ascending: false });
-
-        if (phoneErr) throw phoneErr;
-
-        if (!phoneMembers || phoneMembers.length === 0) {
-          await recordSharedFailedAttempt(linkRateKey, PIN_RATE_OPTS);
-
-          // Check if student has a pending Door QR admission request
-          const { data: pending } = await supabase
-            .from("admission_requests")
-            .select("id, student_name, amount_paid, utr_number, status, created_at")
-            .eq("library_id", library.id)
-            .or(`student_phone.eq.${cleanPhone},student_phone.ilike.%${cleanPhone}%`)
-            .order("created_at", { ascending: false })
-            .limit(1);
-
-          if (pending && pending.length > 0) {
-            return NextResponse.json(
-              {
-                error: "Your admission request is still pending desk verification.",
-                pendingAdmission: pending[0],
-              },
-              { status: 404 }
-            );
-          }
-
+        const claim = verifyStudentClaimToken(body.claim_token);
+        if (!claim || claim.libraryId !== library.id) {
           return NextResponse.json(
             {
               error:
-                "No student membership found with that mobile number in this library. Check your number or apply via Admission QR.",
-              needsPhoneLink: true,
+                `Google account (${verifiedEmail}) is not linked to any student here yet. For security, please tap the personal activation link your library sends you on WhatsApp (or sign in with Phone + PIN and link your Gmail inside your account).`,
+              needsClaimLink: true,
               email: verifiedEmail,
-            },
-            { status: 404 }
-          );
-        }
-
-        // Handle family phone sharing (multiple students on one phone)
-        if (phoneMembers.length > 1 && !requestedStudentId) {
-          return NextResponse.json(
-            {
-              needsMemberSelection: true,
-              email: verifiedEmail,
-              members: phoneMembers.map((m) => ({
-                student_id: m.student_id,
-                displayName: getPublicReviewerName(m.name),
-                hasLinkedEmail: Boolean(m.email),
-              })),
-            },
-            { status: 409 }
-          );
-        }
-
-        const candidate = requestedStudentId
-          ? phoneMembers.find((m) => m.student_id === requestedStudentId)
-          : phoneMembers[0];
-
-        if (!candidate) {
-          await recordSharedFailedAttempt(linkRateKey, PIN_RATE_OPTS);
-          return NextResponse.json({ error: "Selected student record not found." }, { status: 404 });
-        }
-
-        if (candidate.email && candidate.email.toLowerCase().trim() !== verifiedEmail) {
-          await recordSharedFailedAttempt(linkRateKey, PIN_RATE_OPTS);
-          return NextResponse.json(
-            {
-              error:
-                "This membership is already linked to a different Google account. Ask your library reception desk to update it if needed.",
             },
             { status: 403 }
+          );
+        }
+
+        const { data: candidate, error: candErr } = await supabase
+          .from("members")
+          .select("student_id, name, phone, email, student_pin_updated_at")
+          .eq("library_id", library.id)
+          .eq("student_id", claim.studentId)
+          .maybeSingle();
+
+        if (candErr) throw candErr;
+        if (!candidate) {
+          return NextResponse.json({ error: "Student record not found." }, { status: 404 });
+        }
+
+        const currentFp = buildClaimFingerprint(candidate.student_pin_updated_at, candidate.email);
+        if (currentFp !== claim.fp) {
+          return NextResponse.json(
+            { error: "This activation link has already been used. Ask your desk for a new one if needed." },
+            { status: 410 }
           );
         }
 
@@ -209,7 +291,6 @@ export async function POST(
           .eq("student_id", candidate.student_id);
 
         if (updateErr) throw updateErr;
-        await resetSharedRateLimit(linkRateKey);
         matched = { ...candidate, email: verifiedEmail };
       } else {
         await supabase
@@ -242,7 +323,49 @@ export async function POST(
       return res;
     }
 
-    // ─── B. PHONE + PIN LOGIN (Optional fallback, ₹0 cost) ───
+    // ─── D. LINK GOOGLE EMAIL WHEN ALREADY SIGNED IN (e.g. via Phone + PIN) ───
+    if (action === "link_google_authenticated") {
+      const session = getStudentSession(req, slug);
+      if (!session) {
+        return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
+      }
+      if (!body.access_token) {
+        return NextResponse.json({ error: "Missing Google access token." }, { status: 400 });
+      }
+
+      const { data: userData, error: userErr } = await supabase.auth.getUser(body.access_token);
+      if (userErr || !userData?.user?.email) {
+        return NextResponse.json(
+          { error: userErr?.message || "Invalid or expired Google token." },
+          { status: 401 }
+        );
+      }
+
+      const verifiedEmail = userData.user.email.toLowerCase().trim();
+      const { error: updateErr } = await supabase
+        .from("members")
+        .update({ email: verifiedEmail })
+        .eq("library_id", session.libraryId)
+        .eq("student_id", session.studentId);
+
+      if (updateErr) throw updateErr;
+
+      const token = createStudentSessionToken({
+        libraryId: session.libraryId,
+        slug: session.slug,
+        studentId: session.studentId,
+        memberName: session.memberName,
+        phone: session.phone,
+        email: verifiedEmail,
+        authMethod: session.authMethod,
+      });
+
+      const res = NextResponse.json({ success: true, email: verifiedEmail });
+      setStudentSessionCookie(res, token);
+      return res;
+    }
+
+    // ─── E. PHONE + PIN LOGIN (₹0 cost, rate-limited) ───
     if (action === "pin_login") {
       const cleanPhone = normalizePhone10(body.phone || "");
       const rawPin = typeof body.pin === "string" ? body.pin.trim() : "";
@@ -291,10 +414,7 @@ export async function POST(
 
       if (!phoneMembers || phoneMembers.length === 0) {
         await recordSharedFailedAttempt(rateKey, PIN_RATE_OPTS);
-        return NextResponse.json(
-          { error: "Invalid mobile number or PIN." },
-          { status: 401 }
-        );
+        return NextResponse.json({ error: "Invalid mobile number or PIN." }, { status: 401 });
       }
 
       const membersWithPin = phoneMembers.filter((m) => Boolean(m.student_pin_hash));
@@ -302,7 +422,7 @@ export async function POST(
         return NextResponse.json(
           {
             error:
-              "No PIN has been set for this account yet. Sign in with Google or ask your library reception desk to set a 4–6 digit PIN for you.",
+              "Account not activated yet. Ask your library reception desk to send your personal WhatsApp activation link to set your PIN.",
           },
           { status: 401 }
         );

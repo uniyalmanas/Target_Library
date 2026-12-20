@@ -11,6 +11,9 @@ import {
   isValidStudentPin,
   getPublicReviewerName,
   safeRelativeRedirect,
+  buildClaimFingerprint,
+  createStudentClaimToken,
+  verifyStudentClaimToken,
 } from "@/lib/studentAuth";
 import { computeReviewSummary, isMissingSchemaError, type PublicLibraryReview } from "@/lib/reviews";
 
@@ -99,6 +102,45 @@ describe("studentAuth", () => {
     expect(safeRelativeRedirect("//evil.com", "/student")).toBe("/student");
     expect(safeRelativeRedirect("https://evil.com", "/student")).toBe("/student");
     expect(safeRelativeRedirect("/\\evil.com", "/student")).toBe("/student");
+  });
+
+  it("signs, verifies, and auto-invalidates single-use WhatsApp claim tokens", () => {
+    const fpInitial = buildClaimFingerprint(null, null);
+    const fpAfterPin = buildClaimFingerprint("2026-12-20T10:00:00Z", null);
+    const fpAfterEmail = buildClaimFingerprint(null, "rahul@gmail.com");
+    expect(fpInitial).not.toBe(fpAfterPin);
+    expect(fpInitial).not.toBe(fpAfterEmail);
+
+    const claimToken = createStudentClaimToken({
+      libraryId: "lib-1",
+      slug: "target-library",
+      studentId: 118,
+      fp: fpInitial,
+    });
+    const verified = verifyStudentClaimToken(claimToken);
+    expect(verified?.purpose).toBe("student_claim");
+    expect(verified?.studentId).toBe(118);
+    expect(verified?.fp).toBe(fpInitial);
+
+    // Tampered, expired, and wrong-purpose tokens rejected
+    expect(verifyStudentClaimToken(`${claimToken}x`)).toBeNull();
+    expect(
+      verifyStudentClaimToken(
+        createStudentClaimToken(
+          { libraryId: "lib-1", slug: "target-library", studentId: 118, fp: fpInitial },
+          -1000
+        )
+      )
+    ).toBeNull();
+    const sessionToken = createStudentSessionToken({
+      libraryId: "lib-1",
+      slug: "target-library",
+      studentId: 118,
+      memberName: "Rahul",
+      phone: "9876543210",
+      authMethod: "pin",
+    });
+    expect(verifyStudentClaimToken(sessionToken)).toBeNull();
   });
 });
 

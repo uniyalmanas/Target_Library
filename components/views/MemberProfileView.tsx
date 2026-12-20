@@ -36,6 +36,51 @@ export function MemberProfileContent({
   const [idError, setIdError] = useState<string | null>(null);
   const [idConflict, setIdConflict] = useState<{ student_id: number; name: string } | null>(null);
   const [idAvailable, setIdAvailable] = useState(false);
+  const [claimModal, setClaimModal] = useState<{
+    claimUrl: string;
+    whatsappUrl: string | null;
+    phone: string | null;
+  } | null>(null);
+  const [claimLoading, setClaimLoading] = useState(false);
+  const [claimCopied, setClaimCopied] = useState(false);
+  const [claimErr, setClaimErr] = useState<string | null>(null);
+
+  const handleGenerateClaimLink = async () => {
+    if (!data?.member) return;
+    setClaimLoading(true);
+    setClaimErr(null);
+    setClaimCopied(false);
+    try {
+      const s = getStoredSession();
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (s?.token) headers["Authorization"] = `Bearer ${s.token}`;
+      const activeSlug = tenantSlug || slugFromQuery || data?.library?.slug || s?.librarySlug || "target-library";
+      const res = await fetch(`/api/libraries/${encodeURIComponent(activeSlug)}/student/claim-link`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ student_id: data.member.student_id }),
+      });
+      const json = (await res.json()) as {
+        error?: string;
+        claimUrl?: string;
+        whatsappUrl?: string | null;
+        phone?: string | null;
+      };
+      if (!res.ok || !json.claimUrl) {
+        setClaimErr(json.error || "Could not create activation link.");
+        return;
+      }
+      setClaimModal({
+        claimUrl: json.claimUrl,
+        whatsappUrl: json.whatsappUrl ?? null,
+        phone: json.phone ?? null,
+      });
+    } catch {
+      setClaimErr("Network error while creating activation link.");
+    } finally {
+      setClaimLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (!editingId || !data?.member) {
@@ -226,7 +271,15 @@ export function MemberProfileContent({
             <span>&larr;</span> Back to Member Directory
           </Link>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={handleGenerateClaimLink}
+            disabled={claimLoading}
+            className="text-xs font-bold px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs transition cursor-pointer disabled:opacity-60"
+          >
+            {claimLoading ? "Creating Link..." : "WhatsApp Login Link"}
+          </button>
           <button
             type="button"
             onClick={() => setShowIdCardModal(true)}
@@ -241,6 +294,56 @@ export function MemberProfileContent({
           )}
         </div>
       </div>
+
+      {claimErr && (
+        <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-semibold">
+          {claimErr}
+        </div>
+      )}
+
+      {claimModal && (
+        <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-4 space-y-3">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-black text-foreground">
+                Student Activation Link Ready
+              </h3>
+              <p className="text-xs text-text-muted mt-0.5">
+                Send this private 1-time link to <strong className="text-foreground">{member.name}</strong>{claimModal.phone ? ` (+91 ${claimModal.phone})` : ""} so they can set their PIN and link their Gmail safely. Expires in 7 days.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setClaimModal(null)}
+              className="text-xs text-text-muted hover:text-foreground font-bold cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {claimModal.whatsappUrl && (
+              <a
+                href={claimModal.whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition"
+              >
+                Send on WhatsApp ↗
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard?.writeText(claimModal.claimUrl);
+                setClaimCopied(true);
+              }}
+              className="px-4 py-2 rounded-xl bg-card-bg border border-panel-border hover:border-foreground/25 text-xs font-bold text-foreground cursor-pointer"
+            >
+              {claimCopied ? "Copied!" : "Copy Private Link"}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Profile Header Card */}
       <div className="bg-panel-bg border border-panel-border rounded-2xl p-6 backdrop-blur-md shadow-xl flex justify-between items-center flex-wrap gap-4 relative overflow-hidden">

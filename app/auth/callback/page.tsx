@@ -15,29 +15,18 @@ function safeRelativeRedirect(raw?: string | null, fallback: string = "/"): stri
   return trimmed;
 }
 
-interface StudentMemberOption {
-  student_id: number;
-  displayName: string;
-  hasLinkedEmail: boolean;
-}
-
 function AuthCallbackContent() {
   const searchParams = useSearchParams();
   const nextUrl = searchParams.get("next");
   const targetSlug = searchParams.get("slug") || "";
   const authMode = searchParams.get("mode") || "";
-  const isStudentMode = authMode === "student";
+  const claimToken = searchParams.get("claim") || "";
+  const isStudentMode = authMode === "student" || authMode === "student_link";
 
-  const [status, setStatus] = useState<"processing" | "error" | "success" | "needs_link">("processing");
+  const [status, setStatus] = useState<"processing" | "error" | "success">("processing");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [userRole, setUserRole] = useState<string>(isStudentMode ? "student" : "superadmin");
   const [destinationUrl, setDestinationUrl] = useState<string>(isStudentMode ? "/student" : "/superadmin");
-  const [pendingToken, setPendingToken] = useState<string | null>(null);
-  const [googleEmail, setGoogleEmail] = useState<string>("");
-  const [linkPhone, setLinkPhone] = useState<string>("");
-  const [memberOptions, setMemberOptions] = useState<StudentMemberOption[]>([]);
-  const [linking, setLinking] = useState<boolean>(false);
-  const [linkError, setLinkError] = useState<string | null>(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -45,7 +34,6 @@ function AuthCallbackContent() {
 
     async function handleAuth() {
       try {
-        // 0. Direct URL Hash Extraction for Instant Login
         if (typeof window !== "undefined" && window.location.hash.includes("access_token")) {
           const hashParams = new URLSearchParams(window.location.hash.substring(1));
           const directToken = hashParams.get("access_token");
@@ -55,15 +43,14 @@ function AuthCallbackContent() {
           }
         }
 
-        // 1. Retrieve the active Supabase session (handles PKCE code or hash exchange in browser)
-        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        const {
+          data: { session },
+          error: sessionError,
+        } = await supabase.auth.getSession();
 
-        if (sessionError) {
-          throw sessionError;
-        }
+        if (sessionError) throw sessionError;
 
         if (!session?.access_token) {
-          // Listen for onAuthStateChange in case session is still resolving
           const { data: authListener } = supabase.auth.onAuthStateChange(async (_event, currentSession) => {
             if (currentSession?.access_token && isMounted && !resolved) {
               authListener.subscription.unsubscribe();
@@ -71,7 +58,6 @@ function AuthCallbackContent() {
             }
           });
 
-          // Timeout after 10 seconds if no session received
           setTimeout(() => {
             if (isMounted && !resolved) {
               setStatus("error");
@@ -82,47 +68,36 @@ function AuthCallbackContent() {
         }
 
         await verifyWithBackend(session.access_token);
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (isMounted) {
           resolved = true;
           setStatus("error");
-          setErrorMessage(err.message || "Failed to complete Google authentication.");
+          setErrorMessage(err instanceof Error ? err.message : "Failed to complete Google authentication.");
         }
       }
     }
 
-    async function verifyStudentWithBackend(accessToken: string, phone?: string, studentId?: number) {
+    async function verifyStudentWithBackend(accessToken: string) {
       if (!targetSlug) {
         setStatus("error");
         setErrorMessage("Missing library identifier for student sign-in.");
         return;
       }
       try {
+        const action = authMode === "student_link" ? "link_google_authenticated" : "google_login";
         const res = await fetch(`/api/libraries/${encodeURIComponent(targetSlug)}/student/auth`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            action: "google_login",
+            action,
             access_token: accessToken,
-            phone: phone || undefined,
-            student_id: studentId || undefined,
+            claim_token: claimToken || undefined,
           }),
         });
-        const data = await res.json();
-
-        if (data.needsPhoneLink || data.needsMemberSelection) {
-          if (isMounted) {
-            setPendingToken(accessToken);
-            setGoogleEmail(data.email || "");
-            setMemberOptions(Array.isArray(data.members) ? data.members : []);
-            setLinkError(data.needsPhoneLink && phone ? data.error || null : null);
-            setStatus("needs_link");
-          }
-          return;
-        }
+        const data = (await res.json()) as { error?: string };
 
         if (!res.ok) {
-          throw new Error(data.error || "Unable to sign in to your student account.");
+          throw new Error(data.error || "Unable to verify your student Google account.");
         }
 
         if (isMounted) {
@@ -170,7 +145,6 @@ function AuthCallbackContent() {
           setUserRole(data.user.role);
           const resolvedSlug = data.user.slug || targetSlug || "target-library";
 
-          // Sync client-side session state
           if (isSuper) {
             setSuperAdminMasterSession(true);
             if (typeof window !== "undefined") {
@@ -199,7 +173,6 @@ function AuthCallbackContent() {
             window.dispatchEvent(new Event("auth-changed"));
           }
 
-          // Determine final redirect URL
           const destination =
             nextUrl && nextUrl !== "/login"
               ? nextUrl
@@ -210,15 +183,14 @@ function AuthCallbackContent() {
           setDestinationUrl(destination);
           setStatus("success");
 
-          // Immediate redirect with zero delay
           if (typeof window !== "undefined") {
             window.location.replace(destination);
           }
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (isMounted) {
           setStatus("error");
-          setErrorMessage(err.message || "Google authorization failed.");
+          setErrorMessage(err instanceof Error ? err.message : "Google authorization failed.");
         }
       }
     }
@@ -228,51 +200,7 @@ function AuthCallbackContent() {
     return () => {
       isMounted = false;
     };
-  }, [nextUrl, targetSlug, isStudentMode]);
-
-  const handleLinkSubmit = async (e: React.FormEvent, chosenStudentId?: number) => {
-    e.preventDefault();
-    if (!pendingToken || !targetSlug) return;
-    const cleanPhone = linkPhone.replace(/\D/g, "").slice(-10);
-    if (cleanPhone.length !== 10) {
-      setLinkError("Please enter your registered 10-digit mobile number.");
-      return;
-    }
-    setLinking(true);
-    setLinkError(null);
-    try {
-      const res = await fetch(`/api/libraries/${encodeURIComponent(targetSlug)}/student/auth`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "google_login",
-          access_token: pendingToken,
-          phone: cleanPhone,
-          student_id: chosenStudentId,
-        }),
-      });
-      const data = await res.json();
-      if (data.needsMemberSelection) {
-        setMemberOptions(Array.isArray(data.members) ? data.members : []);
-        return;
-      }
-      if (!res.ok) {
-        setLinkError(data.error || "Could not link this mobile number.");
-        return;
-      }
-      const safeDest = safeRelativeRedirect(nextUrl, `/l/${encodeURIComponent(targetSlug)}/student`);
-      setUserRole("student");
-      setDestinationUrl(safeDest);
-      setStatus("success");
-      if (typeof window !== "undefined") {
-        window.location.replace(safeDest);
-      }
-    } catch (err: unknown) {
-      setLinkError(err instanceof Error ? err.message : "Network error while linking account.");
-    } finally {
-      setLinking(false);
-    }
-  };
+  }, [nextUrl, targetSlug, authMode, claimToken, isStudentMode]);
 
   return (
     <div className="min-h-screen bg-neutral-950 text-white flex flex-col items-center justify-center p-4">
@@ -281,8 +209,8 @@ function AuthCallbackContent() {
           <>
             <div className="w-16 h-16 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center mx-auto animate-pulse">
               <svg className="w-8 h-8 animate-spin" viewBox="0 0 24 24" fill="none">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
               </svg>
             </div>
             <div>
@@ -290,76 +218,10 @@ function AuthCallbackContent() {
                 Verifying Google Credentials
               </h1>
               <p className="text-xs text-neutral-400 mt-2 leading-relaxed">
-                Confirming authorization with Supabase and signing in to your library portal...
+                Confirming your account securely...
               </p>
             </div>
           </>
-        )}
-
-        {status === "needs_link" && (
-          <div className="space-y-4 text-left">
-            <div className="text-center space-y-1.5">
-              <div className="w-14 h-14 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center text-2xl mx-auto">
-                🔗
-              </div>
-              <h1 className="text-lg font-black tracking-tight text-white">
-                Link Your Student Account
-              </h1>
-              <p className="text-xs text-neutral-400 leading-relaxed">
-                Signed in as <span className="text-neutral-200 font-semibold">{googleEmail}</span>.
-                {memberOptions.length > 0
-                  ? " Select which student profile belongs to you:"
-                  : " Enter your registered 10-digit mobile number once to connect your seat & receipts."}
-              </p>
-            </div>
-
-            {linkError && (
-              <div className="p-3 rounded-xl bg-rose-950/50 border border-rose-800/60 text-rose-200 text-xs leading-relaxed">
-                {linkError}
-              </div>
-            )}
-
-            {memberOptions.length > 0 ? (
-              <div className="space-y-2">
-                {memberOptions.map((m) => (
-                  <button
-                    key={m.student_id}
-                    type="button"
-                    disabled={linking}
-                    onClick={(e) => handleLinkSubmit(e, m.student_id)}
-                    className="w-full py-3 px-4 rounded-xl bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-white text-xs font-bold flex items-center justify-between cursor-pointer disabled:opacity-50"
-                  >
-                    <span>
-                      {m.displayName} <span className="text-neutral-400 font-mono">#{m.student_id}</span>
-                    </span>
-                    <span className="text-emerald-400">
-                      {m.hasLinkedEmail ? "Linked" : "Link →"}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <form onSubmit={(e) => handleLinkSubmit(e)} className="space-y-3">
-                <input
-                  type="tel"
-                  inputMode="numeric"
-                  maxLength={10}
-                  placeholder="10-digit registered mobile"
-                  value={linkPhone}
-                  onChange={(e) => setLinkPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
-                  required
-                  className="w-full rounded-xl bg-neutral-950 border border-neutral-700 px-4 py-3 text-center text-sm font-mono tracking-widest text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                />
-                <button
-                  type="submit"
-                  disabled={linking}
-                  className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold cursor-pointer disabled:opacity-50"
-                >
-                  {linking ? "Linking Account..." : "Verify & Open My Account →"}
-                </button>
-              </form>
-            )}
-          </div>
         )}
 
         {status === "success" && (
@@ -370,7 +232,9 @@ function AuthCallbackContent() {
             <div>
               <h1 className="text-xl font-bold tracking-tight text-emerald-300">
                 {userRole === "student"
-                  ? "Student Verified!"
+                  ? authMode === "student_link"
+                    ? "Gmail Linked!"
+                    : "Student Verified!"
                   : userRole === "superadmin"
                   ? "SuperAdmin Verified!"
                   : "Owner Verified!"}
@@ -388,7 +252,8 @@ function AuthCallbackContent() {
                   ? "Open My Student Account"
                   : userRole === "superadmin"
                   ? "Open Console Now"
-                  : "Open Library Dashboard"} &rarr;
+                  : "Open Library Dashboard"}{" "}
+                &rarr;
               </a>
             </div>
           </>
@@ -400,7 +265,9 @@ function AuthCallbackContent() {
               ⚠️
             </div>
             <div className="space-y-2">
-              <h1 className="text-xl font-bold tracking-tight text-rose-300">Access Denied</h1>
+              <h1 className="text-xl font-bold tracking-tight text-rose-300">
+                {isStudentMode ? "Account Not Linked Yet" : "Access Denied"}
+              </h1>
               <p className="text-xs text-neutral-300 bg-rose-950/40 border border-rose-900/50 p-3.5 rounded-xl leading-relaxed text-left">
                 {errorMessage}
               </p>
