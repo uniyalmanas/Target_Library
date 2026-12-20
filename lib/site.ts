@@ -15,4 +15,4 @@ export function whatsappLink(message: string) {
 }
 
 export const SITE_DESCRIPTION =
-  "KaroPadhai (Karo Padhai) is the Indian study library management app for self-study halls and reading rooms — live seat matrix, 0% Soundbox UPI fees, receipts, staff roles, and WhatsApp reminders.";
+  "KaroPadhai (Karo Padhai) is India's study library management app — live seat matrix, 0% Soundbox UPI fees, receipts, staff roles & WhatsApp reminders.";

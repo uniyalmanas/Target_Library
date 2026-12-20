@@ -2,9 +2,19 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import PublicLibrarySite from "@/components/PublicLibrarySite";
 import { findLibraryBySlug, getLibrarySettings, DEFAULT_SHIFTS } from "@/lib/tenant";
-import { getLibraryPublicUrl, isHiddenDirectorySlug } from "@/lib/directory";
+import { getLibraryPublicUrl, isHiddenDirectorySlug, normalizeCity } from "@/lib/directory";
 import { sortShiftsChronologically } from "@/lib/shifts";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
+
+function formatCityDisplay(raw?: string | null): string {
+  if (!raw || !raw.trim()) return "India";
+  const cleaned = raw
+    .split(",")
+    .map((part) => part.replace(/\s+/g, " ").trim())
+    .filter(Boolean)
+    .join(", ");
+  return cleaned || "India";
+}
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -26,7 +36,7 @@ export async function generateMetadata({
 
   const settings = await getLibrarySettings(library.id);
   const config = settings?.website_config || {};
-  const city = library.city || "India";
+  const city = formatCityDisplay(library.city);
   const totalSeats = settings?.total_seats || 50;
   const shifts = sortShiftsChronologically(
     settings?.shifts_config && settings.shifts_config.length > 0
@@ -105,7 +115,7 @@ export default async function LibraryPublicWebsitePage({
 
   const settings = await getLibrarySettings(library.id);
   const config = settings?.website_config || {};
-  const city = library.city || "India";
+  const city = formatCityDisplay(library.city);
 
   const shifts = sortShiftsChronologically(
     settings?.shifts_config && settings.shifts_config.length > 0
@@ -132,7 +142,7 @@ export default async function LibraryPublicWebsitePage({
     address: {
       "@type": "PostalAddress",
       streetAddress: library.address || undefined,
-      addressLocality: city,
+      addressLocality: normalizeCity(library.city)?.name || city,
       addressCountry: "IN",
     },
     image:

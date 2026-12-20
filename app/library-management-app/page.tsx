@@ -5,7 +5,7 @@ import { SITE_NAME, SITE_URL } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Best Indian Study Library Management App (0% UPI Fees)",
   description:
-    "KaroPadhai (Karo Padhai) is the Indian library app built for self-study halls and reading rooms. Compare paper registers vs. generic apps vs. KaroPadhai: live seat matrix, double shifts, 0% Soundbox UPI, staff roles, receipts, and WhatsApp reminders.",
+    "Compare paper registers vs. KaroPadhai (Karo Padhai): live seat matrix, double shifts, 0% Soundbox UPI, fee receipts, staff roles & WhatsApp reminders.",
   keywords: [
     "Indian library app",
     "study library management app India",

@@ -5,7 +5,7 @@ import { SITE_NAME, SITE_URL } from "@/lib/site";
 export const metadata: Metadata = {
   title: "All Features — Seat Matrix, Fee Collection, Staff & WhatsApp",
   description:
-    "Explore every feature inside KaroPadhai (Karo Padhai): live seat dashboard, money management, expenses & net profit, members list, joined/left this month, overdue & late-fee tracker, fee receipts, staff roles, audit logs, WhatsApp reminders, and Door QR.",
+    "Explore KaroPadhai features: seat matrix, fee collection, late-fee tracker, joined/left reports, receipts, expenses P&L, staff roles & WhatsApp reminders.",
   keywords: [
     "KaroPadhai features",
     "Karo Padhai features",

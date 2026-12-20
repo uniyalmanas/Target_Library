@@ -113,4 +113,41 @@ describe("middleware domain routing", () => {
       "https://students.karopadhai.com/l/students-library/site"
     );
   });
+
+  it("sets X-Robots-Tag noindex, nofollow on private platform, tenant, and subdomain routes", async () => {
+    const { middleware } = await import("@/middleware");
+    const privateCases: Array<[string, string]> = [
+      ["https://www.karopadhai.com/superadmin", "www.karopadhai.com"],
+      ["https://www.karopadhai.com/l/target-library", "www.karopadhai.com"],
+      ["https://www.karopadhai.com/l/target-library/settings", "www.karopadhai.com"],
+      ["https://www.karopadhai.com/l/target-library/print", "www.karopadhai.com"],
+      ["https://www.karopadhai.com/l/target-library/members", "www.karopadhai.com"],
+      ["https://www.karopadhai.com/members", "www.karopadhai.com"],
+      ["https://www.karopadhai.com/receipts/abc123", "www.karopadhai.com"],
+      ["https://target.karopadhai.com/desk", "target.karopadhai.com"],
+      ["https://target.karopadhai.com/settings", "target.karopadhai.com"],
+      ["https://target.karopadhai.com/members", "target.karopadhai.com"],
+    ];
+
+    for (const [url, host] of privateCases) {
+      const res = await middleware(makeReq(url, host));
+      expect(res.headers.get("X-Robots-Tag"), url).toBe("noindex, nofollow");
+    }
+  });
+
+  it("does not set X-Robots-Tag noindex on public platform or library site routes", async () => {
+    const { middleware } = await import("@/middleware");
+    const publicCases: Array<[string, string]> = [
+      ["https://www.karopadhai.com/", "www.karopadhai.com"],
+      ["https://www.karopadhai.com/libraries/dehradun", "www.karopadhai.com"],
+      ["https://www.karopadhai.com/l/target-library/site", "www.karopadhai.com"],
+      ["https://target.karopadhai.com/", "target.karopadhai.com"],
+      ["https://target.karopadhai.com/site", "target.karopadhai.com"],
+    ];
+
+    for (const [url, host] of publicCases) {
+      const res = await middleware(makeReq(url, host));
+      expect(res.headers.get("X-Robots-Tag"), url).toBeNull();
+    }
+  });
 });

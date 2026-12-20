@@ -102,6 +102,41 @@ async function resolveDynamicTenantSlug(
   return null;
 }
 
+const PRIVATE_GLOBAL_PREFIXES = [
+  "/superadmin",
+  "/export-cache",
+  "/import",
+  "/auth",
+  "/receipts",
+  "/members",
+  "/collections",
+  "/due-fees",
+  "/expenses",
+  "/new-receipt",
+  "/dashboard",
+  "/desk",
+];
+
+const TENANT_DESK_RE = /^\/l\/[^/]+\/?$/;
+const TENANT_PRIVATE_SUB_RE =
+  /^\/l\/[^/]+\/(collections|dashboard|due-fees|expenses|join|logs|members|new-receipt|print|settings|student|website)(\/|$)/;
+
+function isPrivatePath(pathname: string): boolean {
+  if (
+    PRIVATE_GLOBAL_PREFIXES.some(
+      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+    )
+  ) {
+    return true;
+  }
+  return TENANT_DESK_RE.test(pathname) || TENANT_PRIVATE_SUB_RE.test(pathname);
+}
+
+function withNoIndex(res: NextResponse): NextResponse {
+  res.headers.set("X-Robots-Tag", "noindex, nofollow");
+  return res;
+}
+
 export async function middleware(req: NextRequest) {
   const url = req.nextUrl;
   const pathname = url.pathname;
@@ -115,7 +150,8 @@ export async function middleware(req: NextRequest) {
     pathname === "/sitemap.xml" ||
     pathname === "/manifest.webmanifest"
   ) {
-    return NextResponse.next();
+    const res = NextResponse.next();
+    return isPrivatePath(pathname) ? withNoIndex(res) : res;
   }
 
   let matchedSlug: string | null = null;
@@ -164,13 +200,15 @@ export async function middleware(req: NextRequest) {
 
     // "/desk" opens the library's Staff/Owner Desk
     if (pathname === "/desk") {
-      return NextResponse.rewrite(new URL(`/l/${matchedSlug}`, req.url));
+      return withNoIndex(NextResponse.rewrite(new URL(`/l/${matchedSlug}`, req.url)));
     }
 
     // If sub-features (e.g. /join, /print, /student, /settings, /site, /website)
     const tenantSubRoutes = ["/join", "/print", "/student", "/settings", "/site", "/website"];
     if (tenantSubRoutes.some((r) => pathname === r || pathname.startsWith(`${r}/`))) {
-      return NextResponse.rewrite(new URL(`/l/${matchedSlug}${pathname}`, req.url));
+      const targetPath = `/l/${matchedSlug}${pathname}`;
+      const res = NextResponse.rewrite(new URL(targetPath, req.url));
+      return isPrivatePath(targetPath) ? withNoIndex(res) : res;
     }
 
     // For multi-tenant global pages (/members, /collections, /due-fees, /expenses)
@@ -180,9 +218,10 @@ export async function middleware(req: NextRequest) {
       if (!newUrl.searchParams.has("slug")) {
         newUrl.searchParams.set("slug", matchedSlug);
       }
-      return NextResponse.rewrite(newUrl);
+      return withNoIndex(NextResponse.rewrite(newUrl));
     }
   }
 
-  return NextResponse.next();
+  const res = NextResponse.next();
+  return isPrivatePath(pathname) ? withNoIndex(res) : res;
 }
