@@ -5,7 +5,18 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: "*",
-      allow: ["/", "/l/*/site", "/login", "/signup", "/contact", "/terms", "/privacy", "/refund"],
+      allow: [
+        "/",
+        "/library-management-app",
+        "/features",
+        "/l/*/site",
+        "/login",
+        "/signup",
+        "/contact",
+        "/terms",
+        "/privacy",
+        "/refund",
+      ],
       disallow: ["/api/", "/superadmin", "/export-cache", "/l/*/settings", "/l/*/print"],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,

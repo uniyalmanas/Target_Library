@@ -259,7 +259,7 @@ export default function SaaSMarketingLandingPage() {
           <div className="lg:col-span-6 space-y-7 text-center lg:text-left">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-card-bg border border-panel-border shadow-2xs text-xs font-bold text-text-muted">
               <span className="w-2 h-2 rounded-full bg-emerald-500" aria-hidden="true" />
-              <span>Built for Indian self-study libraries</span>
+              <span>Karo Padhai • India&apos;s Study Library App</span>
             </div>
 
             <h1
@@ -273,7 +273,7 @@ export default function SaaSMarketingLandingPage() {
             </h1>
 
             <p className="text-pretty text-base sm:text-lg text-text-muted max-w-xl mx-auto lg:mx-0 leading-relaxed">
-              Manage double-shift seats with zero clashes, collect fees straight to your{" "}
+              The Indian study library management app for reading rooms. Track double-shift seats with zero clashes, collect fees via{" "}
               <strong className="text-foreground font-semibold">0% Soundbox UPI</strong>, launch your own branded library website, and send digital passes on WhatsApp.
             </p>
 
@@ -1144,9 +1144,10 @@ export default function SaaSMarketingLandingPage() {
             <div className="space-y-3">
               <h4 className="font-black text-foreground uppercase tracking-[0.14em] text-[10px]">Product</h4>
               <ul className="space-y-2.5">
+                <li><Link href="/library-management-app" className="hover:text-foreground transition">Indian Library App</Link></li>
+                <li><Link href="/features" className="hover:text-foreground transition">All Features</Link></li>
                 <li><a href="#interactive-demo" className="hover:text-foreground transition">Seat Matrix Simulator</a></li>
                 <li><a href="#showcase" className="hover:text-foreground transition">Product Tour</a></li>
-                <li><a href="#features" className="hover:text-foreground transition">Features</a></li>
                 <li><a href="#directory" className="hover:text-foreground transition">Find Libraries</a></li>
                 <li><Link href="/l/demo-library" className="hover:text-foreground transition text-rose-600 dark:text-rose-400 font-bold">Live Demo Desk</Link></li>
               </ul>

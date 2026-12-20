@@ -408,12 +408,29 @@ export function ProductShowcaseSection() {
 }
 
 export function FaqSection() {
+  const faqSchema = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: FAQS.map((item) => ({
+      "@type": "Question",
+      name: item.q,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: item.a,
+      },
+    })),
+  };
+
   return (
     <section
       id="faq"
       aria-labelledby="faq-heading"
       className="mwg-accordion py-20 sm:py-24 px-4 md:px-8 max-w-4xl mx-auto"
     >
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
+      />
       <div className="text-center space-y-3 mb-12">
         <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-rose-600 dark:text-rose-400">
           Common Questions

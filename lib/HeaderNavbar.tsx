@@ -159,6 +159,8 @@ function HeaderNavbarContent() {
   // Exclude navbar from public landing, login, registration, and isolated student/public site views
   const isExcluded =
     pathname === "/" ||
+    pathname === "/library-management-app" ||
+    pathname === "/features" ||
     pathname === "/login" ||
     pathname === "/signup" ||
     pathname.startsWith("/superadmin") ||
