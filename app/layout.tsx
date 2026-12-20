@@ -42,9 +42,6 @@ export const metadata: Metadata = {
     "library attendance and receipts",
     "multi-shift seat booking software",
   ],
-  alternates: {
-    canonical: "/",
-  },
   robots: {
     index: true,
     follow: true,

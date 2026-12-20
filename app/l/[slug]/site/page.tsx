@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import PublicLibrarySite from "@/components/PublicLibrarySite";
-import { getLibraryBySlug, getLibrarySettings, DEFAULT_SHIFTS } from "@/lib/tenant";
+import { findLibraryBySlug, getLibrarySettings, DEFAULT_SHIFTS } from "@/lib/tenant";
+import { getLibraryPublicUrl, isHiddenDirectorySlug } from "@/lib/directory";
 import { sortShiftsChronologically } from "@/lib/shifts";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 
@@ -13,7 +15,15 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const library = await getLibraryBySlug(slug);
+  const library = await findLibraryBySlug(slug);
+
+  if (!library) {
+    return {
+      title: "Library Not Found",
+      robots: { index: false, follow: false },
+    };
+  }
+
   const settings = await getLibrarySettings(library.id);
   const config = settings?.website_config || {};
   const city = library.city || "India";
@@ -25,18 +35,21 @@ export async function generateMetadata({
   );
   const prices = shifts
     .map((s) => Number(s.base_price || 0))
-    .filter((n) => n > 0);
-  const minPrice = prices.length > 0 ? Math.min(...prices) : 600;
+    .filter((n) => Number.isFinite(n) && n > 0);
+  const minPrice = prices.length > 0 ? Math.min(...prices) : null;
 
   const title = `${library.name} — Study Library in ${city}`;
   const description =
     config.tagline?.trim() ||
-    `${library.name} in ${city}: ${totalSeats}+ study seats, flexible shifts starting at ₹${minPrice}/month, quiet AC hall & online seat admission. Book your desk today.`;
-  const canonicalPath = `/l/${encodeURIComponent(library.slug)}/site`;
+    `${library.name} in ${city}: ${totalSeats}+ study seats${
+      minPrice ? `, flexible shifts starting at ₹${minPrice}/month` : ", flexible shifts"
+    }, quiet AC hall & online seat admission. Book your desk today.`;
+  const publicUrl = getLibraryPublicUrl(library);
   const ogImage =
     config.hero_image?.trim() && !config.hero_image.startsWith("data:")
       ? config.hero_image.trim()
       : "/images/hero-modern-hall.jpg";
+  const shouldNoIndex = isHiddenDirectorySlug(library.slug);
 
   return {
     title,
@@ -50,12 +63,13 @@ export async function generateMetadata({
       SITE_NAME,
     ],
     alternates: {
-      canonical: canonicalPath,
+      canonical: publicUrl,
     },
+    ...(shouldNoIndex ? { robots: { index: false, follow: false } } : {}),
     openGraph: {
       title: `${title} | ${SITE_NAME}`,
       description,
-      url: `${SITE_URL}${canonicalPath}`,
+      url: publicUrl,
       siteName: library.name,
       locale: "en_IN",
       type: "website",
@@ -83,7 +97,12 @@ export default async function LibraryPublicWebsitePage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const library = await getLibraryBySlug(slug);
+  const library = await findLibraryBySlug(slug);
+
+  if (!library) {
+    notFound();
+  }
+
   const settings = await getLibrarySettings(library.id);
   const config = settings?.website_config || {};
   const city = library.city || "India";
@@ -96,16 +115,16 @@ export default async function LibraryPublicWebsitePage({
 
   const prices = shifts
     .map((s) => Number(s.base_price || 0))
-    .filter((n) => n > 0);
+    .filter((n) => Number.isFinite(n) && n > 0);
   const minPrice = prices.length > 0 ? Math.min(...prices) : null;
   const maxPrice = prices.length > 0 ? Math.max(...prices) : null;
-  const canonicalUrl = `${SITE_URL}/l/${encodeURIComponent(library.slug)}/site`;
+  const publicUrl = getLibraryPublicUrl(library);
 
   const jsonLd: Record<string, unknown> = {
     "@context": "https://schema.org",
     "@type": "Library",
     name: library.name,
-    url: canonicalUrl,
+    url: publicUrl,
     description:
       config.about?.trim() ||
       config.tagline?.trim() ||

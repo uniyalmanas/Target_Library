@@ -5,6 +5,7 @@ import { SITE_NAME, SUPPORT_EMAIL } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Refund & Cancellation Policy",
   description: `${SITE_NAME} refund and cancellation policy.`,
+  alternates: { canonical: "/refund" },
 };
 
 export default function RefundPage() {

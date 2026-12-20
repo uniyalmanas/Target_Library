@@ -34,10 +34,12 @@ export async function generateMetadata({
   const prices = bucket.libraries
     .map((l) => getLibraryMinPrice(l))
     .filter((p): p is number => typeof p === "number" && p > 0);
-  const minPrice = prices.length > 0 ? Math.min(...prices) : 600;
+  const minPrice = prices.length > 0 ? Math.min(...prices) : null;
   const count = bucket.libraries.length;
   const title = `Best Study Libraries & Reading Rooms in ${bucket.name} (${count}+)`;
-  const description = `Compare ${count} verified self-study ${count === 1 ? "library" : "libraries"} and reading rooms in ${bucket.name} on KaroPadhai (Karo Padhai). Monthly fees starting from ₹${minPrice}, flexible shifts, AC halls, and online seat booking.`;
+  const description = `Compare ${count} verified self-study ${count === 1 ? "library" : "libraries"} and reading rooms in ${bucket.name} on KaroPadhai (Karo Padhai).${
+    minPrice ? ` Monthly fees starting from ₹${minPrice},` : ""
+  } flexible shifts, AC halls, and online seat booking.`;
 
   return {
     title,

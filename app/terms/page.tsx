@@ -5,6 +5,7 @@ import { SITE_NAME, SUPPORT_EMAIL } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Terms of Service",
   description: `${SITE_NAME} terms of service for library owners and staff.`,
+  alternates: { canonical: "/terms" },
 };
 
 export default function TermsPage() {

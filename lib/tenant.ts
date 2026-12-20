@@ -160,6 +160,28 @@ export function invalidateTenantCache(slug?: string, libraryId?: string) {
  * - If target-library or default: returns FALLBACK_TARGET_LIBRARY
  * - If isolated tenant: returns DB record, or tenant fallback with logo_url: null (never /lib-logo.png)
  */
+export async function findLibraryBySlug(slug: string): Promise<Library | null> {
+  if (!slug || !slug.trim()) return null;
+  if (isDemoSlug(slug)) return DEMO_LIBRARY;
+
+  const normalized = slug.toLowerCase().trim();
+  try {
+    const { data, error } = await supabase
+      .from("libraries")
+      .select("*")
+      .eq("slug", normalized)
+      .maybeSingle();
+
+    if (error || !data) {
+      return normalized === DEFAULT_LIBRARY_SLUG ? FALLBACK_TARGET_LIBRARY : null;
+    }
+
+    return data as Library;
+  } catch {
+    return normalized === DEFAULT_LIBRARY_SLUG ? FALLBACK_TARGET_LIBRARY : null;
+  }
+}
+
 export async function getLibraryBySlug(slug: string = DEFAULT_LIBRARY_SLUG): Promise<Library> {
   if (isDemoSlug(slug)) {
     return DEMO_LIBRARY;

@@ -12,7 +12,6 @@ export default function robots(): MetadataRoute.Robots {
         "/library-management-app",
         "/features",
         "/l/*/site",
-        "/login",
         "/signup",
         "/contact",
         "/terms",
