@@ -299,6 +299,7 @@ Open [http://localhost:3000](http://localhost:3000) to view the SaaS landing pag
 - **Target Library Desk**: [http://localhost:3000/l/target-library](http://localhost:3000/l/target-library)
 - **Testing Tenant Desk**: [http://localhost:3000/l/testing-library-1](http://localhost:3000/l/testing-library-1)
 - **Super Admin Founder Panel**: [http://localhost:3000/superadmin](http://localhost:3000/superadmin)
+- I bought a proper working domain name - karopadhai.com
 
 ---
 
