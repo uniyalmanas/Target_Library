@@ -890,6 +890,13 @@ export default function SaaSMarketingLandingPage() {
                     <span className="block text-xs text-text-muted mt-0.5 leading-relaxed">Branded <code className="font-mono text-[11px]">*.karopadhai.com</code> website, printable A4 door posters, counter tent cards, Wi-Fi QR stickers, rules posters, bulk register import &amp; JSON/CSV backups.</span>
                   </div>
                 </li>
+                <li className="flex items-start gap-2.5">
+                  <span className="mt-1 w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0" aria-hidden="true" />
+                  <div>
+                    <strong className="font-bold text-foreground">Free AI Study Hub for Students</strong>
+                    <span className="block text-xs text-text-muted mt-0.5 leading-relaxed">Every member gets an AI Study Hub inside <code className="font-mono text-[11px]">/student</code> with UPSC, SSC, NEET, JEE &amp; CA practice quizzes, AI doubt solver, focus timer, study streaks &amp; library leaderboard.</span>
+                  </div>
+                </li>
               </ul>
             </div>
           </div>

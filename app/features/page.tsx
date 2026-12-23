@@ -63,6 +63,7 @@ const FEATURE_GROUPS = [
       ["Immutable Audit Logs", "Every receipt edit, seat vacate, deletion, and ID change is logged for accountability."],
       ["WhatsApp Reminders & Batch Queue", "Send unlimited ₹0 renewal reminders straight from your own WhatsApp number using the Remind Queue launcher."],
       ["Door QR, Branded Subdomains & Print Studio", "Entrance self-admission QR with soundbox UTR & audio chime, free *.karopadhai.com website, A4 door posters, tent cards, Wi-Fi QR stickers, and Excel/JSON backups."],
+      ["AI Study Hub for Competitive Exams", "Included free for every library student: UPSC, SSC, NEET, JEE & CA PYQ-style practice quizzes, AI doubt solver, focus timer, weak-topic tracker, and 7-day library leaderboard."],
     ],
   },
 ];

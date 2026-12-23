@@ -793,7 +793,7 @@ export default function PublicLibrarySite({
                   <span className="w-5 h-5 rounded-full bg-white/15 flex items-center justify-center shrink-0">
                     <IconCheck className="w-3 h-3 text-emerald-300" />
                   </span>
-                  <span>Digital fee receipts &amp; live Student Portal</span>
+                  <span>Digital fee receipts, Student Portal &amp; Free AI Study Hub</span>
                 </div>
               </div>
 
