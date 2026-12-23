@@ -1,0 +1,255 @@
+import { NextResponse } from "next/server";
+import { GoogleGenAI } from "@google/genai";
+import { checkRateLimit, getClientIp, recordFailedAttempt } from "@/lib/rateLimit";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 30;
+
+const HINGLISH_OVERVIEW_SCRIPT =
+  "Namaste! KaroPadhai mein aapka swagat hai — India ka apna study library management app. " +
+  "Ab register aur Excel ki tension chhodiye. KaroPadhai pe aap apni library ki har seat ka live matrix dekh sakte hain, " +
+  "morning aur evening double-shift bina clash ke manage kar sakte hain, aur zero percent Soundbox UPI QR se fees collect karke turant digital receipt de sakte hain. " +
+  "Saath hi unlimited zero-rupee WhatsApp fee reminders, Door QR self-admission, expenses aur real net profit tracker, " +
+  "aur aapki library ki apni branded website aur students ke liye free AI Study Hub bhi milta hai. " +
+  "Aaj hi 21-day free trial shuru karein!";
+
+function pcmL16ToWav(pcmBuffer: Buffer, sampleRate = 24000, channels = 1): Buffer {
+  const byteRate = sampleRate * channels * 2;
+  const blockAlign = channels * 2;
+  const header = Buffer.alloc(44);
+  header.write("RIFF", 0);
+  header.writeUInt32LE(36 + pcmBuffer.length, 4);
+  header.write("WAVE", 8);
+  header.write("fmt ", 12);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(channels, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(byteRate, 28);
+  header.writeUInt16LE(blockAlign, 32);
+  header.writeUInt16LE(16, 34);
+  header.write("data", 36);
+  header.writeUInt32LE(pcmBuffer.length, 40);
+  return Buffer.concat([header, pcmBuffer]);
+}
+
+function buildDeterministicHinglishGuideReply(question: string): string {
+  const q = question.toLowerCase();
+  if (q.includes("admit") || q.includes("seat") || q.includes("student") || q.includes("receipt")) {
+    return (
+      "Naya student admit karna bahut simple hai:\n" +
+      "1. Apne library desk (/l/your-slug) par kisi bhi green (Free) seat par click karein.\n" +
+      "2. Student ka naam, 10-digit phone, shift (Full Day / Morning / Evening), aur fees bharein.\n" +
+      "3. Cash ya Soundbox UPI select karke save karein — digital receipt aur QR pass turant ban jayega!"
+    );
+  }
+  if (q.includes("whatsapp") || q.includes("reminder") || q.includes("due") || q.includes("overdue")) {
+    return (
+      "WhatsApp fee reminder bhejne ke liye:\n" +
+      "1. Desk ke 'Due Fees' tab mein jaayein — wahan 1-3d, 4-7d aur 7+d overdue students dikhte hain.\n" +
+      "2. 'Remind Queue' ya UPI QR button dabakar apne khud ke WhatsApp number se ₹0 mein pre-filled reminder + QR pass bhej sakte hain."
+    );
+  }
+  if (q.includes("shift") || q.includes("clash") || q.includes("double")) {
+    return (
+      "Double-shift clash prevention automatic hai:\n" +
+      "• Ek hi seat par aap alag-alag timing wale do students (jaise Morning aur Evening) assign kar sakte hain.\n" +
+      "• Agar timing overlap hogi ya seat Full Day booked hai, toh KaroPadhai khud alert dekar booking rok deta hai."
+    );
+  }
+  if (q.includes("profit") || q.includes("expense") || q.includes("upi") || q.includes("kharcha")) {
+    return (
+      "Collections aur Net Profit dekhne ke liye:\n" +
+      "• 'Collections' tab mein aaj aur poore mahine ka Cash vs. Soundbox UPI breakup milta hai.\n" +
+      "• 'Expenses' tab mein rent, bijli, Wi-Fi aur staff salary add karein — Owner login mein aapko exact Net In-Hand Profit dikhega."
+    );
+  }
+  return (
+    "KaroPadhai se aap apni poori study library 3 minute mein digital kar sakte hain:\n" +
+    "• Live Seat Matrix: Har seat ka real-time status aur double-shift clash check.\n" +
+    "• Fees & Receipts: 0% Soundbox UPI QR, printable receipts aur ₹0 WhatsApp reminders.\n" +
+    "• Branded Website + AI Study Hub: Aapki library ka apna *.karopadhai.com page aur students ke liye free AI quizzes.\n" +
+    "Aap /l/demo-library par jaakar abhi live demo chala kar dekh sakte hain!"
+  );
+}
+
+export async function POST(req: Request) {
+  try {
+    const body = (await req.json()) as {
+      mode?: string;
+      question?: string;
+      text?: string;
+    };
+
+    const mode = body.mode;
+    if (mode !== "tts" && mode !== "ask") {
+      return NextResponse.json({ error: "Invalid mode. Use 'tts' or 'ask'." }, { status: 400 });
+    }
+
+    const ip = getClientIp(req);
+    const rateKey = `public_guide:${ip}`;
+    const rate = checkRateLimit(rateKey, {
+      windowMs: 15 * 60 * 1000,
+      maxAttempts: 20,
+      lockoutDurationMs: 15 * 60 * 1000,
+    });
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: "Too many requests. Please wait a few minutes." },
+        { status: 429 }
+      );
+    }
+
+    const apiKey = process.env.GEMINI_API_KEY;
+
+    if (mode === "tts") {
+      const speechText = (body.text || HINGLISH_OVERVIEW_SCRIPT)
+        .replace(/\*\*/g, "")
+        .replace(/[`#_~]/g, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 900);
+
+      recordFailedAttempt(rateKey, {
+        windowMs: 15 * 60 * 1000,
+        maxAttempts: 20,
+        lockoutDurationMs: 15 * 60 * 1000,
+      });
+
+      if (!apiKey) {
+        return NextResponse.json({
+          fallbackText: speechText,
+          audioAvailable: false,
+        });
+      }
+
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: { apiVersion: "v1beta", timeout: 22000 },
+      });
+
+      for (const ttsModel of ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"]) {
+        try {
+          const response = await Promise.race([
+            ai.models.generateContent({
+              model: ttsModel,
+              contents: `Speak this warmly, clearly, and enthusiastically in natural Indian Hinglish: ${speechText}`,
+              config: {
+                responseModalities: ["AUDIO"],
+                speechConfig: {
+                  voiceConfig: {
+                    prebuiltVoiceConfig: { voiceName: "Aoede" },
+                  },
+                },
+              },
+            }),
+            new Promise<never>((_, reject) =>
+              setTimeout(() => reject(new Error(`${ttsModel} timed out`)), 20000)
+            ),
+          ]);
+
+          const parts = response.candidates?.[0]?.content?.parts || [];
+          const audioPart = parts.find(
+            (p) => (p as { inlineData?: { data?: string; mimeType?: string } }).inlineData?.data
+          ) as { inlineData?: { data?: string; mimeType?: string } } | undefined;
+
+          const inlineData = audioPart?.inlineData;
+          if (inlineData?.data) {
+            const rawBuffer = Buffer.from(inlineData.data, "base64");
+            const mime = (inlineData.mimeType || "audio/L16").toLowerCase();
+            const wavBuffer = mime.includes("wav") ? rawBuffer : pcmL16ToWav(rawBuffer, 24000, 1);
+
+            return new NextResponse(new Uint8Array(wavBuffer), {
+              status: 200,
+              headers: {
+                "Content-Type": "audio/wav",
+                "Cache-Control": "public, max-age=300",
+              },
+            });
+          }
+        } catch {
+          // Try fallback TTS model
+        }
+      }
+
+      return NextResponse.json({
+        fallbackText: speechText,
+        audioAvailable: false,
+      });
+    }
+
+    // mode === "ask"
+    const question = (body.question || "").trim().slice(0, 500);
+    if (question.length < 3) {
+      return NextResponse.json(
+        { error: "Please enter a question (at least 3 characters)." },
+        { status: 400 }
+      );
+    }
+
+    recordFailedAttempt(rateKey, {
+      windowMs: 15 * 60 * 1000,
+      maxAttempts: 20,
+      lockoutDurationMs: 15 * 60 * 1000,
+    });
+
+    if (!apiKey) {
+      return NextResponse.json({
+        reply: buildDeterministicHinglishGuideReply(question),
+        model: "hinglish-guide-fallback",
+      });
+    }
+
+    const ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: { apiVersion: "v1beta", timeout: 12000 },
+    });
+
+    const systemInstruction = `You are the friendly KaroPadhai AI Assistant on karopadhai.com helping Indian study library owners and librarians operate KaroPadhai.
+Always reply in warm, clear Hinglish (Hindi + simple English words) using short, practical bullet points.
+Key KaroPadhai capabilities you can explain:
+- Live Seat Matrix (20–500+ seats, Green=Free, Full Day, Half Day Morning/Evening with automatic double-shift clash prevention).
+- Admitting a student: Click a free seat on Desk -> enter name, 10-digit phone, shift, Cash or Soundbox UPI -> instant digital receipt & QR pass.
+- Due Fees & ₹0 WhatsApp Reminders: 'Due Fees' tab flags 1-3d, 4-7d, 7+d overdue students; send pre-filled WhatsApp reminders + dynamic UPI QR straight from owner's WhatsApp.
+- Door QR Self-Admission: Walk-in students scan QR, pay via UPI, enter UTR; desk hears an alert chime and approves in 1 click.
+- Expenses & Real Net Profit: Log rent, electricity, Wi-Fi, salary; Owner login sees exact Net In-Hand Profit.
+- Branded Website & Free Student AI Study Hub: Every library gets a *.karopadhai.com website and students get free AI quizzes, doubt solver, focus timer, and leaderboard at /student.
+- Live Demo: Visitors can try everything immediately at /l/demo-library or start a 21-day free trial at /signup.`;
+
+    for (const model of ["gemini-3.8-flash", "gemini-flash-latest", "gemini-3.5-flash-lite"]) {
+      try {
+        const res = await Promise.race([
+          ai.models.generateContent({
+            model,
+            contents: question,
+            config: {
+              systemInstruction,
+              temperature: 0.3,
+              maxOutputTokens: 450,
+            },
+          }),
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error(`${model} timed out`)), 10000)
+          ),
+        ]);
+        const text = res.text?.trim();
+        if (text) {
+          return NextResponse.json({ reply: text, model });
+        }
+      } catch {
+        // try next model
+      }
+    }
+
+    return NextResponse.json({
+      reply: buildDeterministicHinglishGuideReply(question),
+      model: "hinglish-guide-fallback",
+    });
+  } catch (err: unknown) {
+    console.error("POST /api/public/guide error:", err);
+    return NextResponse.json(
+      { error: "Could not process request right now." },
+      { status: 500 }
+    );
+  }
+}

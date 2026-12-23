@@ -2,11 +2,13 @@
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { Volume2, VolumeX } from "lucide-react";
 import { triggerPWAInstall } from "@/lib/PWAInstallPrompt";
 import ThemeToggle from "@/lib/ThemeToggle";
 import { SUPPORT_EMAIL, whatsappLink } from "@/lib/site";
 import LibraryDirectorySection from "@/components/LibraryDirectorySection";
 import { ProductShowcaseSection, SavingsCalculatorSection, FaqSection } from "@/components/LandingShowcase";
+import HomeFloatingAiGuide, { useHinglishVoiceover } from "@/components/HomeFloatingAiGuide";
 
 // Mini 24-seat interactive demo data for prospective library owners to test
 interface DemoSeat {
@@ -61,6 +63,7 @@ export default function SaaSMarketingLandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [isAppStarting, setIsAppStarting] = useState<boolean>(true);
   const headerRef = useRef<HTMLElement | null>(null);
+  const { playing: tourPlaying, loadingAudio: tourLoading, togglePlay: toggleTourAudio } = useHinglishVoiceover();
 
   const demoWaUrl = whatsappLink("Hi! I saw KaroPadhai and would like a quick 5-minute demo for my study library.");
 
@@ -293,6 +296,25 @@ export default function SaaSMarketingLandingPage() {
               >
                 Explore Live Demo ↗
               </Link>
+            </div>
+
+            {/* Hinglish AI Voiceover Tour Trigger */}
+            <div className="flex justify-center lg:justify-start">
+              <button
+                type="button"
+                onClick={() => toggleTourAudio()}
+                disabled={tourLoading}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-indigo-500/10 hover:bg-indigo-500/18 border border-indigo-500/25 text-indigo-700 dark:text-indigo-300 text-xs font-bold transition cursor-pointer disabled:opacity-60"
+              >
+                {tourPlaying ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+                <span>
+                  {tourLoading
+                    ? "Loading Hinglish AI Voiceover..."
+                    : tourPlaying
+                    ? "Stop Hinglish Website Tour"
+                    : "🔊 Suno: Hinglish AI Tour (Website & Features)"}
+                </span>
+              </button>
             </div>
 
             {/* Subtle Secondary Support Link + Compact Metrics */}
@@ -1192,6 +1214,8 @@ export default function SaaSMarketingLandingPage() {
           </div>
         </div>
       </footer>
+
+      <HomeFloatingAiGuide />
     </div>
   );
 }
