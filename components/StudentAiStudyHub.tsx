@@ -318,7 +318,7 @@ export default function StudentAiStudyHub({
         <div>
           <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#1a73e8] dark:text-blue-400">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>AI Competitive Exam Coach • Free for Members</span>
+            <span>Your Personal AI Exam Coach • Free for Library Members</span>
           </span>
           <h3 className="text-lg font-black tracking-tight text-foreground mt-0.5">
             AI Study Hub
@@ -666,7 +666,7 @@ export default function StudentAiStudyHub({
               maxLength={1200}
               value={doubtText}
               onChange={(e) => setDoubtText(e.target.value)}
-              placeholder={`Ask any ${activeExamLabel} doubt in English or Hinglish (e.g. "Difference between Repo Rate and Reverse Repo Rate" or "Trick to remember Fundamental Rights")`}
+              placeholder={`Ask any ${activeExamLabel} doubt in English or Hinglish (e.g. "Explain Article 356 simply" or "Trick to remember Cranial Nerves")`}
               className="w-full bg-background border border-panel-border rounded-2xl px-4 py-3 text-xs text-foreground leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
             {tutorError && (

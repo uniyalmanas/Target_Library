@@ -164,10 +164,10 @@ export default function UpcomingCoursesSection({
             <span>A Lot of Structured Courses Launching Soon</span>
           </div>
           <h3 className="text-2xl sm:text-3xl font-black tracking-tight leading-tight">
-            Master Your Exam with Guided Video &amp; AI Batches
+            Structured Exam Courses Are Coming Soon for You
           </h3>
           <p className="text-xs sm:text-sm text-slate-200 leading-relaxed max-w-2xl">
-            We are building full, distraction-free courses across UPSC, SSC, NEET, JEE, and CA—crafted for serious library learners. Tap <strong className="text-white">Notify Me</strong> to lock in early access!
+            We&apos;re preparing complete, distraction-free batches for UPSC, SSC, NEET, JEE &amp; CA—tailored for serious self-study students. Tap <strong className="text-white">Notify Me</strong> on your target courses to get early-bird access!
           </p>
         </div>
       </div>

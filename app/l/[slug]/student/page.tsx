@@ -760,18 +760,18 @@ function StudentPortalContent({ slug }: { slug: string }) {
                 <div className="lg:col-span-7 text-white space-y-5">
                   <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/12 backdrop-blur-md border border-white/20 text-xs font-bold text-amber-300">
                     <Sparkles className="w-3.5 h-3.5" />
-                    <span>KaroPadhai Learn • {libraryDisplayName}</span>
+                    <span>KaroPadhai Learn • Built for {libraryDisplayName} Aspirants</span>
                   </div>
 
                   <h1
                     className="font-black tracking-[-0.03em] leading-[1.06] text-white"
                     style={{ fontSize: "clamp(2.1rem, 4.4vw, 3.5rem)" }}
                   >
-                    Wishing You Every Success in Your Exam!
+                    All the Best for Your Exam — Learn Smarter Every Day
                   </h1>
 
                   <p className="text-sm sm:text-base text-slate-200 leading-relaxed max-w-xl">
-                    Turn every library hour into real rank progress. Practice PYQ-style AI quizzes, clear doubts 24×7 with your AI Mentor, and get ready for structured video &amp; AI courses launching soon!
+                    Every focused hour at your desk counts. Practice exam-level AI quizzes, clear tough concepts 24×7 with your AI Mentor, and get early access to structured UPSC, SSC, NEET, JEE &amp; CA courses launching soon.
                   </p>
 
                   <div className="flex flex-wrap gap-2.5 pt-1">
@@ -811,10 +811,10 @@ function StudentPortalContent({ slug }: { slug: string }) {
                       />
                       <div>
                         <h2 className="text-lg font-black tracking-tight text-foreground">
-                          Sign in to Start Learning
+                          Student Learning Sign-In
                         </h2>
                         <p className="text-xs text-text-muted">
-                          Free for {libraryDisplayName} scholars
+                          Free for {libraryDisplayName} scholars — unlock AI Study Hub
                         </p>
                       </div>
                     </div>
@@ -923,11 +923,11 @@ function StudentPortalContent({ slug }: { slug: string }) {
                           disabled={loginLoading}
                           className="w-full py-3.5 rounded-full bg-[#1a73e8] hover:bg-[#1557b0] text-white font-bold text-sm transition cursor-pointer disabled:opacity-60"
                         >
-                          {loginLoading ? "Signing in..." : "Sign In & Start Learning →"}
+                          {loginLoading ? "Signing in..." : "Sign In & Start Studying →"}
                         </button>
 
                         <p className="text-[11px] text-text-muted text-center">
-                          First time? Ask your library desk for your WhatsApp activation link.
+                          New here? Request your 1-tap WhatsApp activation link from the library desk.
                         </p>
                       </form>
                     )}
@@ -963,7 +963,7 @@ function StudentPortalContent({ slug }: { slug: string }) {
                   <div className="space-y-1.5">
                     <h3 className="font-black text-lg text-foreground">AI Practice Quizzes</h3>
                     <p className="text-xs sm:text-sm text-text-muted leading-relaxed">
-                      Generate PYQ-style MCQs with instant accuracy tracking, weak-topic detection, and detailed explanations.
+                      Topic-wise &amp; PYQ-style MCQs with instant accuracy scores, weak-topic detection, and clear explanations.
                     </p>
                   </div>
                 </div>
@@ -976,9 +976,9 @@ function StudentPortalContent({ slug }: { slug: string }) {
                     <AiMentorSvg className="w-24 h-20 group-hover:scale-105 transition-transform duration-200" />
                   </div>
                   <div className="space-y-1.5">
-                    <h3 className="font-black text-lg text-foreground">24×7 AI Mentor</h3>
+                    <h3 className="font-black text-lg text-foreground">24×7 AI Doubt Mentor</h3>
                     <p className="text-xs sm:text-sm text-text-muted leading-relaxed">
-                      Ask doubts in English or Hinglish—get clear explanations, memory mnemonics, and 5-point revision capsules.
+                      Ask doubts in English or Hinglish—get step-by-step concepts, memory tricks, and 5-point revision capsules.
                     </p>
                   </div>
                 </div>
@@ -999,7 +999,7 @@ function StudentPortalContent({ slug }: { slug: string }) {
                   <div className="relative z-10 space-y-1.5 pt-3">
                     <h3 className="font-black text-lg text-white">Structured Exam Courses</h3>
                     <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
-                      Full video &amp; AI batches for UPSC, SSC, NEET, JEE &amp; CA launching soon!
+                      Full video lectures, revision sheets &amp; test series for UPSC, SSC, NEET, JEE &amp; CA—launching soon!
                     </p>
                   </div>
                 </div>
@@ -1024,13 +1024,13 @@ function StudentPortalContent({ slug }: { slug: string }) {
                 <div className="space-y-3 max-w-2xl">
                   <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 backdrop-blur-md border border-emerald-400/30 text-emerald-300 text-[11px] font-bold">
                     <Award className="w-3.5 h-3.5" />
-                    <span>All the Best for Your Exam, {firstName}!</span>
+                    <span>All the Best for Your Upcoming Exam, {firstName}!</span>
                   </div>
                   <h1 className="text-2xl sm:text-4xl font-black tracking-tight leading-tight">
-                    Every focused hour brings you closer to your dream rank.
+                    Stay consistent, {firstName} — your dream rank is built one session at a time.
                   </h1>
                   <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
-                    Sharpen your edge with daily AI quizzes &amp; doubt solving—and get ready, because we are bringing a lot of structured courses for you soon!
+                    Practice daily with AI-generated MCQs, solve doubts in seconds, and stay tuned—we are bringing full structured courses for you very soon.
                   </p>
 
                   <div className="flex flex-wrap items-center gap-2.5 pt-1">
@@ -1104,12 +1104,12 @@ function StudentPortalContent({ slug }: { slug: string }) {
             >
               {[
                 { id: "ai_hub" as const, label: "AI Study Hub", icon: Sparkles },
-                { id: "courses" as const, label: "Courses Roadmap (Soon)", icon: BookOpen },
-                { id: "library_pass" as const, label: "My Library Pass & Receipts", icon: QrCode },
+                { id: "courses" as const, label: "Courses (Coming Soon)", icon: BookOpen },
+                { id: "library_pass" as const, label: "My Seat Pass & Receipts", icon: QrCode },
                 ...(data.reviewsAvailable
-                  ? [{ id: "review" as const, label: data.myReview ? "My Review" : "Write Review", icon: Star }]
+                  ? [{ id: "review" as const, label: data.myReview ? "My Review" : "Library Review", icon: Star }]
                   : []),
-                { id: "security" as const, label: "Account & PIN", icon: ShieldCheck },
+                { id: "security" as const, label: "PIN & Account", icon: ShieldCheck },
               ].map((item) => {
                 const Icon = item.icon;
                 const active = navSection === item.id;
