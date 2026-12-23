@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   EXAM_PRESETS,
   type ExamPresetId,
@@ -8,6 +8,16 @@ import {
   type QuizQuestion,
   type TutorMode,
 } from "@/lib/studentAi";
+import type { LeaderboardEntry, QuizAttemptSummary } from "@/lib/studyProgress";
+
+interface StudyProgressData {
+  available: boolean;
+  streakDays: number;
+  totalMinutesToday: number;
+  recentQuizzes: QuizAttemptSummary[];
+  weakTopics: Array<{ topic: string; misses: number }>;
+  leaderboard: LeaderboardEntry[];
+}
 
 interface StudentAiStudyHubProps {
   slug: string;
@@ -21,12 +31,39 @@ export default function StudentAiStudyHub({
   initialExamTag,
 }: StudentAiStudyHubProps) {
   const storageKey = `karopadhai_study_hub_${slug}_${studentId}`;
-  const [subTab, setSubTab] = useState<"quiz" | "tutor" | "timer">("quiz");
+  const [subTab, setSubTab] = useState<"quiz" | "tutor" | "timer" | "progress">("quiz");
 
   // Exam profile state
-  const [examId, setExamId] = useState<ExamPresetId>("upsc");
-  const [customExamName, setCustomExamName] = useState(initialExamTag || "");
+  const [examId, setExamId] = useState<ExamPresetId>(() => {
+    if (typeof window === "undefined") return "upsc";
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { examId?: ExamPresetId };
+        if (parsed.examId && EXAM_PRESETS.some((p) => p.id === parsed.examId)) {
+          return parsed.examId;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return "upsc";
+  });
+  const [customExamName, setCustomExamName] = useState(() => {
+    if (typeof window === "undefined") return initialExamTag || "";
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { customExamName?: string };
+        if (parsed.customExamName) return parsed.customExamName;
+      }
+    } catch {
+      // ignore
+    }
+    return initialExamTag || "";
+  });
   const [remainingToday, setRemainingToday] = useState<number | null>(null);
+  const [progress, setProgress] = useState<StudyProgressData | null>(null);
 
   const activePreset = useMemo(
     () => EXAM_PRESETS.find((e) => e.id === examId) || EXAM_PRESETS[0],
@@ -59,35 +96,51 @@ export default function StudentAiStudyHub({
   const [presetMinutes, setPresetMinutes] = useState<25 | 50>(25);
   const [secondsLeft, setSecondsLeft] = useState(25 * 60);
   const [timerRunning, setTimerRunning] = useState(false);
-  const [sprintsToday, setSprintsToday] = useState(0);
-
-  // Hydrate saved exam preference & today's sprint count
-  useEffect(() => {
-    if (typeof window === "undefined") return;
+  const [sprintsToday, setSprintsToday] = useState(() => {
+    if (typeof window === "undefined") return 0;
     try {
       const raw = localStorage.getItem(storageKey);
       if (raw) {
-        const parsed = JSON.parse(raw) as {
-          examId?: ExamPresetId;
-          customExamName?: string;
-          sprintDate?: string;
-          sprintsToday?: number;
-        };
-        if (parsed.examId && EXAM_PRESETS.some((p) => p.id === parsed.examId)) {
-          setExamId(parsed.examId);
-          const preset = EXAM_PRESETS.find((p) => p.id === parsed.examId);
-          if (preset) setSubject(preset.subjects[0]);
-        }
-        if (parsed.customExamName) setCustomExamName(parsed.customExamName);
+        const parsed = JSON.parse(raw) as { sprintDate?: string; sprintsToday?: number };
         const todayStr = new Date().toISOString().slice(0, 10);
         if (parsed.sprintDate === todayStr && typeof parsed.sprintsToday === "number") {
-          setSprintsToday(parsed.sprintsToday);
+          return parsed.sprintsToday;
         }
       }
     } catch {
-      // Ignore storage errors
+      // ignore
     }
-  }, [storageKey]);
+    return 0;
+  });
+
+  const loadProgress = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/libraries/${encodeURIComponent(slug)}/student/study-progress`, {
+        cache: "no-store",
+      });
+      if (!res.ok) return;
+      const json = (await res.json()) as StudyProgressData;
+      setProgress(json);
+    } catch {
+      // ignore
+    }
+  }, [slug]);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/libraries/${encodeURIComponent(slug)}/student/study-progress`, { cache: "no-store" })
+      .then(async (res) => {
+        if (!res.ok || !active) return;
+        const json = (await res.json()) as StudyProgressData;
+        if (active) setProgress(json);
+      })
+      .catch(() => {
+        // ignore
+      });
+    return () => {
+      active = false;
+    };
+  }, [slug]);
 
   const persistPrefs = (nextExamId: ExamPresetId, nextCustom: string, nextSprints: number) => {
     if (typeof window === "undefined") return;
@@ -117,6 +170,17 @@ export default function StudentAiStudyHub({
             persistPrefs(examId, customExamName, next);
             return next;
           });
+          fetch(`/api/libraries/${encodeURIComponent(slug)}/student/study-progress`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              type: "sprint",
+              exam: activeExamLabel,
+              minutes: presetMinutes,
+            }),
+          })
+            .then(() => loadProgress())
+            .catch(() => {});
           return presetMinutes * 60;
         }
         return prev - 1;
@@ -281,7 +345,7 @@ export default function StudentAiStudyHub({
       </div>
 
       {/* Sub-mode Switcher */}
-      <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-input-bg border border-panel-border text-xs font-bold">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-2xl bg-input-bg border border-panel-border text-xs font-bold">
         <button
           type="button"
           onClick={() => setSubTab("quiz")}
@@ -314,6 +378,17 @@ export default function StudentAiStudyHub({
           }`}
         >
           Focus Timer
+        </button>
+        <button
+          type="button"
+          onClick={() => setSubTab("progress")}
+          className={`py-2 rounded-xl transition cursor-pointer ${
+            subTab === "progress"
+              ? "bg-card-bg text-foreground shadow-sm"
+              : "text-text-muted hover:text-foreground"
+          }`}
+        >
+          Progress &amp; Rank
         </button>
       </div>
 
@@ -494,7 +569,36 @@ export default function StudentAiStudyHub({
               {!submittedQuiz && (
                 <button
                   type="button"
-                  onClick={() => setSubmittedQuiz(true)}
+                  onClick={() => {
+                    setSubmittedQuiz(true);
+                    const finalScore = questions.reduce(
+                      (acc, q) => (answers[q.id] === q.correctIndex ? acc + 1 : acc),
+                      0
+                    );
+                    const missedTopics = Array.from(
+                      new Set(
+                        questions
+                          .filter((q) => answers[q.id] !== q.correctIndex)
+                          .map((q) => q.topicTag)
+                      )
+                    );
+                    fetch(`/api/libraries/${encodeURIComponent(slug)}/student/study-progress`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        type: "quiz",
+                        exam: activeExamLabel,
+                        subject,
+                        topic: topic.trim() || subject,
+                        difficulty,
+                        score: finalScore,
+                        total_questions: questions.length,
+                        weak_topics: missedTopics,
+                      }),
+                    })
+                      .then(() => loadProgress())
+                      .catch(() => {});
+                  }}
                   disabled={Object.keys(answers).length === 0}
                   className="px-5 py-2.5 rounded-full bg-foreground text-background text-xs font-bold hover:opacity-90 transition cursor-pointer disabled:opacity-50"
                 >
@@ -613,6 +717,109 @@ export default function StudentAiStudyHub({
             Completed today: <strong className="text-foreground tabular-nums">{sprintsToday}</strong>{" "}
             focus sprint{sprintsToday === 1 ? "" : "s"}
           </p>
+        </div>
+      )}
+
+      {/* ─── SUB-TAB 4: PROGRESS, WEAK TOPICS & LEADERBOARD ─── */}
+      {subTab === "progress" && (
+        <div className="space-y-5">
+          {!progress?.available ? (
+            <div className="p-4 rounded-2xl bg-input-bg border border-panel-border text-xs text-text-muted space-y-1">
+              <div className="font-bold text-foreground">Cloud Study Analytics Ready to Enable</div>
+              <p>
+                Once your library admin runs <code className="font-mono">supabase/ADD_STUDENT_STUDY_HUB.sql</code>, your study streaks, weak-topic history, and library leaderboard will sync across devices automatically.
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-3 gap-3">
+                <div className="p-4 rounded-2xl bg-input-bg border border-panel-border">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
+                    Study Streak
+                  </div>
+                  <div className="text-lg font-black text-foreground mt-0.5 tabular-nums">
+                    {progress.streakDays}d
+                  </div>
+                </div>
+                <div className="p-4 rounded-2xl bg-input-bg border border-panel-border">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
+                    Focused Today
+                  </div>
+                  <div className="text-lg font-black text-foreground mt-0.5 tabular-nums">
+                    {progress.totalMinutesToday}m
+                  </div>
+                </div>
+                <div className="p-4 rounded-2xl bg-input-bg border border-panel-border">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
+                    Quizzes
+                  </div>
+                  <div className="text-lg font-black text-foreground mt-0.5 tabular-nums">
+                    {progress.recentQuizzes.length}
+                  </div>
+                </div>
+              </div>
+
+              {progress.weakTopics.length > 0 && (
+                <div className="space-y-2.5">
+                  <h4 className="text-xs font-extrabold uppercase tracking-wider text-text-muted">
+                    Weak Topics to Revise
+                  </h4>
+                  <div className="flex flex-wrap gap-2">
+                    {progress.weakTopics.map((w) => (
+                      <button
+                        key={w.topic}
+                        type="button"
+                        onClick={() => {
+                          setTopic(w.topic);
+                          setSubTab("quiz");
+                        }}
+                        className="px-3 py-1.5 rounded-full bg-rose-500/10 border border-rose-500/25 text-rose-700 dark:text-rose-300 text-xs font-bold hover:bg-rose-500/20 transition cursor-pointer"
+                      >
+                        Practice {w.topic} ({w.misses}) →
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {progress.leaderboard.length > 0 && (
+                <div className="space-y-2.5">
+                  <h4 className="text-xs font-extrabold uppercase tracking-wider text-text-muted">
+                    7-Day Library Focus Leaderboard
+                  </h4>
+                  <div className="space-y-2">
+                    {progress.leaderboard.map((entry, idx) => (
+                      <div
+                        key={entry.student_id}
+                        className={`flex items-center justify-between p-3 rounded-2xl border text-xs ${
+                          entry.is_me
+                            ? "bg-indigo-500/10 border-indigo-500/30"
+                            : "bg-input-bg border-panel-border"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="w-6 h-6 rounded-full bg-card-bg border border-panel-border flex items-center justify-center font-black text-[11px] shrink-0">
+                            {idx + 1}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="font-bold text-foreground truncate">
+                              {entry.display_name} {entry.is_me ? "(You)" : ""}
+                            </div>
+                            {entry.exam_tag && (
+                              <div className="text-[10px] text-text-muted truncate">{entry.exam_tag}</div>
+                            )}
+                          </div>
+                        </div>
+                        <div className="font-mono font-bold text-foreground tabular-nums shrink-0">
+                          {entry.total_minutes}m
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
+          )}
         </div>
       )}
     </section>

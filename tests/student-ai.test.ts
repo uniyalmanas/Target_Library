@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { createStudentSessionToken, STUDENT_COOKIE_NAME } from "@/lib/studentAuth";
 import { parseQuizQuestionsJson } from "@/lib/studentAi";
+import { aggregateWeakTopics, computeStudyStreak } from "@/lib/studyProgress";
 
 beforeAll(() => {
   process.env.SESSION_SECRET = process.env.SESSION_SECRET || "test-session-secret-32-chars-minimum";
@@ -89,5 +90,49 @@ describe("Student AI Study Hub", () => {
     });
     const badRes = await POST(badReq, { params: Promise.resolve({ slug: "target-library" }) });
     expect(badRes.status).toBe(400);
+  });
+
+  it("computes consecutive study streaks and aggregates weak topics", () => {
+    expect(computeStudyStreak(["2026-12-23", "2026-12-22", "2026-12-21", "2026-12-19"], "2026-12-23")).toBe(3);
+    expect(computeStudyStreak(["2026-12-22", "2026-12-21"], "2026-12-23")).toBe(2);
+    expect(computeStudyStreak(["2026-12-20"], "2026-12-23")).toBe(0);
+
+    const weak = aggregateWeakTopics([
+      { weak_topics: ["Polity", "Economy"] },
+      { weak_topics: ["Polity", "History"] },
+    ]);
+    expect(weak[0]).toEqual({ topic: "Polity", misses: 2 });
+  });
+
+  it("blocks unauthenticated and invalid payloads on /api/libraries/[slug]/student/study-progress", async () => {
+    const { GET, POST } = await import("@/app/api/libraries/[slug]/student/study-progress/route");
+
+    const unauthGet = await GET(
+      new Request("http://localhost:3000/api/libraries/target-library/student/study-progress"),
+      { params: Promise.resolve({ slug: "target-library" }) }
+    );
+    expect(unauthGet.status).toBe(401);
+
+    const token = createStudentSessionToken({
+      libraryId: "lib-target",
+      slug: "target-library",
+      studentId: 12,
+      memberName: "Priya Sharma",
+      phone: "9876543210",
+      authMethod: "pin",
+    });
+
+    const badPost = await POST(
+      new Request("http://localhost:3000/api/libraries/target-library/student/study-progress", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          cookie: `${STUDENT_COOKIE_NAME}=${token}`,
+        },
+        body: JSON.stringify({ type: "sprint", minutes: 999 }),
+      }),
+      { params: Promise.resolve({ slug: "target-library" }) }
+    );
+    expect(badPost.status).toBe(400);
   });
 });
