@@ -312,9 +312,9 @@ export default function StudentAiStudyHub({
   ).padStart(2, "0")}`;
 
   return (
-    <section className="bg-card-bg border border-panel-border rounded-3xl p-5 sm:p-6 shadow-sm space-y-5">
+    <section className="bg-card-bg border border-panel-border rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
       {/* Header & Exam Selector */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-panel-border">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-panel-border">
         <div>
           <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#1a73e8] dark:text-blue-400">
             <Sparkles className="w-3.5 h-3.5" />
@@ -332,17 +332,17 @@ export default function StudentAiStudyHub({
       </div>
 
       {/* Target Exam Pills */}
-      <div className="space-y-2">
+      <div className="space-y-2.5">
         <div className="text-xs font-bold text-text-muted">Target Exam</div>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-2">
           {EXAM_PRESETS.map((preset) => (
             <button
               key={preset.id}
               type="button"
               onClick={() => handleSelectExam(preset.id)}
-              className={`px-3 py-1.5 rounded-full text-xs font-bold border transition cursor-pointer ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
                 examId === preset.id
-                  ? "bg-foreground text-background border-foreground"
+                  ? "bg-foreground text-background border-foreground shadow-xs"
                   : "bg-input-bg text-text-muted border-panel-border hover:text-foreground"
               }`}
             >
@@ -366,11 +366,11 @@ export default function StudentAiStudyHub({
       </div>
 
       {/* Sub-mode Switcher */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-2xl bg-input-bg border border-panel-border text-xs font-bold">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-1.5 rounded-2xl bg-input-bg border border-panel-border text-xs font-bold">
         <button
           type="button"
           onClick={() => setSubTab("quiz")}
-          className={`py-2 px-2 rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5 ${
+          className={`py-2.5 px-3 rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5 ${
             subTab === "quiz"
               ? "bg-[#1a73e8] text-white shadow-sm"
               : "text-text-muted hover:text-foreground"
@@ -382,7 +382,7 @@ export default function StudentAiStudyHub({
         <button
           type="button"
           onClick={() => setSubTab("tutor")}
-          className={`py-2 px-2 rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5 ${
+          className={`py-2.5 px-3 rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5 ${
             subTab === "tutor"
               ? "bg-[#1a73e8] text-white shadow-sm"
               : "text-text-muted hover:text-foreground"
@@ -394,7 +394,7 @@ export default function StudentAiStudyHub({
         <button
           type="button"
           onClick={() => setSubTab("timer")}
-          className={`py-2 px-2 rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5 ${
+          className={`py-2.5 px-3 rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5 ${
             subTab === "timer"
               ? "bg-[#1a73e8] text-white shadow-sm"
               : "text-text-muted hover:text-foreground"
@@ -406,7 +406,7 @@ export default function StudentAiStudyHub({
         <button
           type="button"
           onClick={() => setSubTab("progress")}
-          className={`py-2 px-2 rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5 ${
+          className={`py-2.5 px-3 rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5 ${
             subTab === "progress"
               ? "bg-[#1a73e8] text-white shadow-sm"
               : "text-text-muted hover:text-foreground"

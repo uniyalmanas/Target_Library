@@ -22,6 +22,7 @@ import LibraryLogo from "@/lib/LibraryLogo";
 import ThemeToggle from "@/lib/ThemeToggle";
 import StudentAiStudyHub from "@/components/StudentAiStudyHub";
 import UpcomingCoursesSection from "@/components/UpcomingCoursesSection";
+import { AiMentorSvg, ExamTargetSvg, LearningHeroSvg, QuizCardSvg } from "@/components/LearningIllustrations";
 import { getShiftDisplayLabel } from "@/lib/shifts";
 import { DEFAULT_SHIFTS } from "@/lib/tenant";
 import type { ShiftConfig } from "@/lib/types";
@@ -745,7 +746,7 @@ function StudentPortalContent({ slug }: { slug: string }) {
 
         {/* ─── UNAUTHENTICATED FULL-BLEED CINEMATIC LEARNING HERO + SIGN-IN ─── */}
         {!data && !claimToken && (
-          <div className="space-y-10 pb-14">
+          <div className="space-y-12 pb-16">
             <section className="relative overflow-hidden border-b border-panel-border">
               <img
                 src="/images/learn-hero-bg.jpg"
@@ -754,7 +755,7 @@ function StudentPortalContent({ slug }: { slug: string }) {
               />
               <div className="absolute inset-0 bg-gradient-to-r from-slate-950/92 via-slate-950/78 to-slate-950/45" />
 
-              <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-16 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+              <div className="relative z-10 max-w-6xl mx-auto px-5 sm:px-8 py-12 sm:py-20 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
                 {/* Left Editorial Hero */}
                 <div className="lg:col-span-7 text-white space-y-5">
                   <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/12 backdrop-blur-md border border-white/20 text-xs font-bold text-amber-300">
@@ -800,7 +801,7 @@ function StudentPortalContent({ slug }: { slug: string }) {
 
                 {/* Right Elevated Glass Sign-In Card */}
                 <div className="lg:col-span-5">
-                  <div className="bg-card-bg/95 backdrop-blur-xl border border-panel-border rounded-[28px] p-6 sm:p-7 shadow-2xl space-y-5">
+                  <div className="bg-card-bg/95 backdrop-blur-xl border border-panel-border rounded-3xl p-7 sm:p-8 shadow-2xl space-y-6">
                     <div className="flex items-center gap-3">
                       <LibraryLogo
                         slug={slug}
@@ -824,14 +825,14 @@ function StudentPortalContent({ slug }: { slug: string }) {
                       </div>
                     )}
 
-                    <div className="grid grid-cols-2 p-1 rounded-2xl bg-input-bg border border-panel-border text-xs font-bold">
+                    <div className="grid grid-cols-2 p-1.5 rounded-xl bg-input-bg border border-panel-border text-xs font-bold gap-1">
                       <button
                         type="button"
                         onClick={() => {
                           setAuthTab("pin");
                           setAuthError(null);
                         }}
-                        className={`py-2.5 rounded-xl transition cursor-pointer ${
+                        className={`py-2.5 rounded-lg transition cursor-pointer ${
                           authTab === "pin"
                             ? "bg-[#1a73e8] text-white shadow-sm"
                             : "text-text-muted hover:text-foreground"
@@ -845,7 +846,7 @@ function StudentPortalContent({ slug }: { slug: string }) {
                           setAuthTab("google");
                           setAuthError(null);
                         }}
-                        className={`py-2.5 rounded-xl transition cursor-pointer ${
+                        className={`py-2.5 rounded-lg transition cursor-pointer ${
                           authTab === "google"
                             ? "bg-[#1a73e8] text-white shadow-sm"
                             : "text-text-muted hover:text-foreground"
@@ -935,60 +936,91 @@ function StudentPortalContent({ slug }: { slug: string }) {
               </div>
             </section>
 
-            {/* Below-the-fold PW/Adobe-style Bento Showcase */}
-            <section className="max-w-6xl mx-auto px-4 sm:px-6 grid grid-cols-1 md:grid-cols-3 gap-5">
-              <div className="relative overflow-hidden rounded-[28px] border border-panel-border bg-card-bg p-6 shadow-sm space-y-2">
-                <div className="w-10 h-10 rounded-2xl bg-blue-500/12 text-[#1a73e8] flex items-center justify-center">
-                  <Target className="w-5 h-5" />
-                </div>
-                <h3 className="font-black text-base text-foreground">AI Practice Quizzes</h3>
-                <p className="text-xs text-text-muted leading-relaxed">
-                  Generate unlimited exam-level MCQs with instant accuracy tracking, weak-topic detection, and detailed explanations.
-                </p>
-              </div>
-              <div className="relative overflow-hidden rounded-[28px] border border-panel-border bg-card-bg p-6 shadow-sm space-y-2">
-                <div className="w-10 h-10 rounded-2xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                  <BrainCircuit className="w-5 h-5" />
-                </div>
-                <h3 className="font-black text-base text-foreground">24×7 AI Mentor</h3>
-                <p className="text-xs text-text-muted leading-relaxed">
-                  Ask doubts in English or Hinglish—get clear explanations, memory mnemonics, and 5-point revision capsules.
-                </p>
-              </div>
-              <div className="relative overflow-hidden rounded-[28px] border border-white/10 text-white p-6 shadow-md flex flex-col justify-end min-h-[170px]">
-                <img
-                  src="/images/courses-hero-bg.jpg"
-                  alt="Upcoming competitive exam courses"
-                  className="absolute inset-0 w-full h-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/65 to-slate-950/35" />
-                <div className="relative z-10 space-y-1">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
-                    Coming Soon
+            {/* Below-the-fold Interactive SVG Bento Showcase */}
+            <section className="max-w-6xl mx-auto px-5 sm:px-8 space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <div>
+                  <span className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#1a73e8] dark:text-blue-400">
+                    Interactive Learning Tools
                   </span>
-                  <h3 className="font-black text-base text-white">Structured Exam Courses</h3>
-                  <p className="text-xs text-slate-200 leading-relaxed">
-                    Full video &amp; AI batches for UPSC, SSC, NEET, JEE &amp; CA launching soon!
-                  </p>
+                  <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground mt-1">
+                    Everything you need to crack your exam
+                  </h2>
+                </div>
+                <p className="text-xs sm:text-sm text-text-muted max-w-md">
+                  Sign in above with your library phone + PIN or Google account to launch these interactive tools.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-7">
+                <div className="group rounded-3xl border border-panel-border bg-card-bg p-7 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between gap-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="w-11 h-11 rounded-2xl bg-blue-500/12 text-[#1a73e8] flex items-center justify-center shrink-0">
+                      <Target className="w-5 h-5" />
+                    </div>
+                    <QuizCardSvg className="w-24 h-20 group-hover:scale-105 transition-transform duration-200" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <h3 className="font-black text-lg text-foreground">AI Practice Quizzes</h3>
+                    <p className="text-xs sm:text-sm text-text-muted leading-relaxed">
+                      Generate PYQ-style MCQs with instant accuracy tracking, weak-topic detection, and detailed explanations.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="group rounded-3xl border border-panel-border bg-card-bg p-7 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between gap-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="w-11 h-11 rounded-2xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                      <BrainCircuit className="w-5 h-5" />
+                    </div>
+                    <AiMentorSvg className="w-24 h-20 group-hover:scale-105 transition-transform duration-200" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <h3 className="font-black text-lg text-foreground">24×7 AI Mentor</h3>
+                    <p className="text-xs sm:text-sm text-text-muted leading-relaxed">
+                      Ask doubts in English or Hinglish—get clear explanations, memory mnemonics, and 5-point revision capsules.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="group relative overflow-hidden rounded-3xl border border-white/10 text-white p-7 shadow-md hover:shadow-xl hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between min-h-[210px]">
+                  <img
+                    src="/images/courses-hero-bg.jpg"
+                    alt="Upcoming competitive exam courses"
+                    className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/92 via-slate-950/70 to-slate-950/40" />
+                  <div className="relative z-10 flex items-start justify-between">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-lg bg-amber-400/20 border border-amber-300/35 text-amber-300">
+                      Coming Soon
+                    </span>
+                    <ExamTargetSvg className="w-20 h-16 group-hover:scale-105 transition-transform duration-200" />
+                  </div>
+                  <div className="relative z-10 space-y-1.5 pt-3">
+                    <h3 className="font-black text-lg text-white">Structured Exam Courses</h3>
+                    <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                      Full video &amp; AI batches for UPSC, SSC, NEET, JEE &amp; CA launching soon!
+                    </p>
+                  </div>
                 </div>
               </div>
             </section>
           </div>
         )}
 
-        {/* ─── AUTHENTICATED LEARNING WORKSPACE (FULL-BLEED HERO + TOP PILL NAV) ─── */}
+        {/* ─── AUTHENTICATED LEARNING WORKSPACE (FULL-BLEED HERO + SLIGHTLY ROUNDED TABS) ─── */}
         {data && (
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+          <div className="max-w-6xl mx-auto px-5 sm:px-8 py-8 sm:py-10 space-y-8">
             {/* Full-Bleed Image-Backed Good-Luck Hero Banner */}
-            <section className="relative overflow-hidden rounded-[32px] border border-white/10 shadow-xl">
+            <section className="relative overflow-hidden rounded-3xl border border-white/10 shadow-xl">
               <img
                 src="/images/learn-hero-bg.jpg"
                 alt="Study workspace background"
                 className="absolute inset-0 w-full h-full object-cover"
               />
-              <div className="absolute inset-0 bg-gradient-to-r from-slate-950/94 via-slate-950/80 to-slate-950/55" />
+              <div className="absolute inset-0 bg-gradient-to-r from-slate-950/94 via-slate-950/82 to-slate-950/55" />
 
-              <div className="relative z-10 p-6 sm:p-9 flex flex-col lg:flex-row lg:items-center justify-between gap-6 text-white">
+              <div className="relative z-10 p-7 sm:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-8 text-white">
                 <div className="space-y-3 max-w-2xl">
                   <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 backdrop-blur-md border border-emerald-400/30 text-emerald-300 text-[11px] font-bold">
                     <Award className="w-3.5 h-3.5" />
@@ -1065,10 +1097,10 @@ function StudentPortalContent({ slug }: { slug: string }) {
               </div>
             </section>
 
-            {/* Sleek Top Pill Navigation Bar */}
+            {/* Slightly-Rounded Top Tab Navigation Bar */}
             <nav
               aria-label="Learning workspace navigation"
-              className="bg-card-bg border border-panel-border rounded-full p-1.5 flex items-center gap-1.5 overflow-x-auto shadow-xs"
+              className="bg-card-bg border border-panel-border rounded-2xl p-2 flex items-center gap-2 overflow-x-auto shadow-xs"
             >
               {[
                 { id: "ai_hub" as const, label: "AI Study Hub", icon: Sparkles },
@@ -1086,7 +1118,7 @@ function StudentPortalContent({ slug }: { slug: string }) {
                     key={item.id}
                     type="button"
                     onClick={() => setNavSection(item.id)}
-                    className={`flex-1 min-w-fit flex items-center justify-center gap-2 px-4 py-2.5 rounded-full text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                    className={`flex-1 min-w-fit flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
                       active
                         ? "bg-[#1a73e8] text-white shadow-sm"
                         : "text-text-muted hover:text-foreground hover:bg-input-bg"
@@ -1099,8 +1131,58 @@ function StudentPortalContent({ slug }: { slug: string }) {
               })}
             </nav>
 
+            {/* Interactive SVG Quick-Launch Strip (when on AI Study Hub) */}
+            {navSection === "ai_hub" && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                <button
+                  type="button"
+                  onClick={() => setHubSubTab("quiz")}
+                  className="group text-left bg-card-bg border border-panel-border hover:border-[#1a73e8]/50 rounded-2xl p-5 shadow-xs hover:shadow-md transition-all flex items-center justify-between gap-4 cursor-pointer"
+                >
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#1a73e8]">
+                      Practice Mode
+                    </span>
+                    <div className="text-sm font-black text-foreground">AI Mock Quiz</div>
+                    <div className="text-xs text-text-muted">Test weak topics now</div>
+                  </div>
+                  <QuizCardSvg className="w-20 h-16 shrink-0 group-hover:scale-105 transition-transform" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setHubSubTab("tutor")}
+                  className="group text-left bg-card-bg border border-panel-border hover:border-emerald-500/50 rounded-2xl p-5 shadow-xs hover:shadow-md transition-all flex items-center justify-between gap-4 cursor-pointer"
+                >
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                      Instant Help
+                    </span>
+                    <div className="text-sm font-black text-foreground">AI Doubt Mentor</div>
+                    <div className="text-xs text-text-muted">Tricks &amp; 5-pt notes</div>
+                  </div>
+                  <AiMentorSvg className="w-20 h-16 shrink-0 group-hover:scale-105 transition-transform" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setNavSection("courses")}
+                  className="group text-left bg-card-bg border border-panel-border hover:border-amber-500/50 rounded-2xl p-5 shadow-xs hover:shadow-md transition-all flex items-center justify-between gap-4 cursor-pointer"
+                >
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                      Launching Soon
+                    </span>
+                    <div className="text-sm font-black text-foreground">Exam Courses</div>
+                    <div className="text-xs text-text-muted">Join early waitlist</div>
+                  </div>
+                  <LearningHeroSvg className="w-20 h-16 shrink-0 group-hover:scale-105 transition-transform" />
+                </button>
+              </div>
+            )}
+
             {/* Main Content Canvas */}
-            <div className="space-y-6">
+            <div className="space-y-8">
               {navSection === "ai_hub" && (
                 <StudentAiStudyHub
                   slug={data.library.slug}
