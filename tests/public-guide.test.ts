@@ -51,6 +51,24 @@ describe("Public Hinglish AI Guide API", () => {
       expect(res.status).toBe(200);
       const json = (await res.json()) as { reply?: string };
       expect(json.reply).toContain("WhatsApp");
+
+      const hindiRes = await POST(
+        new Request("http://localhost:3000/api/public/guide", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-forwarded-for": "198.51.100.43",
+          },
+          body: JSON.stringify({
+            mode: "ask",
+            language: "hindi",
+            question: "नया स्टूडेंट एडमिट कैसे करें?",
+          }),
+        })
+      );
+      expect(hindiRes.status).toBe(200);
+      const hindiJson = (await hindiRes.json()) as { reply?: string };
+      expect(hindiJson.reply).toContain("स्टूडेंट");
     } finally {
       if (prevKey !== undefined) process.env.GEMINI_API_KEY = prevKey;
     }
