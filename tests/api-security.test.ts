@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeAll } from "vitest";
 import { createSessionToken } from "@/lib/serverAuth";
 
 vi.mock("@/lib/supabase", () => {
-  const mockChain: any = {
+  const mockChain: Record<string, unknown> = {
     select: vi.fn(() => mockChain),
     eq: vi.fn(() => mockChain),
     neq: vi.fn(() => mockChain),

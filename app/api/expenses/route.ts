@@ -9,7 +9,7 @@ import {
   updatePersistentExpense,
   deletePersistentExpense,
 } from "@/lib/localExpenses";
-import { requireStaff, requireOwner } from "@/lib/serverAuth";
+import { requireStaff } from "@/lib/serverAuth";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -132,7 +132,7 @@ export async function GET(req: Request) {
         headers: { "Cache-Control": "no-store, max-age=0, must-revalidate" },
       }
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("GET /api/expenses error:", error);
     return NextResponse.json(
       { error: "Failed to load expenses" },
@@ -215,7 +215,7 @@ export async function POST(req: Request) {
     });
 
     return NextResponse.json({ success: true, expense: newExpense });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("POST /api/expenses error:", error);
     return NextResponse.json(
       { error: "Failed to record expense" },
@@ -293,7 +293,7 @@ export async function PUT(req: Request) {
     });
 
     return NextResponse.json({ success: true, expense: updated });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("PUT /api/expenses error:", error);
     return NextResponse.json(
       { error: "Failed to update expense" },
@@ -335,7 +335,7 @@ export async function DELETE(req: Request) {
     const deleted = await deletePersistentExpense(slug, libraryId, id);
 
     return NextResponse.json({ success: true, deleted });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("DELETE /api/expenses error:", error);
     return NextResponse.json(
       { error: "Failed to delete expense" },

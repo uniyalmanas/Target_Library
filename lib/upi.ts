@@ -85,8 +85,6 @@ export function generateDueFeeWhatsAppMessage({
   studentName,
   seatNumber,
   shiftName,
-  daysOverdue,
-  expiryDate,
   amountDue,
   libraryName,
   upiId,

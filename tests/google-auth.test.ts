@@ -7,7 +7,7 @@ const mockMaybeSingle = vi.fn();
 const mockUpdateEq = vi.fn(async () => ({ error: null }));
 
 vi.mock("@/lib/supabase", () => {
-  const mockChain: any = {
+  const mockChain: Record<string, unknown> = {
     select: vi.fn(() => mockChain),
     eq: vi.fn(() => mockChain),
     ilike: vi.fn(() => mockChain),

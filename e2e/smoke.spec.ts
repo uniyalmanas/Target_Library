@@ -44,4 +44,26 @@ test.describe("KaroPadhai Production Smoke Suite", () => {
     );
     expect(hasOverflow).toBe(false);
   });
+
+  test("SEO and discovery pages return 200 with expected content", async ({ page, request }) => {
+    const robotsRes = await request.get("/robots.txt");
+    expect(robotsRes.status()).toBe(200);
+
+    const sitemapRes = await request.get("/sitemap.xml");
+    expect(sitemapRes.status()).toBe(200);
+
+    await page.goto("/libraries");
+    await expect(page.locator("body")).toContainText(/Dehradun|Library/i);
+
+    await page.goto("/library-management-app");
+    await expect(page).toHaveTitle(/KaroPadhai|Karo Padhai/i);
+
+    await page.goto("/features");
+    await expect(page.locator("body")).toContainText(/Seat|Receipt|WhatsApp/i);
+  });
+
+  test("Central /student portal renders cleanly without DB mutations", async ({ page }) => {
+    await page.goto("/student");
+    await expect(page.locator("body")).toContainText(/Student|Library/i);
+  });
 });

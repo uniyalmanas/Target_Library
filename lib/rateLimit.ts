@@ -39,7 +39,6 @@ export function checkRateLimit(
   key: string,
   options: RateLimitOptions = {}
 ): { allowed: boolean; remaining: number; retryAfterSeconds?: number } {
-  const windowMs = options.windowMs || 15 * 60 * 1000;
   const maxAttempts = options.maxAttempts || 5;
   const lockoutDurationMs = options.lockoutDurationMs || 15 * 60 * 1000;
 

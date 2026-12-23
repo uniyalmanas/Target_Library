@@ -48,7 +48,6 @@ const INITIAL_DOMAIN_RECORDS: TenantDomainRecord[] = [
 function readStorage(): TenantDomainRecord[] {
   try {
     if (!fs.existsSync(STORAGE_FILE)) {
-      fs.writeFileSync(STORAGE_FILE, JSON.stringify(INITIAL_DOMAIN_RECORDS, null, 2), "utf8");
       return INITIAL_DOMAIN_RECORDS;
     }
     const data = fs.readFileSync(STORAGE_FILE, "utf8");
@@ -61,6 +60,10 @@ function readStorage(): TenantDomainRecord[] {
 
 function writeStorage(items: TenantDomainRecord[]): boolean {
   try {
+    if (process.env.VERCEL === "1") {
+      // Serverless filesystem is read-only; skip disk write gracefully
+      return false;
+    }
     fs.writeFileSync(STORAGE_FILE, JSON.stringify(items, null, 2), "utf8");
     return true;
   } catch (err) {

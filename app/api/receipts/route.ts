@@ -1,11 +1,11 @@
 import { computeEndDate, getTodayIST, computeCalendarMonthEnd, computeCustomDaysEnd } from "@/lib/dates";
 import { NextResponse } from "next/server";
 import { supabase, hasServiceRoleKey } from "@/lib/supabase";
-import { getLibraryBySlug, resolveLibraryId, getLibrarySettings, DEFAULT_LIBRARY_ID, DEFAULT_SHIFTS } from "@/lib/tenant";
+import { resolveLibraryId, getLibrarySettings, DEFAULT_LIBRARY_ID, DEFAULT_SHIFTS } from "@/lib/tenant";
 import { doShiftsClash, getShiftDisplayLabel } from "@/lib/shifts";
-import { requireStaff, requireOwner } from "@/lib/serverAuth";
+import { requireStaff } from "@/lib/serverAuth";
 import { insertWithSequenceRecovery } from "@/lib/supabaseSequence";
-import { normalizePhone10, findMemberByPhone, findMembersByPhone, namesMatch } from "@/lib/phone";
+import { normalizePhone10, findMembersByPhone, namesMatch } from "@/lib/phone";
 import { logAuditEvent } from "@/lib/auditLog";
 
 // GET /api/receipts?student_id=1287  -> full history for a member
@@ -74,7 +74,7 @@ export async function GET(req: Request) {
     console.error("GET /api/receipts error:", error);
     return NextResponse.json({ error: "Failed to load receipts" }, { status: 500 });
   }
-  const safeData = (data || []).filter((r: any) => r.is_cancelled !== true);
+  const safeData = (data || []).filter((r: { is_cancelled?: boolean | null }) => r.is_cancelled !== true);
   return NextResponse.json(safeData);
 }
 
@@ -254,38 +254,43 @@ export async function POST(req: Request) {
     // fallback
   }
 
-  let conflictingReceipt: any = null;
-  const conflict =
-    !isFloating &&
-    (activeOnSeat ?? [])
-      .filter((r) => r.shift_type !== "floating" && !r.is_vacated && !(r as any).is_cancelled)
-      .some((r) => {
-        // Check if the date ranges actually overlap
-        const isDateOverlap = r.start_date <= resolvedEndDate && r.end_date >= start_date;
-        if (!isDateOverlap) return false;
+  interface SeatConflictReceipt {
+    receipt_no?: number;
+    seat_id?: number;
+    start_date: string;
+    end_date: string;
+    subscription_type?: string | null;
+    shift_type?: string | null;
+    is_vacated?: boolean | null;
+    is_cancelled?: boolean | null;
+    members?: { name?: string | null } | null;
+  }
 
-        // If either is full day, it unconditionally conflicts
-        if (r.subscription_type === "full_day" || effectiveSubType === "full_day") {
-          conflictingReceipt = r;
-          return true;
-        }
+  const conflictingReceipt = !isFloating
+    ? ((activeOnSeat ?? []) as SeatConflictReceipt[])
+        .filter((r) => r.shift_type !== "floating" && !r.is_vacated && !r.is_cancelled)
+        .find((r) => {
+          // Check if the date ranges actually overlap
+          const isDateOverlap = r.start_date <= resolvedEndDate && r.end_date >= start_date;
+          if (!isDateOverlap) return false;
 
-        // Dynamic shift interval collision check
-        if (doShiftsClash(r.shift_type, effectiveShiftType, shiftsConfig)) {
-          conflictingReceipt = r;
-          return true;
-        }
+          // If either is full day, it unconditionally conflicts
+          if (r.subscription_type === "full_day" || effectiveSubType === "full_day") {
+            return true;
+          }
 
-        return false;
-      });
+          // Dynamic shift interval collision check
+          return doShiftsClash(r.shift_type, effectiveShiftType, shiftsConfig);
+        }) ?? null
+    : null;
 
-  if (conflict) {
+  if (conflictingReceipt) {
     const conflictShiftName = getShiftDisplayLabel(
-      conflictingReceipt?.shift_type,
-      conflictingReceipt?.subscription_type,
+      conflictingReceipt.shift_type,
+      conflictingReceipt.subscription_type,
       shiftsConfig
     );
-    const occupantName = conflictingReceipt?.members?.name ? ` by ${conflictingReceipt.members.name}` : "";
+    const occupantName = conflictingReceipt.members?.name ? ` by ${conflictingReceipt.members.name}` : "";
     return NextResponse.json(
       {
         error: `Seat #${targetSeatNum || resolvedSeatId} is already occupied${occupantName} for conflicting shift: "${conflictShiftName}" during these dates.`,
@@ -335,7 +340,7 @@ export async function POST(req: Request) {
           }
         }
         // Create new member with custom ID
-        const memberData: Record<string, any> = {
+        const memberData: Record<string, unknown> = {
           student_id: resolvedStudentId,
           name,
           phone: normalizedPhone,
@@ -343,7 +348,7 @@ export async function POST(req: Request) {
         };
         if (aadhar_no) memberData.aadhar_no = aadhar_no.trim();
 
-        let { data: newMember, error: memberError } = await supabase
+        let { error: memberError } = await supabase
           .from("members")
           .insert(memberData)
           .select()
@@ -354,7 +359,6 @@ export async function POST(req: Request) {
           delete memberData.library_id;
           delete memberData.aadhar_no;
           const retry = await supabase.from("members").insert(memberData).select().single();
-          newMember = retry.data;
           memberError = retry.error;
         }
 
@@ -362,9 +366,9 @@ export async function POST(req: Request) {
           // If inserting with custom student_id failed, retry auto-generating per-library student_id
           const fallbackData = { ...memberData };
           delete fallbackData.student_id;
-          const retryAuto = await insertWithSequenceRecovery("members", "student_id", fallbackData);
+          const retryAuto = await insertWithSequenceRecovery<{ student_id: number }>("members", "student_id", fallbackData);
           if (retryAuto.data) {
-            resolvedStudentId = retryAuto.data.student_id;
+            resolvedStudentId = Number(retryAuto.data.student_id);
           } else {
             console.error('POST /api/receipts memberError:', memberError);
         return NextResponse.json({ error: "Failed to process receipt request" }, { status: 500 });
@@ -473,7 +477,7 @@ export async function POST(req: Request) {
     }
 
     if (!resolvedStudentId) {
-      const memberData: Record<string, any> = {
+      const memberData: Record<string, unknown> = {
         name,
         phone: normalizedPhone,
         library_id: libraryId,
@@ -494,11 +498,11 @@ export async function POST(req: Request) {
         memberError = retry.error;
       }
 
-      if (memberError) {
+      if (memberError || !newMember) {
         console.error('POST /api/receipts memberError:', memberError);
         return NextResponse.json({ error: "Failed to process receipt request" }, { status: 500 });
       }
-      resolvedStudentId = newMember.student_id;
+      resolvedStudentId = Number(newMember.student_id);
     }
   }
 
@@ -514,23 +518,39 @@ export async function POST(req: Request) {
       .neq("is_vacated", true)
       .gte("end_date", overdueWindowCutoff);
 
-    const validOther = (otherSeatReceipts || []).filter(
-      (r: any) => r.shift_type !== "floating" && !r.is_vacated && !r.is_cancelled
+    interface OtherSeatReceipt {
+      receipt_no: number;
+      seat_id: number;
+      start_date: string;
+      end_date: string;
+      shift_type?: string | null;
+      is_vacated?: boolean | null;
+      is_cancelled?: boolean | null;
+      seats?: { seat_number?: string | number } | Array<{ seat_number?: string | number }> | null;
+    }
+
+    const getOtherSeatNumber = (r: OtherSeatReceipt) => {
+      const s = Array.isArray(r.seats) ? r.seats[0] : r.seats;
+      return s?.seat_number || r.seat_id;
+    };
+
+    const validOther = ((otherSeatReceipts || []) as OtherSeatReceipt[]).filter(
+      (r) => r.shift_type !== "floating" && !r.is_vacated && !r.is_cancelled
     );
-    const activeOther = validOther.filter((r: any) => r.end_date >= today);
-    const expiredOther = validOther.filter((r: any) => r.end_date < today);
+    const activeOther = validOther.filter((r) => r.end_date >= today);
+    const expiredOther = validOther.filter((r) => r.end_date < today);
 
     if (activeOther.length > 0 && !vacate_previous_seat && !keep_previous_seat) {
       const seatList = activeOther
-        .map((r: any) => `Seat #${r.seats?.seat_number || r.seat_id} (until ${r.end_date})`)
+        .map((r) => `Seat #${getOtherSeatNumber(r)} (until ${r.end_date})`)
         .join(", ");
       return NextResponse.json(
         {
           code: "STUDENT_HAS_ACTIVE_SEAT",
-          previous_seats: activeOther.map((r: any) => ({
+          previous_seats: activeOther.map((r) => ({
             receipt_no: r.receipt_no,
             seat_id: r.seat_id,
-            seat_number: r.seats?.seat_number || r.seat_id,
+            seat_number: getOtherSeatNumber(r),
             end_date: r.end_date,
           })),
           error: `${existingMemberRecord?.name || name || `Student #${resolvedStudentId}`} already holds ${seatList}. Confirm whether to vacate the previous seat or keep both.`,
@@ -540,8 +560,8 @@ export async function POST(req: Request) {
     }
 
     const toVacate = [
-      ...expiredOther.map((r: any) => r.receipt_no),
-      ...(vacate_previous_seat ? activeOther.map((r: any) => r.receipt_no) : []),
+      ...expiredOther.map((r) => r.receipt_no),
+      ...(vacate_previous_seat ? activeOther.map((r) => r.receipt_no) : []),
     ];
     if (toVacate.length > 0) {
       await supabase
@@ -552,7 +572,7 @@ export async function POST(req: Request) {
     }
   }
 
-  const receiptInsertData: Record<string, any> = {
+  const receiptInsertData: Record<string, unknown> = {
     student_id: resolvedStudentId,
     seat_id: resolvedSeatId,
     subscription_type: effectiveSubType,
@@ -623,7 +643,7 @@ export async function POST(req: Request) {
     actorRole: auth.session?.role || "staff",
     action: "RECEIPT_CREATED",
     entityType: "receipt",
-    entityId: receipt?.receipt_no,
+    entityId: receipt?.receipt_no != null ? Number(receipt.receipt_no) : undefined,
     summary: `Issued Receipt #${receipt?.receipt_no} for ${auditMemberName} (ID #${resolvedStudentId}, Seat ${targetSeatNum || "Floating"}, ₹${amount_paid})`,
     afterData: {
       receipt_no: receipt?.receipt_no,
@@ -855,30 +875,34 @@ export async function PUT(req: Request) {
       }
     }
 
-    let conflictingReceipt: any = null;
-    const conflict = (activeOnSeat ?? [])
-      .filter((r) => !r.is_vacated && !(r as any).is_cancelled)
-      .some((r) => {
-      const isDateOverlap = r.start_date <= targetEndDate && r.end_date >= targetStartDate;
-      if (!isDateOverlap) return false;
+    interface PutSeatConflictReceipt {
+      receipt_no?: number;
+      start_date: string;
+      end_date: string;
+      subscription_type?: string | null;
+      shift_type?: string | null;
+      is_vacated?: boolean | null;
+      is_cancelled?: boolean | null;
+    }
 
-      if (r.subscription_type === "full_day" || targetSubType === "full_day") {
-        conflictingReceipt = r;
-        return true;
-      }
+    const conflictingReceipt =
+      ((activeOnSeat ?? []) as PutSeatConflictReceipt[])
+        .filter((r) => !r.is_vacated && !r.is_cancelled)
+        .find((r) => {
+          const isDateOverlap = r.start_date <= targetEndDate && r.end_date >= targetStartDate;
+          if (!isDateOverlap) return false;
 
-      if (doShiftsClash(r.shift_type, targetShift, shiftsConfig)) {
-        conflictingReceipt = r;
-        return true;
-      }
+          if (r.subscription_type === "full_day" || targetSubType === "full_day") {
+            return true;
+          }
 
-      return false;
-    });
+          return doShiftsClash(r.shift_type, targetShift, shiftsConfig);
+        }) ?? null;
 
-    if (conflict) {
+    if (conflictingReceipt) {
       const conflictShiftName = getShiftDisplayLabel(
-        conflictingReceipt?.shift_type,
-        conflictingReceipt?.subscription_type,
+        conflictingReceipt.shift_type,
+        conflictingReceipt.subscription_type,
         shiftsConfig
       );
       return NextResponse.json(
@@ -937,7 +961,7 @@ export async function PUT(req: Request) {
 
     const targetPaymentMode = payment_mode !== undefined ? payment_mode : (existingReceipt.payment_mode || "cash");
 
-    const updateReceiptData: Record<string, any> = {
+    const updateReceiptData: Record<string, unknown> = {
       seat_id: targetSeatId,
       subscription_type: targetSubType,
       shift_type: targetShift,

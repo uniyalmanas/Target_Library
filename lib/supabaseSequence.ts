@@ -4,12 +4,12 @@ import { supabase } from "./supabase";
  * Inserts a row into a table with an auto-increment primary key column,
  * automatically recovering if the PostgreSQL sequence fell behind MAX(pk).
  */
-export async function insertWithSequenceRecovery<T = any>(
+export async function insertWithSequenceRecovery<T = Record<string, unknown>>(
   table: "receipts" | "members",
   pkColumn: "receipt_no" | "student_id",
-  payload: Record<string, any>,
+  payload: Record<string, unknown>,
   selectCols = "*"
-): Promise<{ data: T | null; error: any }> {
+): Promise<{ data: T | null; error: { code?: string; message?: string } | null }> {
   let res = await supabase
     .from(table)
     .insert(payload)
@@ -32,7 +32,7 @@ export async function insertWithSequenceRecovery<T = any>(
         .limit(1)
         .maybeSingle();
 
-      const nextId = (Number((maxRow as any)?.[pkColumn]) || 0) + 1 + attempt;
+      const nextId = (Number((maxRow as Record<string, unknown> | null)?.[pkColumn]) || 0) + 1 + attempt;
       const retry = await supabase
         .from(table)
         .insert({ ...payload, [pkColumn]: nextId })
