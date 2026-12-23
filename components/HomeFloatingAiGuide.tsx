@@ -5,12 +5,10 @@ import Link from "next/link";
 import { Bot, Send, Sparkles, Volume2, VolumeX, X } from "lucide-react";
 
 export const HINGLISH_TOUR_SCRIPT =
-  "Namaste! KaroPadhai mein aapka swagat hai — India ka apna study library management app. " +
-  "Ab register aur Excel ki tension chhodiye. KaroPadhai pe aap apni library ki har seat ka live matrix dekh sakte hain, " +
-  "morning aur evening double-shift bina clash ke manage kar sakte hain, aur zero percent Soundbox UPI QR se fees collect karke turant digital receipt de sakte hain. " +
-  "Saath hi unlimited zero-rupee WhatsApp fee reminders, Door QR self-admission, expenses aur real net profit tracker, " +
-  "aur aapki library ki apni branded website aur students ke liye free AI Study Hub bhi milta hai. " +
-  "Aaj hi 21-day free trial shuru karein!";
+  "Namaste! KaroPadhai India ka apna study library management app hai. " +
+  "Ispe aap live seat matrix, double-shift clash control, zero percent Soundbox UPI fees, " +
+  "instant digital receipts, aur zero-rupee WhatsApp reminders chala sakte hain — " +
+  "saath hi aapki library ki branded website aur students ke liye free AI Study Hub bhi milta hai!";
 
 const QUICK_QUESTIONS = [
   "Naya student admit & seat assign kaise kare?",
@@ -71,12 +69,16 @@ export function useHinglishVoiceover() {
     }
 
     setLoadingAudio(true);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5500);
     try {
       const res = await fetch("/api/public/guide", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ mode: "tts", text: textToSpeak }),
+        signal: controller.signal,
       });
+      clearTimeout(timer);
 
       const contentType = res.headers.get("content-type") || "";
       if (res.ok && contentType.includes("audio/")) {

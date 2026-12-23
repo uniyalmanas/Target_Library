@@ -47,10 +47,10 @@ export interface QuizQuestion {
 }
 
 const STUDENT_AI_MODEL_FALLBACK = [
+  "gemini-3.5-flash-lite",
+  "gemini-flash-lite-latest",
   "gemini-3.8-flash",
   "gemini-flash-latest",
-  "gemini-3.5-flash-lite",
-  "gemma-4-31b-it",
 ];
 
 export function parseQuizQuestionsJson(raw: string): QuizQuestion[] {
@@ -129,7 +129,7 @@ export async function generateStudentAiText({
 
   const ai = new GoogleGenAI({
     apiKey,
-    httpOptions: { apiVersion: "v1beta", timeout: 15000 },
+    httpOptions: { apiVersion: "v1beta", timeout: 8500 },
   });
 
   let lastErr: unknown = null;
@@ -147,7 +147,7 @@ export async function generateStudentAiText({
           },
         }),
         new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error(`Model ${model} timed out`)), 15000)
+          setTimeout(() => reject(new Error(`Model ${model} timed out`)), 8000)
         ),
       ]);
       const text = res.text?.trim();

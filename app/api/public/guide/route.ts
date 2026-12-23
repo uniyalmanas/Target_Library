@@ -6,12 +6,10 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
 const HINGLISH_OVERVIEW_SCRIPT =
-  "Namaste! KaroPadhai mein aapka swagat hai — India ka apna study library management app. " +
-  "Ab register aur Excel ki tension chhodiye. KaroPadhai pe aap apni library ki har seat ka live matrix dekh sakte hain, " +
-  "morning aur evening double-shift bina clash ke manage kar sakte hain, aur zero percent Soundbox UPI QR se fees collect karke turant digital receipt de sakte hain. " +
-  "Saath hi unlimited zero-rupee WhatsApp fee reminders, Door QR self-admission, expenses aur real net profit tracker, " +
-  "aur aapki library ki apni branded website aur students ke liye free AI Study Hub bhi milta hai. " +
-  "Aaj hi 21-day free trial shuru karein!";
+  "Namaste! KaroPadhai India ka apna study library management app hai. " +
+  "Ispe aap live seat matrix, double-shift clash control, zero percent Soundbox UPI fees, " +
+  "instant digital receipts, aur zero-rupee WhatsApp reminders chala sakte hain — " +
+  "saath hi aapki library ki branded website aur students ke liye free AI Study Hub bhi milta hai!";
 
 function pcmL16ToWav(pcmBuffer: Buffer, sampleRate = 24000, channels = 1): Buffer {
   const byteRate = sampleRate * channels * 2;
@@ -125,7 +123,7 @@ export async function POST(req: Request) {
 
       const ai = new GoogleGenAI({
         apiKey,
-        httpOptions: { apiVersion: "v1beta", timeout: 22000 },
+        httpOptions: { apiVersion: "v1beta", timeout: 8000 },
       });
 
       for (const ttsModel of ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"]) {
@@ -144,7 +142,7 @@ export async function POST(req: Request) {
               },
             }),
             new Promise<never>((_, reject) =>
-              setTimeout(() => reject(new Error(`${ttsModel} timed out`)), 20000)
+              setTimeout(() => reject(new Error(`${ttsModel} timed out`)), 7500)
             ),
           ]);
 
@@ -193,6 +191,21 @@ export async function POST(req: Request) {
       lockoutDurationMs: 15 * 60 * 1000,
     });
 
+    // Fast-path (<5ms) for common librarian how-to questions
+    const qLower = question.toLowerCase();
+    if (
+      qLower.includes("admit") ||
+      qLower.includes("whatsapp") ||
+      qLower.includes("clash") ||
+      qLower.includes("profit") ||
+      qLower.includes("expense")
+    ) {
+      return NextResponse.json({
+        reply: buildDeterministicHinglishGuideReply(question),
+        model: "hinglish-guide-instant",
+      });
+    }
+
     if (!apiKey) {
       return NextResponse.json({
         reply: buildDeterministicHinglishGuideReply(question),
@@ -202,7 +215,7 @@ export async function POST(req: Request) {
 
     const ai = new GoogleGenAI({
       apiKey,
-      httpOptions: { apiVersion: "v1beta", timeout: 12000 },
+      httpOptions: { apiVersion: "v1beta", timeout: 5500 },
     });
 
     const systemInstruction = `You are the friendly KaroPadhai AI Assistant on karopadhai.com helping Indian study library owners and librarians operate KaroPadhai.
@@ -216,7 +229,7 @@ Key KaroPadhai capabilities you can explain:
 - Branded Website & Free Student AI Study Hub: Every library gets a *.karopadhai.com website and students get free AI quizzes, doubt solver, focus timer, and leaderboard at /student.
 - Live Demo: Visitors can try everything immediately at /l/demo-library or start a 21-day free trial at /signup.`;
 
-    for (const model of ["gemini-3.8-flash", "gemini-flash-latest", "gemini-3.5-flash-lite"]) {
+    for (const model of ["gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.8-flash"]) {
       try {
         const res = await Promise.race([
           ai.models.generateContent({
@@ -224,12 +237,12 @@ Key KaroPadhai capabilities you can explain:
             contents: question,
             config: {
               systemInstruction,
-              temperature: 0.3,
-              maxOutputTokens: 450,
+              temperature: 0.25,
+              maxOutputTokens: 320,
             },
           }),
           new Promise<never>((_, reject) =>
-            setTimeout(() => reject(new Error(`${model} timed out`)), 10000)
+            setTimeout(() => reject(new Error(`${model} timed out`)), 4500)
           ),
         ]);
         const text = res.text?.trim();
