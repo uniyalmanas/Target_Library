@@ -39,13 +39,25 @@ export default function LibraryAssistantWidget() {
   const [speechLang, setSpeechLang] = useState<"en-IN" | "hi-IN">("hi-IN");
   const [listening, setListening] = useState(false);
   const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      role: "assistant",
-      content:
-        "Namaste! I'm your Library AI Assistant. Speak or type in English or Hindi about any seat, student, overdue fees, or collections.",
-    },
-  ]);
+  const welcomeStorageKey = `karopadhai_desk_ai_welcomed_${slug}`;
+  const [messages, setMessages] = useState<Message[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      if (localStorage.getItem(`karopadhai_desk_ai_welcomed_${slug}`) === "1") {
+        return [];
+      }
+      localStorage.setItem(`karopadhai_desk_ai_welcomed_${slug}`, "1");
+    } catch {
+      // ignore
+    }
+    return [
+      {
+        role: "assistant",
+        content:
+          "Namaste! I'm your Library AI Assistant. Speak or type in English or Hindi about any seat, student, overdue fees, or collections.",
+      },
+    ];
+  });
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -69,15 +81,26 @@ export default function LibraryAssistantWidget() {
   }, [messages, isOpen]);
 
   useEffect(() => {
-    setMessages([
-      {
-        role: "assistant",
-        content:
-          "Namaste! I'm your Library AI Assistant. Speak or type in English or Hindi about any seat, student, overdue fees, or collections.",
-      },
-    ]);
+    let initial: Message[] = [];
+    if (typeof window !== "undefined") {
+      try {
+        if (localStorage.getItem(welcomeStorageKey) !== "1") {
+          localStorage.setItem(welcomeStorageKey, "1");
+          initial = [
+            {
+              role: "assistant",
+              content:
+                "Namaste! I'm your Library AI Assistant. Speak or type in English or Hindi about any seat, student, overdue fees, or collections.",
+            },
+          ];
+        }
+      } catch {
+        // ignore
+      }
+    }
+    setMessages(initial);
     stopAudio();
-  }, [slug, stopAudio]);
+  }, [slug, welcomeStorageKey, stopAudio]);
 
   useEffect(() => {
     return () => {

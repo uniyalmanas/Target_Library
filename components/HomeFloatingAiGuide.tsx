@@ -160,6 +160,8 @@ export function useHinglishVoiceover() {
   return { playing, loadingAudio, togglePlay, playText, stop };
 }
 
+const GUIDE_WELCOMED_KEY = "karopadhai_guide_welcomed_v1";
+
 export default function HomeFloatingAiGuide() {
   const [open, setOpen] = useState(false);
   const [language, setLanguage] = useState<GuideLanguage>("hindi");
@@ -167,12 +169,23 @@ export default function HomeFloatingAiGuide() {
   const [listening, setListening] = useState(false);
   const [question, setQuestion] = useState("");
   const [asking, setAsking] = useState(false);
-  const [messages, setMessages] = useState<Array<{ role: "user" | "ai"; text: string }>>([
-    {
-      role: "ai",
-      text: "नमस्ते! मैं करोपढ़ाई एआई गाइड हूँ। लाइब्रेरी चलाने के लिए माइक दबाकर हिंदी में बोलें या नीचे लिखकर पूछें!",
-    },
-  ]);
+  const [messages, setMessages] = useState<Array<{ role: "user" | "ai"; text: string }>>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      if (localStorage.getItem(GUIDE_WELCOMED_KEY) === "1") {
+        return [];
+      }
+      localStorage.setItem(GUIDE_WELCOMED_KEY, "1");
+    } catch {
+      // ignore storage errors
+    }
+    return [
+      {
+        role: "ai",
+        text: "नमस्ते! मैं करोपढ़ाई एआई गाइड हूँ। लाइब्रेरी चलाने के लिए माइक दबाकर हिंदी में बोलें या नीचे लिखकर पूछें!",
+      },
+    ];
+  });
 
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const { playing, loadingAudio, togglePlay, playText, stop } = useHinglishVoiceover();
@@ -347,6 +360,13 @@ export default function HomeFloatingAiGuide() {
 
           {/* Chat Messages */}
           <div className="flex-1 overflow-y-auto p-4 space-y-3">
+            {messages.length === 0 && !asking && (
+              <div className="p-3 rounded-2xl bg-input-bg/70 border border-dashed border-panel-border text-xs text-text-muted text-center">
+                {language === "hindi"
+                  ? "माइक दबाकर हिंदी में बोलें या नीचे कोई सवाल चुनें।"
+                  : "Tap the mic or pick a quick question below."}
+              </div>
+            )}
             {messages.map((m, idx) => (
               <div
                 key={idx}
