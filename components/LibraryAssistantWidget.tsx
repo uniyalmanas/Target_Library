@@ -61,9 +61,11 @@ export default function LibraryAssistantWidget() {
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const speakReqIdRef = useRef(0);
   const recognitionRef = useRef<any>(null);
 
   const stopAudio = useCallback(() => {
+    speakReqIdRef.current += 1;
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current = null;
@@ -117,6 +119,7 @@ export default function LibraryAssistantWidget() {
     async (text: string, msgIdx?: number) => {
       if (!slug) return;
       stopAudio();
+      const reqId = speakReqIdRef.current;
       setSpeakingIdx(msgIdx ?? -1);
 
       try {
@@ -136,26 +139,28 @@ export default function LibraryAssistantWidget() {
         });
         clearTimeout(timer);
 
-        if (!res.ok) {
-          setSpeakingIdx(null);
+        if (!res.ok || reqId !== speakReqIdRef.current) {
+          if (reqId === speakReqIdRef.current) setSpeakingIdx(null);
           return;
         }
 
         const blob = await res.blob();
+        if (reqId !== speakReqIdRef.current) return;
+
         const url = URL.createObjectURL(blob);
         const audio = new Audio(url);
         audioRef.current = audio;
         audio.onended = () => {
           URL.revokeObjectURL(url);
-          setSpeakingIdx(null);
+          if (reqId === speakReqIdRef.current) setSpeakingIdx(null);
         };
         audio.onerror = () => {
           URL.revokeObjectURL(url);
-          setSpeakingIdx(null);
+          if (reqId === speakReqIdRef.current) setSpeakingIdx(null);
         };
         await audio.play();
       } catch {
-        setSpeakingIdx(null);
+        if (reqId === speakReqIdRef.current) setSpeakingIdx(null);
       }
     },
     [slug, stopAudio]
@@ -199,13 +204,11 @@ export default function LibraryAssistantWidget() {
         ? `⚠️ ${data.error || "Could not reach AI Assistant right now."}`
         : data.reply || "No response.";
 
-      setMessages((prev) => {
-        const updated = [...prev, { role: "assistant" as const, content: replyText }];
-        if (res.ok && (voiceEnabled || fromVoice)) {
-          void speakText(replyText, updated.length - 1);
-        }
-        return updated;
-      });
+      const replyIdx = nextHistory.length;
+      setMessages([...nextHistory, { role: "assistant" as const, content: replyText }]);
+      if (res.ok && (voiceEnabled || fromVoice)) {
+        void speakText(replyText, replyIdx);
+      }
     } catch {
       setMessages((prev) => [
         ...prev,
