@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  BookMarked,
   BrainCircuit,
+  Calendar,
   CheckCircle2,
   Flame,
   Pause,
@@ -12,6 +14,7 @@ import {
   Target,
   Timer,
   Trophy,
+  Zap,
 } from "lucide-react";
 import {
   EXAM_PRESETS,
@@ -20,7 +23,17 @@ import {
   type QuizQuestion,
   type TutorMode,
 } from "@/lib/studentAi";
-import type { LeaderboardEntry, QuizAttemptSummary } from "@/lib/studyProgress";
+import { daysUntilExam, type LeaderboardEntry, type QuizAttemptSummary } from "@/lib/studyProgress";
+
+interface MistakeNote {
+  question: string;
+  options: [string, string, string, string];
+  correctIndex: 0 | 1 | 2 | 3;
+  explanation: string;
+  topicTag: string;
+  exam: string;
+  savedAt: string;
+}
 
 interface StudyProgressData {
   available: boolean;
@@ -45,13 +58,44 @@ export default function StudentAiStudyHub({
   requestedTab,
 }: StudentAiStudyHubProps) {
   const storageKey = `karopadhai_study_hub_${slug}_${studentId}`;
-  const [subTab, setSubTab] = useState<"quiz" | "tutor" | "timer" | "progress">(requestedTab || "quiz");
+  const mistakesKey = `karopadhai_mistakes_${slug}_${studentId}`;
+  const [subTab, setSubTab] = useState<"quiz" | "tutor" | "timer" | "mistakes" | "progress">(requestedTab || "quiz");
 
   useEffect(() => {
     if (requestedTab) {
       setSubTab(requestedTab);
     }
   }, [requestedTab]);
+
+  // Exam Countdown & Daily Challenge state
+  const [examDate, setExamDate] = useState<string>(() => {
+    if (typeof window === "undefined") return "";
+    try {
+      return localStorage.getItem(`${storageKey}_exam_date`) || "";
+    } catch {
+      return "";
+    }
+  });
+  const [dailyDoneDate, setDailyDoneDate] = useState<string>(() => {
+    if (typeof window === "undefined") return "";
+    try {
+      return localStorage.getItem(`${storageKey}_daily_done`) || "";
+    } catch {
+      return "";
+    }
+  });
+  const [isDailyRun, setIsDailyRun] = useState(false);
+
+  // Mistake Notebook state
+  const [mistakes, setMistakes] = useState<MistakeNote[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = localStorage.getItem(mistakesKey);
+      return raw ? (JSON.parse(raw) as MistakeNote[]) : [];
+    } catch {
+      return [];
+    }
+  });
 
   // Exam profile state
   const [examId, setExamId] = useState<ExamPresetId>(() => {
@@ -220,6 +264,7 @@ export default function StudentAiStudyHub({
   const handleGenerateQuiz = async (e: React.FormEvent) => {
     e.preventDefault();
     setQuizError(null);
+    setIsDailyRun(false);
     setQuizLoading(true);
     setSubmittedQuiz(false);
     setAnswers({});
@@ -307,6 +352,66 @@ export default function StudentAiStudyHub({
     return Array.from(new Set(missed));
   }, [submittedQuiz, questions, answers]);
 
+  const handleStartDailyChallenge = async () => {
+    setSubTab("quiz");
+    setQuizError(null);
+    setIsDailyRun(true);
+    setQuizLoading(true);
+    setSubmittedQuiz(false);
+    setAnswers({});
+
+    try {
+      const res = await fetch(`/api/libraries/${encodeURIComponent(slug)}/student/ai/quiz`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          exam: activeExamLabel,
+          subject: activePreset.subjects[0],
+          topic: `Daily Mixed High-Yield Revision (${activePreset.subjects.slice(0, 3).join(", ")})`,
+          difficulty: "medium",
+          count: 5,
+        }),
+      });
+      const json = (await res.json()) as {
+        error?: string;
+        questions?: QuizQuestion[];
+        remainingToday?: number;
+      };
+      if (!res.ok || !json.questions) {
+        setQuizError(json.error || "Could not start Daily Challenge right now.");
+        setIsDailyRun(false);
+        return;
+      }
+      setQuestions(json.questions);
+      if (typeof json.remainingToday === "number") {
+        setRemainingToday(json.remainingToday);
+      }
+    } catch {
+      setQuizError("Network error while starting Daily Challenge.");
+      setIsDailyRun(false);
+    } finally {
+      setQuizLoading(false);
+    }
+  };
+
+  const handleRemoveMistake = (questionText: string) => {
+    setMistakes((prev) => {
+      const next = prev.filter((m) => m.question !== questionText);
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem(mistakesKey, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+      }
+      return next;
+    });
+  };
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const examDaysLeft = examDate ? daysUntilExam(examDate, todayIso) : null;
+  const dailyCompletedToday = dailyDoneDate === todayIso;
+
   const formattedTimer = `${String(Math.floor(secondsLeft / 60)).padStart(2, "0")}:${String(
     secondsLeft % 60
   ).padStart(2, "0")}`;
@@ -365,8 +470,68 @@ export default function StudentAiStudyHub({
         )}
       </div>
 
+      {/* Exam Countdown & Daily 5-Question Challenge Strip */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="p-4 rounded-2xl bg-input-bg border border-panel-border flex items-center justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <div className="flex items-center gap-1.5 text-[11px] font-bold text-text-muted">
+              <Calendar className="w-3.5 h-3.5 text-[#1a73e8]" />
+              <span>Exam Countdown</span>
+            </div>
+            <div className="text-sm font-black text-foreground">
+              {examDaysLeft === null
+                ? "Set your target exam date"
+                : examDaysLeft > 0
+                ? `${examDaysLeft} day${examDaysLeft === 1 ? "" : "s"} left for ${activeExamLabel}`
+                : examDaysLeft === 0
+                ? `Exam Day! All the best!`
+                : "Target date passed — set next date"}
+            </div>
+          </div>
+          <input
+            type="date"
+            aria-label="Target exam date"
+            value={examDate}
+            onChange={(e) => {
+              const val = e.target.value;
+              setExamDate(val);
+              if (typeof window !== "undefined") {
+                try {
+                  localStorage.setItem(`${storageKey}_exam_date`, val);
+                } catch {
+                  // ignore
+                }
+              }
+            }}
+            className="bg-card-bg border border-panel-border rounded-xl px-2.5 py-1.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-[#1a73e8] shrink-0"
+          />
+        </div>
+
+        <div className="p-4 rounded-2xl bg-gradient-to-r from-[#1a73e8]/10 to-emerald-500/10 border border-[#1a73e8]/25 flex items-center justify-between gap-3">
+          <div className="space-y-0.5 min-w-0">
+            <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#1a73e8] dark:text-blue-300">
+              <Zap className="w-3.5 h-3.5" />
+              <span>Daily 5-Q Challenge</span>
+            </div>
+            <div className="text-xs text-text-muted">
+              {dailyCompletedToday
+                ? "✓ Completed today! Keep your streak going."
+                : "2-min mixed high-yield drill for today"}
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={quizLoading}
+            onClick={handleStartDailyChallenge}
+            className="px-3.5 py-2 rounded-xl bg-[#1a73e8] hover:bg-[#1557b0] text-white text-xs font-bold transition cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
+          >
+            {dailyCompletedToday ? "Replay" : "Start →"}
+          </button>
+        </div>
+      </div>
+
       {/* Sub-mode Switcher */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-1.5 rounded-2xl bg-input-bg border border-panel-border text-xs font-bold">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 p-1.5 rounded-2xl bg-input-bg border border-panel-border text-xs font-bold">
         <button
           type="button"
           onClick={() => setSubTab("quiz")}
@@ -390,6 +555,18 @@ export default function StudentAiStudyHub({
         >
           <BrainCircuit className="w-3.5 h-3.5" />
           <span>AI Mentor</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setSubTab("mistakes")}
+          className={`py-2.5 px-3 rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5 ${
+            subTab === "mistakes"
+              ? "bg-[#1a73e8] text-white shadow-sm"
+              : "text-text-muted hover:text-foreground"
+          }`}
+        >
+          <BookMarked className="w-3.5 h-3.5" />
+          <span>Mistakes ({mistakes.length})</span>
         </button>
         <button
           type="button"
@@ -601,13 +778,47 @@ export default function StudentAiStudyHub({
                       (acc, q) => (answers[q.id] === q.correctIndex ? acc + 1 : acc),
                       0
                     );
-                    const missedTopics = Array.from(
-                      new Set(
-                        questions
-                          .filter((q) => answers[q.id] !== q.correctIndex)
-                          .map((q) => q.topicTag)
-                      )
-                    );
+                    const wrongQuestions = questions.filter((q) => answers[q.id] !== q.correctIndex);
+                    const missedTopics = Array.from(new Set(wrongQuestions.map((q) => q.topicTag)));
+
+                    // Auto-save wrong answers to Mistake Notebook
+                    if (wrongQuestions.length > 0) {
+                      setMistakes((prev) => {
+                        const existing = new Set(prev.map((m) => m.question));
+                        const additions: MistakeNote[] = wrongQuestions
+                          .filter((q) => !existing.has(q.question))
+                          .map((q) => ({
+                            question: q.question,
+                            options: q.options,
+                            correctIndex: q.correctIndex,
+                            explanation: q.explanation,
+                            topicTag: q.topicTag,
+                            exam: activeExamLabel,
+                            savedAt: todayIso,
+                          }));
+                        const next = [...additions, ...prev].slice(0, 50);
+                        if (typeof window !== "undefined") {
+                          try {
+                            localStorage.setItem(mistakesKey, JSON.stringify(next));
+                          } catch {
+                            // ignore
+                          }
+                        }
+                        return next;
+                      });
+                    }
+
+                    if (isDailyRun) {
+                      setDailyDoneDate(todayIso);
+                      if (typeof window !== "undefined") {
+                        try {
+                          localStorage.setItem(`${storageKey}_daily_done`, todayIso);
+                        } catch {
+                          // ignore
+                        }
+                      }
+                    }
+
                     fetch(`/api/libraries/${encodeURIComponent(slug)}/student/study-progress`, {
                       method: "POST",
                       headers: { "Content-Type": "application/json" },
@@ -615,7 +826,7 @@ export default function StudentAiStudyHub({
                         type: "quiz",
                         exam: activeExamLabel,
                         subject,
-                        topic: topic.trim() || subject,
+                        topic: isDailyRun ? "Daily 5-Q Challenge" : (topic.trim() || subject),
                         difficulty,
                         score: finalScore,
                         total_questions: questions.length,
@@ -691,7 +902,61 @@ export default function StudentAiStudyHub({
         </div>
       )}
 
-      {/* ─── SUB-TAB 3: FOCUS SPRINT TIMER ─── */}
+      {/* ─── SUB-TAB 3: MISTAKE NOTEBOOK ─── */}
+      {subTab === "mistakes" && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h4 className="text-sm font-black text-foreground">Mistake Notebook</h4>
+              <p className="text-xs text-text-muted">
+                Every wrong MCQ from your quizzes is saved here for weekend revision.
+              </p>
+            </div>
+          </div>
+
+          {mistakes.length === 0 ? (
+            <div className="p-8 rounded-2xl border border-dashed border-panel-border text-center text-xs text-text-muted">
+              No saved mistakes yet! Wrong answers from Practice Quizzes or the Daily 5-Q Challenge will appear here automatically.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {mistakes.map((m) => (
+                <div
+                  key={m.question}
+                  className="p-4 rounded-2xl bg-input-bg border border-panel-border space-y-2.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-xs sm:text-sm font-bold text-foreground leading-relaxed">
+                      {m.question}
+                    </p>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-card-bg border border-panel-border text-text-muted shrink-0">
+                      {m.topicTag}
+                    </span>
+                  </div>
+                  <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                    Correct: {String.fromCharCode(65 + m.correctIndex)}. {m.options[m.correctIndex]}
+                  </div>
+                  <p className="text-xs text-text-muted leading-relaxed">{m.explanation}</p>
+                  <div className="pt-1 flex items-center justify-between">
+                    <span className="text-[10px] text-text-muted">
+                      {m.exam} • Saved {m.savedAt}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveMistake(m.question)}
+                      className="px-3 py-1 rounded-lg bg-emerald-500/12 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold cursor-pointer hover:bg-emerald-500/20 transition"
+                    >
+                      Mark Mastered ✓
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ─── SUB-TAB 4: FOCUS SPRINT TIMER ─── */}
       {subTab === "timer" && (
         <div className="p-6 rounded-2xl bg-input-bg border border-panel-border text-center space-y-5">
           <div className="flex items-center justify-center gap-2">

@@ -55,6 +55,16 @@ export function toPublicDisplayName(fullName?: string | null): string {
   return `${parts[0].slice(0, 20)} ${parts[1].charAt(0).toUpperCase()}.`;
 }
 
+export function daysUntilExam(examDateIso: string, todayIso: string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(examDateIso) || !/^\d{4}-\d{2}-\d{2}$/.test(todayIso)) {
+    return null;
+  }
+  const target = new Date(`${examDateIso}T00:00:00Z`).getTime();
+  const today = new Date(`${todayIso}T00:00:00Z`).getTime();
+  if (!Number.isFinite(target) || !Number.isFinite(today)) return null;
+  return Math.ceil((target - today) / (24 * 60 * 60 * 1000));
+}
+
 export function aggregateWeakTopics(attempts: Array<{ weak_topics?: string[] | null }>): Array<{ topic: string; misses: number }> {
   const counts = new Map<string, number>();
   for (const attempt of attempts) {

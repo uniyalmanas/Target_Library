@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { createStudentSessionToken, STUDENT_COOKIE_NAME } from "@/lib/studentAuth";
 import { parseQuizQuestionsJson } from "@/lib/studentAi";
-import { aggregateWeakTopics, computeStudyStreak } from "@/lib/studyProgress";
+import { aggregateWeakTopics, computeStudyStreak, daysUntilExam } from "@/lib/studyProgress";
 
 beforeAll(() => {
   process.env.SESSION_SECRET = process.env.SESSION_SECRET || "test-session-secret-32-chars-minimum";
@@ -102,6 +102,10 @@ describe("Student AI Study Hub", () => {
       { weak_topics: ["Polity", "History"] },
     ]);
     expect(weak[0]).toEqual({ topic: "Polity", misses: 2 });
+
+    expect(daysUntilExam("2026-12-30", "2026-12-23")).toBe(7);
+    expect(daysUntilExam("2026-12-23", "2026-12-23")).toBe(0);
+    expect(daysUntilExam("invalid", "2026-12-23")).toBeNull();
   });
 
   it("blocks unauthenticated and invalid payloads on /api/libraries/[slug]/student/study-progress", async () => {
