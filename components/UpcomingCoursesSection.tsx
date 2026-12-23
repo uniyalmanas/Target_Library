@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import {
+  ArrowRight,
   Bell,
   BellRing,
   BookOpen,
@@ -10,6 +11,7 @@ import {
   GraduationCap,
   Layers,
   Microscope,
+  PlayCircle,
   Sparkles,
 } from "lucide-react";
 
@@ -19,8 +21,9 @@ interface UpcomingCourse {
   title: string;
   subtitle: string;
   modules: string;
-  accentBg: string;
-  accentText: string;
+  tag: string;
+  headerGradient: string;
+  badgeColor: string;
   icon: "upsc" | "ssc" | "neet" | "jee" | "ca";
 }
 
@@ -31,8 +34,9 @@ const UPCOMING_COURSES: UpcomingCourse[] = [
     title: "UPSC Prelims GS & CSAT Power Batch",
     subtitle: "High-yield Polity, Economy, Modern History, Environment & PYQ elimination drills.",
     modules: "42 Modules • AI Mock Drills",
-    accentBg: "bg-blue-500/12 border-blue-500/25",
-    accentText: "text-blue-700 dark:text-blue-300",
+    tag: "Most Requested",
+    headerGradient: "from-blue-600 via-indigo-600 to-violet-700",
+    badgeColor: "text-blue-600 dark:text-blue-400",
     icon: "upsc",
   },
   {
@@ -41,8 +45,9 @@ const UPCOMING_COURSES: UpcomingCourse[] = [
     title: "SSC CGL & Banking Speed Quant + Reasoning",
     subtitle: "Shortcut formulas, DI sets, and timed sectional speed tests built for Tier-1 & Tier-2.",
     modules: "36 Modules • Speed Tests",
-    accentBg: "bg-emerald-500/12 border-emerald-500/25",
-    accentText: "text-emerald-700 dark:text-emerald-300",
+    tag: "Speed Track",
+    headerGradient: "from-emerald-600 via-teal-600 to-cyan-700",
+    badgeColor: "text-emerald-600 dark:text-emerald-400",
     icon: "ssc",
   },
   {
@@ -51,8 +56,9 @@ const UPCOMING_COURSES: UpcomingCourse[] = [
     title: "NEET NCERT Line-by-Line Biology & Chemistry",
     subtitle: "Every NCERT diagram, exception, and assertion-reason trap turned into rapid flashcards.",
     modules: "48 Modules • NCERT Mastery",
-    accentBg: "bg-rose-500/12 border-rose-500/25",
-    accentText: "text-rose-700 dark:text-rose-300",
+    tag: "NCERT Focus",
+    headerGradient: "from-rose-600 via-pink-600 to-fuchsia-700",
+    badgeColor: "text-rose-600 dark:text-rose-400",
     icon: "neet",
   },
   {
@@ -61,8 +67,9 @@ const UPCOMING_COURSES: UpcomingCourse[] = [
     title: "JEE Main & Advanced Mechanics + Calculus",
     subtitle: "Visual problem breakdowns, multi-concept PYQs, and step-by-step AI hint mode.",
     modules: "40 Modules • Problem Labs",
-    accentBg: "bg-amber-500/12 border-amber-500/25",
-    accentText: "text-amber-700 dark:text-amber-300",
+    tag: "Rank Booster",
+    headerGradient: "from-amber-500 via-orange-600 to-red-600",
+    badgeColor: "text-amber-600 dark:text-amber-400",
     icon: "jee",
   },
   {
@@ -71,8 +78,9 @@ const UPCOMING_COURSES: UpcomingCourse[] = [
     title: "CA Foundation Accounting, Law & Economics",
     subtitle: "Case-study practice, section-wise revision sheets, and ICAI pattern mock papers.",
     modules: "30 Modules • Case Studies",
-    accentBg: "bg-indigo-500/12 border-indigo-500/25",
-    accentText: "text-indigo-700 dark:text-indigo-300",
+    tag: "ICAI Pattern",
+    headerGradient: "from-indigo-600 via-purple-600 to-slate-800",
+    badgeColor: "text-indigo-600 dark:text-indigo-400",
     icon: "ca",
   },
   {
@@ -81,18 +89,19 @@ const UPCOMING_COURSES: UpcomingCourse[] = [
     title: "Daily Current Affairs & PIB 5-Min Capsules",
     subtitle: "Crisp daily news digests mapped to GS papers with instant 5-question recall quizzes.",
     modules: "Daily • 5-Min Capsules",
-    accentBg: "bg-sky-500/12 border-sky-500/25",
-    accentText: "text-sky-700 dark:text-sky-300",
+    tag: "Daily Habit",
+    headerGradient: "from-sky-500 via-blue-600 to-indigo-700",
+    badgeColor: "text-sky-600 dark:text-sky-400",
     icon: "upsc",
   },
 ];
 
 function CourseIcon({ kind }: { kind: UpcomingCourse["icon"] }) {
-  if (kind === "upsc") return <GraduationCap className="w-5 h-5" />;
-  if (kind === "ssc") return <Calculator className="w-5 h-5" />;
-  if (kind === "neet") return <Microscope className="w-5 h-5" />;
-  if (kind === "jee") return <Layers className="w-5 h-5" />;
-  return <BookOpen className="w-5 h-5" />;
+  if (kind === "upsc") return <GraduationCap className="w-6 h-6 text-white" />;
+  if (kind === "ssc") return <Calculator className="w-6 h-6 text-white" />;
+  if (kind === "neet") return <Microscope className="w-6 h-6 text-white" />;
+  if (kind === "jee") return <Layers className="w-6 h-6 text-white" />;
+  return <BookOpen className="w-6 h-6 text-white" />;
 }
 
 export default function UpcomingCoursesSection({
@@ -139,77 +148,107 @@ export default function UpcomingCoursesSection({
       : UPCOMING_COURSES.filter((c) => c.exam === filter);
 
   return (
-    <section className="space-y-5">
-      {/* Announcement Banner */}
-      <div className="rounded-3xl bg-gradient-to-br from-[#1a73e8]/10 via-card-bg to-emerald-500/10 border border-panel-border p-6 sm:p-7 space-y-3">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1a73e8]/12 text-[#1a73e8] dark:text-blue-300 text-[11px] font-bold">
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>New Courses Launching Soon</span>
+    <section className="space-y-6">
+      {/* Cinematic Image-Backed Courses Hero Banner */}
+      <div className="relative overflow-hidden rounded-[32px] border border-white/10 shadow-xl min-h-[240px] flex items-end">
+        <img
+          src="/images/courses-hero-bg.jpg"
+          alt="KaroPadhai Upcoming Competitive Exam Courses"
+          className="absolute inset-0 w-full h-full object-cover"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-slate-950/92 via-slate-950/75 to-slate-950/35" />
+
+        <div className="relative z-10 p-6 sm:p-9 max-w-3xl space-y-3 text-white">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/12 backdrop-blur-md border border-white/20 text-amber-300 text-[11px] font-bold">
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>A Lot of Structured Courses Launching Soon</span>
+          </div>
+          <h3 className="text-2xl sm:text-3xl font-black tracking-tight leading-tight">
+            Master Your Exam with Guided Video &amp; AI Batches
+          </h3>
+          <p className="text-xs sm:text-sm text-slate-200 leading-relaxed max-w-2xl">
+            We are building full, distraction-free courses across UPSC, SSC, NEET, JEE, and CA—crafted for serious library learners. Tap <strong className="text-white">Notify Me</strong> to lock in early access!
+          </p>
         </div>
-        <h3 className="text-xl sm:text-2xl font-black tracking-tight text-foreground">
-          Full Competitive Exam Courses Are Coming for You
-        </h3>
-        <p className="text-xs sm:text-sm text-text-muted leading-relaxed max-w-2xl">
-          We are building structured video &amp; AI-guided courses across UPSC, SSC, NEET, JEE, and CA—designed specifically for students studying from KaroPadhai libraries. Tap <strong className="text-foreground">Notify Me</strong> on any course below to get early access!
-        </p>
       </div>
 
       {/* Filter Pills */}
-      <div className="flex flex-wrap items-center gap-2">
-        {categories.map((cat) => (
-          <button
-            key={cat}
-            type="button"
-            onClick={() => setFilter(cat)}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold border transition cursor-pointer ${
-              filter === cat
-                ? "bg-[#1a73e8] text-white border-[#1a73e8] shadow-xs"
-                : "bg-card-bg text-text-muted border-panel-border hover:text-foreground"
-            }`}
-          >
-            {cat}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {categories.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setFilter(cat)}
+              className={`px-4 py-2 rounded-full text-xs font-bold border transition cursor-pointer ${
+                filter === cat
+                  ? "bg-[#1a73e8] text-white border-[#1a73e8] shadow-sm"
+                  : "bg-card-bg text-text-muted border-panel-border hover:text-foreground"
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+        {waitlist.length > 0 && (
+          <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+            ✓ {waitlist.length} course{waitlist.length > 1 ? "s" : ""} on your waitlist
+          </span>
+        )}
       </div>
 
-      {/* Course Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {/* PW / Adobe-style Course Cards Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {visibleCourses.map((course) => {
           const isSaved = waitlist.includes(course.id);
           return (
             <article
               key={course.id}
-              className="bg-card-bg border border-panel-border rounded-3xl p-5 shadow-sm flex flex-col justify-between gap-4 hover:border-[#1a73e8]/40 transition"
+              className="group bg-card-bg border border-panel-border rounded-[28px] overflow-hidden shadow-sm hover:shadow-xl hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between"
             >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className={`w-10 h-10 rounded-2xl border flex items-center justify-center ${course.accentBg} ${course.accentText}`}>
+              <div>
+                {/* Rich Visual Gradient Cover */}
+                <div className={`relative h-28 bg-gradient-to-br ${course.headerGradient} p-5 flex items-start justify-between`}>
+                  <div className="w-11 h-11 rounded-2xl bg-white/18 backdrop-blur-md border border-white/25 flex items-center justify-center">
                     <CourseIcon kind={course.icon} />
                   </div>
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-input-bg border border-panel-border text-text-muted">
-                    <Clock className="w-3 h-3" />
-                    Coming Soon
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full bg-black/25 backdrop-blur-md text-white border border-white/20">
+                      {course.tag}
+                    </span>
+                  </div>
+                  <div className="absolute bottom-3 left-5 right-5 flex items-center justify-between text-[11px] text-white/90 font-semibold">
+                    <span className="inline-flex items-center gap-1">
+                      <PlayCircle className="w-3.5 h-3.5" />
+                      {course.modules}
+                    </span>
+                    <span className="inline-flex items-center gap-1 opacity-90">
+                      <Clock className="w-3 h-3" />
+                      Soon
+                    </span>
+                  </div>
                 </div>
 
-                <div>
-                  <div className="text-[11px] font-bold text-[#1a73e8] dark:text-blue-400">
-                    {course.exam} • {course.modules}
+                {/* Card Body */}
+                <div className="p-5 space-y-2">
+                  <div className={`text-[11px] font-extrabold uppercase tracking-wider ${course.badgeColor}`}>
+                    {course.exam}
                   </div>
-                  <h4 className="text-base font-black text-foreground mt-0.5 leading-snug">
+                  <h4 className="text-base font-black text-foreground leading-snug">
                     {course.title}
                   </h4>
-                  <p className="text-xs text-text-muted mt-1.5 leading-relaxed">
+                  <p className="text-xs text-text-muted leading-relaxed">
                     {course.subtitle}
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 pt-3 border-t border-panel-border">
+              {/* Card Actions */}
+              <div className="px-5 pb-5 pt-2 flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => toggleWaitlist(course.id)}
-                  className={`flex-1 py-2 px-3.5 rounded-full text-xs font-bold border transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                  className={`flex-1 py-2.5 px-3.5 rounded-full text-xs font-bold border transition flex items-center justify-center gap-1.5 cursor-pointer ${
                     isSaved
                       ? "bg-emerald-500/12 border-emerald-500/35 text-emerald-700 dark:text-emerald-300"
                       : "bg-input-bg border-panel-border text-foreground hover:border-[#1a73e8]/50"
@@ -218,7 +257,7 @@ export default function UpcomingCoursesSection({
                   {isSaved ? (
                     <>
                       <BellRing className="w-3.5 h-3.5" />
-                      <span>On Your Waitlist</span>
+                      <span>Waitlisted</span>
                     </>
                   ) : (
                     <>
@@ -231,9 +270,10 @@ export default function UpcomingCoursesSection({
                   <button
                     type="button"
                     onClick={() => onStartQuiz(course.exam)}
-                    className="py-2 px-3.5 rounded-full bg-[#1a73e8] hover:bg-[#1557b0] text-white text-xs font-bold transition cursor-pointer whitespace-nowrap"
+                    className="py-2.5 px-3.5 rounded-full bg-[#1a73e8] hover:bg-[#1557b0] text-white text-xs font-bold transition cursor-pointer inline-flex items-center gap-1 shrink-0"
                   >
-                    Practice AI Quiz
+                    <span>Practice</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 )}
               </div>
