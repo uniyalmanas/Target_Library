@@ -1,0 +1,620 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import {
+  EXAM_PRESETS,
+  type ExamPresetId,
+  type QuizDifficulty,
+  type QuizQuestion,
+  type TutorMode,
+} from "@/lib/studentAi";
+
+interface StudentAiStudyHubProps {
+  slug: string;
+  studentId: number;
+  initialExamTag?: string | null;
+}
+
+export default function StudentAiStudyHub({
+  slug,
+  studentId,
+  initialExamTag,
+}: StudentAiStudyHubProps) {
+  const storageKey = `karopadhai_study_hub_${slug}_${studentId}`;
+  const [subTab, setSubTab] = useState<"quiz" | "tutor" | "timer">("quiz");
+
+  // Exam profile state
+  const [examId, setExamId] = useState<ExamPresetId>("upsc");
+  const [customExamName, setCustomExamName] = useState(initialExamTag || "");
+  const [remainingToday, setRemainingToday] = useState<number | null>(null);
+
+  const activePreset = useMemo(
+    () => EXAM_PRESETS.find((e) => e.id === examId) || EXAM_PRESETS[0],
+    [examId]
+  );
+  const activeExamLabel =
+    examId === "custom" && customExamName.trim()
+      ? customExamName.trim()
+      : activePreset.label;
+
+  // Quiz state
+  const [subject, setSubject] = useState<string>(activePreset.subjects[0]);
+  const [topic, setTopic] = useState("");
+  const [difficulty, setDifficulty] = useState<QuizDifficulty>("medium");
+  const [count, setCount] = useState<number>(5);
+  const [quizLoading, setQuizLoading] = useState(false);
+  const [quizError, setQuizError] = useState<string | null>(null);
+  const [questions, setQuestions] = useState<QuizQuestion[]>([]);
+  const [answers, setAnswers] = useState<Record<string, number>>({});
+  const [submittedQuiz, setSubmittedQuiz] = useState(false);
+
+  // Tutor state
+  const [tutorMode, setTutorMode] = useState<TutorMode>("explain");
+  const [doubtText, setDoubtText] = useState("");
+  const [tutorLoading, setTutorLoading] = useState(false);
+  const [tutorError, setTutorError] = useState<string | null>(null);
+  const [tutorReply, setTutorReply] = useState<string | null>(null);
+
+  // Focus sprint timer state (local-only, zero DB writes)
+  const [presetMinutes, setPresetMinutes] = useState<25 | 50>(25);
+  const [secondsLeft, setSecondsLeft] = useState(25 * 60);
+  const [timerRunning, setTimerRunning] = useState(false);
+  const [sprintsToday, setSprintsToday] = useState(0);
+
+  // Hydrate saved exam preference & today's sprint count
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          examId?: ExamPresetId;
+          customExamName?: string;
+          sprintDate?: string;
+          sprintsToday?: number;
+        };
+        if (parsed.examId && EXAM_PRESETS.some((p) => p.id === parsed.examId)) {
+          setExamId(parsed.examId);
+          const preset = EXAM_PRESETS.find((p) => p.id === parsed.examId);
+          if (preset) setSubject(preset.subjects[0]);
+        }
+        if (parsed.customExamName) setCustomExamName(parsed.customExamName);
+        const todayStr = new Date().toISOString().slice(0, 10);
+        if (parsed.sprintDate === todayStr && typeof parsed.sprintsToday === "number") {
+          setSprintsToday(parsed.sprintsToday);
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [storageKey]);
+
+  const persistPrefs = (nextExamId: ExamPresetId, nextCustom: string, nextSprints: number) => {
+    if (typeof window === "undefined") return;
+    try {
+      localStorage.setItem(
+        storageKey,
+        JSON.stringify({
+          examId: nextExamId,
+          customExamName: nextCustom,
+          sprintDate: new Date().toISOString().slice(0, 10),
+          sprintsToday: nextSprints,
+        })
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  useEffect(() => {
+    if (!timerRunning) return;
+    const interval = setInterval(() => {
+      setSecondsLeft((prev) => {
+        if (prev <= 1) {
+          setTimerRunning(false);
+          setSprintsToday((countPrev) => {
+            const next = countPrev + 1;
+            persistPrefs(examId, customExamName, next);
+            return next;
+          });
+          return presetMinutes * 60;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(interval);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timerRunning, presetMinutes, examId, customExamName]);
+
+  const handleSelectExam = (nextId: ExamPresetId) => {
+    setExamId(nextId);
+    const preset = EXAM_PRESETS.find((e) => e.id === nextId);
+    if (preset) setSubject(preset.subjects[0]);
+    persistPrefs(nextId, customExamName, sprintsToday);
+  };
+
+  const handleGenerateQuiz = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setQuizError(null);
+    setQuizLoading(true);
+    setSubmittedQuiz(false);
+    setAnswers({});
+
+    try {
+      const res = await fetch(`/api/libraries/${encodeURIComponent(slug)}/student/ai/quiz`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          exam: activeExamLabel,
+          subject,
+          topic: topic.trim() || subject,
+          difficulty,
+          count,
+        }),
+      });
+      const json = (await res.json()) as {
+        error?: string;
+        questions?: QuizQuestion[];
+        remainingToday?: number;
+      };
+      if (!res.ok || !json.questions) {
+        setQuizError(json.error || "Could not generate quiz right now.");
+        return;
+      }
+      setQuestions(json.questions);
+      if (typeof json.remainingToday === "number") {
+        setRemainingToday(json.remainingToday);
+      }
+    } catch {
+      setQuizError("Network error while generating quiz.");
+    } finally {
+      setQuizLoading(false);
+    }
+  };
+
+  const handleAskTutor = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setTutorError(null);
+    if (doubtText.trim().length < 3) {
+      setTutorError("Please enter a question or topic (at least 3 characters).");
+      return;
+    }
+    setTutorLoading(true);
+    try {
+      const res = await fetch(`/api/libraries/${encodeURIComponent(slug)}/student/ai/tutor`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          exam: activeExamLabel,
+          question: doubtText.trim(),
+          mode: tutorMode,
+        }),
+      });
+      const json = (await res.json()) as {
+        error?: string;
+        reply?: string;
+        remainingToday?: number;
+      };
+      if (!res.ok || !json.reply) {
+        setTutorError(json.error || "Could not get an answer right now.");
+        return;
+      }
+      setTutorReply(json.reply);
+      if (typeof json.remainingToday === "number") {
+        setRemainingToday(json.remainingToday);
+      }
+    } catch {
+      setTutorError("Network error while asking AI mentor.");
+    } finally {
+      setTutorLoading(false);
+    }
+  };
+
+  const scoreCount = useMemo(() => {
+    if (!submittedQuiz) return 0;
+    return questions.reduce((acc, q) => (answers[q.id] === q.correctIndex ? acc + 1 : acc), 0);
+  }, [submittedQuiz, questions, answers]);
+
+  const weakTopics = useMemo(() => {
+    if (!submittedQuiz) return [];
+    const missed = questions
+      .filter((q) => answers[q.id] !== q.correctIndex)
+      .map((q) => q.topicTag);
+    return Array.from(new Set(missed));
+  }, [submittedQuiz, questions, answers]);
+
+  const formattedTimer = `${String(Math.floor(secondsLeft / 60)).padStart(2, "0")}:${String(
+    secondsLeft % 60
+  ).padStart(2, "0")}`;
+
+  return (
+    <section className="bg-card-bg border border-panel-border rounded-3xl p-5 sm:p-6 shadow-sm space-y-5">
+      {/* Header & Exam Selector */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-panel-border">
+        <div>
+          <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
+            AI Competitive Exam Coach • Free for Library Members
+          </span>
+          <h3 className="text-lg font-black tracking-tight text-foreground mt-0.5">
+            AI Study Hub
+          </h3>
+        </div>
+        {remainingToday !== null && (
+          <span className="self-start sm:self-auto text-[11px] font-bold px-3 py-1 rounded-full bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20 tabular-nums">
+            {remainingToday} AI requests left today
+          </span>
+        )}
+      </div>
+
+      {/* Target Exam Pills */}
+      <div className="space-y-2">
+        <div className="text-xs font-bold text-text-muted">Target Exam</div>
+        <div className="flex flex-wrap gap-1.5">
+          {EXAM_PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              onClick={() => handleSelectExam(preset.id)}
+              className={`px-3 py-1.5 rounded-full text-xs font-bold border transition cursor-pointer ${
+                examId === preset.id
+                  ? "bg-foreground text-background border-foreground"
+                  : "bg-input-bg text-text-muted border-panel-border hover:text-foreground"
+              }`}
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
+        {examId === "custom" && (
+          <input
+            type="text"
+            maxLength={50}
+            value={customExamName}
+            onChange={(e) => {
+              setCustomExamName(e.target.value);
+              persistPrefs(examId, e.target.value, sprintsToday);
+            }}
+            placeholder="Enter your exam name (e.g. GATE CSE, CLAT, CAT)"
+            className="w-full mt-2 bg-background border border-panel-border rounded-xl px-3.5 py-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+        )}
+      </div>
+
+      {/* Sub-mode Switcher */}
+      <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-input-bg border border-panel-border text-xs font-bold">
+        <button
+          type="button"
+          onClick={() => setSubTab("quiz")}
+          className={`py-2 rounded-xl transition cursor-pointer ${
+            subTab === "quiz"
+              ? "bg-card-bg text-foreground shadow-sm"
+              : "text-text-muted hover:text-foreground"
+          }`}
+        >
+          Practice Quiz
+        </button>
+        <button
+          type="button"
+          onClick={() => setSubTab("tutor")}
+          className={`py-2 rounded-xl transition cursor-pointer ${
+            subTab === "tutor"
+              ? "bg-card-bg text-foreground shadow-sm"
+              : "text-text-muted hover:text-foreground"
+          }`}
+        >
+          AI Doubt Solver
+        </button>
+        <button
+          type="button"
+          onClick={() => setSubTab("timer")}
+          className={`py-2 rounded-xl transition cursor-pointer ${
+            subTab === "timer"
+              ? "bg-card-bg text-foreground shadow-sm"
+              : "text-text-muted hover:text-foreground"
+          }`}
+        >
+          Focus Timer
+        </button>
+      </div>
+
+      {/* ─── SUB-TAB 1: AI PRACTICE QUIZ ─── */}
+      {subTab === "quiz" && (
+        <div className="space-y-5">
+          <form onSubmit={handleGenerateQuiz} className="space-y-3.5">
+            <div>
+              <div className="text-xs font-bold text-text-muted mb-1.5">Subject</div>
+              <div className="flex flex-wrap gap-1.5">
+                {activePreset.subjects.map((subj) => (
+                  <button
+                    key={subj}
+                    type="button"
+                    onClick={() => setSubject(subj)}
+                    className={`px-3 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
+                      subject === subj
+                        ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30"
+                        : "bg-background text-text-muted border-panel-border hover:text-foreground"
+                    }`}
+                  >
+                    {subj}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="sm:col-span-1">
+                <label htmlFor="ai_quiz_topic" className="block text-xs font-bold text-text-muted mb-1">
+                  Topic (Optional)
+                </label>
+                <input
+                  id="ai_quiz_topic"
+                  type="text"
+                  maxLength={100}
+                  value={topic}
+                  onChange={(e) => setTopic(e.target.value)}
+                  placeholder={`e.g. ${subject}`}
+                  className="w-full bg-background border border-panel-border rounded-xl px-3 py-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-rose-500"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="ai_quiz_diff" className="block text-xs font-bold text-text-muted mb-1">
+                  Difficulty
+                </label>
+                <select
+                  id="ai_quiz_diff"
+                  value={difficulty}
+                  onChange={(e) => setDifficulty(e.target.value as QuizDifficulty)}
+                  className="w-full bg-background border border-panel-border rounded-xl px-3 py-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-rose-500"
+                >
+                  <option value="easy">Easy (Foundation)</option>
+                  <option value="medium">Medium (Exam Level)</option>
+                  <option value="hard">Hard (Rank Booster)</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="ai_quiz_count" className="block text-xs font-bold text-text-muted mb-1">
+                  Questions
+                </label>
+                <select
+                  id="ai_quiz_count"
+                  value={count}
+                  onChange={(e) => setCount(Number(e.target.value))}
+                  className="w-full bg-background border border-panel-border rounded-xl px-3 py-2 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-rose-500"
+                >
+                  <option value={3}>3 MCQs (Quick)</option>
+                  <option value={5}>5 MCQs (Standard)</option>
+                  <option value={10}>10 MCQs (Mini Test)</option>
+                </select>
+              </div>
+            </div>
+
+            {quizError && (
+              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-700 dark:text-rose-300 text-xs">
+                {quizError}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={quizLoading}
+              className="w-full sm:w-auto px-5 py-2.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition cursor-pointer disabled:opacity-60"
+            >
+              {quizLoading ? "Generating PYQ-style Quiz..." : `Generate ${count} ${activeExamLabel} MCQs →`}
+            </button>
+          </form>
+
+          {questions.length > 0 && (
+            <div className="space-y-4 pt-3 border-t border-panel-border">
+              {submittedQuiz && (
+                <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-black text-foreground">
+                      Score: {scoreCount} / {questions.length}
+                    </span>
+                    <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                      {Math.round((scoreCount / questions.length) * 100)}% Accuracy
+                    </span>
+                  </div>
+                  {weakTopics.length > 0 ? (
+                    <p className="text-xs text-text-muted">
+                      Focus next on: <strong className="text-foreground">{weakTopics.join(", ")}</strong>
+                    </p>
+                  ) : (
+                    <p className="text-xs text-emerald-700 dark:text-emerald-300">
+                      Perfect score! All subtopics mastered.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {questions.map((q, idx) => {
+                const chosen = answers[q.id];
+                return (
+                  <div
+                    key={q.id}
+                    className="p-4 rounded-2xl bg-input-bg border border-panel-border space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-xs sm:text-sm font-bold text-foreground leading-relaxed">
+                        {idx + 1}. {q.question}
+                      </p>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-card-bg border border-panel-border text-text-muted shrink-0">
+                        {q.topicTag}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2">
+                      {q.options.map((opt, optIdx) => {
+                        const isSelected = chosen === optIdx;
+                        const isCorrect = q.correctIndex === optIdx;
+                        let styleClass =
+                          "bg-card-bg border-panel-border text-foreground hover:border-foreground/30";
+                        if (submittedQuiz) {
+                          if (isCorrect) {
+                            styleClass =
+                              "bg-emerald-500/15 border-emerald-500/50 text-emerald-800 dark:text-emerald-200 font-semibold";
+                          } else if (isSelected && !isCorrect) {
+                            styleClass =
+                              "bg-rose-500/15 border-rose-500/50 text-rose-800 dark:text-rose-200";
+                          }
+                        } else if (isSelected) {
+                          styleClass =
+                            "bg-foreground text-background border-foreground font-semibold";
+                        }
+
+                        return (
+                          <button
+                            key={optIdx}
+                            type="button"
+                            disabled={submittedQuiz}
+                            onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: optIdx }))}
+                            className={`text-left px-3.5 py-2.5 rounded-xl border text-xs transition cursor-pointer disabled:cursor-default ${styleClass}`}
+                          >
+                            <span className="font-mono mr-2 opacity-70">
+                              {String.fromCharCode(65 + optIdx)}.
+                            </span>
+                            {opt}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {submittedQuiz && (
+                      <div className="text-xs text-text-muted bg-card-bg border border-panel-border rounded-xl p-3 leading-relaxed">
+                        <strong className="text-foreground">Explanation: </strong>
+                        {q.explanation}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+
+              {!submittedQuiz && (
+                <button
+                  type="button"
+                  onClick={() => setSubmittedQuiz(true)}
+                  disabled={Object.keys(answers).length === 0}
+                  className="px-5 py-2.5 rounded-full bg-foreground text-background text-xs font-bold hover:opacity-90 transition cursor-pointer disabled:opacity-50"
+                >
+                  Submit &amp; Check Answers
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ─── SUB-TAB 2: AI DOUBT SOLVER ─── */}
+      {subTab === "tutor" && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { id: "explain", label: "Explain Simply" },
+              { id: "mnemonic", label: "Memory Trick" },
+              { id: "revision_notes", label: "5-Point Revision" },
+            ].map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setTutorMode(m.id as TutorMode)}
+                className={`px-3 py-1.5 rounded-full text-xs font-bold border transition cursor-pointer ${
+                  tutorMode === m.id
+                    ? "bg-indigo-600 text-white border-indigo-600"
+                    : "bg-background text-text-muted border-panel-border hover:text-foreground"
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+
+          <form onSubmit={handleAskTutor} className="space-y-3">
+            <textarea
+              rows={3}
+              maxLength={1200}
+              value={doubtText}
+              onChange={(e) => setDoubtText(e.target.value)}
+              placeholder={`Ask any ${activeExamLabel} doubt in English or Hinglish (e.g. "Difference between Repo Rate and Reverse Repo Rate" or "Trick to remember Fundamental Rights")`}
+              className="w-full bg-background border border-panel-border rounded-2xl px-4 py-3 text-xs text-foreground leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+            {tutorError && (
+              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-700 dark:text-rose-300 text-xs">
+                {tutorError}
+              </div>
+            )}
+            <button
+              type="submit"
+              disabled={tutorLoading}
+              className="px-5 py-2.5 rounded-full bg-foreground text-background text-xs font-bold hover:opacity-90 transition cursor-pointer disabled:opacity-60"
+            >
+              {tutorLoading ? "Thinking..." : "Ask AI Mentor →"}
+            </button>
+          </form>
+
+          {tutorReply && (
+            <div className="p-4 rounded-2xl bg-input-bg border border-panel-border text-xs text-foreground whitespace-pre-wrap leading-relaxed">
+              {tutorReply}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ─── SUB-TAB 3: FOCUS SPRINT TIMER ─── */}
+      {subTab === "timer" && (
+        <div className="p-6 rounded-2xl bg-input-bg border border-panel-border text-center space-y-5">
+          <div className="flex items-center justify-center gap-2">
+            {([25, 50] as const).map((mins) => (
+              <button
+                key={mins}
+                type="button"
+                onClick={() => {
+                  setTimerRunning(false);
+                  setPresetMinutes(mins);
+                  setSecondsLeft(mins * 60);
+                }}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold border transition cursor-pointer ${
+                  presetMinutes === mins
+                    ? "bg-foreground text-background border-foreground"
+                    : "bg-card-bg text-text-muted border-panel-border"
+                }`}
+              >
+                {mins} min Sprint
+              </button>
+            ))}
+          </div>
+
+          <div className="text-5xl font-black font-mono tracking-tight text-foreground tabular-nums">
+            {formattedTimer}
+          </div>
+
+          <div className="flex items-center justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setTimerRunning((r) => !r)}
+              className="px-6 py-2.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition cursor-pointer"
+            >
+              {timerRunning ? "Pause" : "Start Focus Sprint"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTimerRunning(false);
+                setSecondsLeft(presetMinutes * 60);
+              }}
+              className="px-4 py-2.5 rounded-full border border-panel-border bg-card-bg text-xs font-bold text-foreground cursor-pointer"
+            >
+              Reset
+            </button>
+          </div>
+
+          <p className="text-xs text-text-muted">
+            Completed today: <strong className="text-foreground tabular-nums">{sprintsToday}</strong>{" "}
+            focus sprint{sprintsToday === 1 ? "" : "s"}
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}

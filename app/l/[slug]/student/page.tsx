@@ -6,6 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import LibraryLogo from "@/lib/LibraryLogo";
 import ThemeToggle from "@/lib/ThemeToggle";
+import StudentAiStudyHub from "@/components/StudentAiStudyHub";
 import { getShiftDisplayLabel } from "@/lib/shifts";
 import { DEFAULT_SHIFTS } from "@/lib/tenant";
 import type { ShiftConfig } from "@/lib/types";
@@ -120,7 +121,7 @@ function StudentPortalContent({ slug }: { slug: string }) {
   const [data, setData] = useState<StudentAccountData | null>(null);
   const [publicLib, setPublicLib] = useState<PublicLibrarySummary | null>(null);
   const [authTab, setAuthTab] = useState<"pin" | "google">("pin");
-  const [activeTab, setActiveTab] = useState<"receipts" | "review" | "security">("receipts");
+  const [activeTab, setActiveTab] = useState<"ai_hub" | "receipts" | "review" | "security">("ai_hub");
 
   // WhatsApp Claim Link activation state
   const [claimInfo, setClaimInfo] = useState<{
@@ -1108,14 +1109,27 @@ function StudentPortalContent({ slug }: { slug: string }) {
               <div
                 role="tablist"
                 aria-label="Student portal sections"
-                className="flex items-center gap-1.5 p-1 rounded-2xl bg-card-bg border border-panel-border"
+                className="flex flex-wrap items-center gap-1.5 p-1 rounded-2xl bg-card-bg border border-panel-border"
               >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === "ai_hub"}
+                  onClick={() => setActiveTab("ai_hub")}
+                  className={`flex-1 min-w-[110px] py-2.5 px-3 rounded-xl text-xs font-bold transition cursor-pointer ${
+                    activeTab === "ai_hub"
+                      ? "bg-foreground text-background shadow-sm"
+                      : "text-text-muted hover:text-foreground"
+                  }`}
+                >
+                  AI Study Hub
+                </button>
                 <button
                   type="button"
                   role="tab"
                   aria-selected={activeTab === "receipts"}
                   onClick={() => setActiveTab("receipts")}
-                  className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-bold transition cursor-pointer ${
+                  className={`flex-1 min-w-[90px] py-2.5 px-3 rounded-xl text-xs font-bold transition cursor-pointer ${
                     activeTab === "receipts"
                       ? "bg-foreground text-background shadow-sm"
                       : "text-text-muted hover:text-foreground"
@@ -1152,6 +1166,15 @@ function StudentPortalContent({ slug }: { slug: string }) {
                   PIN &amp; Gmail
                 </button>
               </div>
+
+              {/* Tab 0: AI Study Hub */}
+              {activeTab === "ai_hub" && (
+                <StudentAiStudyHub
+                  slug={data.library.slug}
+                  studentId={data.member.student_id}
+                  initialExamTag={data.myReview?.exam_tag}
+                />
+              )}
 
               {/* Tab 1: Receipt History */}
               {activeTab === "receipts" && (
