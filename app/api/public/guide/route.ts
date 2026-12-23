@@ -123,7 +123,7 @@ export async function POST(req: Request) {
 
       const ai = new GoogleGenAI({
         apiKey,
-        httpOptions: { apiVersion: "v1beta", timeout: 8000 },
+        httpOptions: { apiVersion: "v1beta", timeout: 22000 },
       });
 
       for (const ttsModel of ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"]) {
@@ -142,7 +142,7 @@ export async function POST(req: Request) {
               },
             }),
             new Promise<never>((_, reject) =>
-              setTimeout(() => reject(new Error(`${ttsModel} timed out`)), 7500)
+              setTimeout(() => reject(new Error(`${ttsModel} timed out`)), 20000)
             ),
           ]);
 

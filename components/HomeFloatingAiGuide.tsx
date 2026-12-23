@@ -69,16 +69,12 @@ export function useHinglishVoiceover() {
     }
 
     setLoadingAudio(true);
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5500);
     try {
       const res = await fetch("/api/public/guide", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ mode: "tts", text: textToSpeak }),
-        signal: controller.signal,
       });
-      clearTimeout(timer);
 
       const contentType = res.headers.get("content-type") || "";
       if (res.ok && contentType.includes("audio/")) {
