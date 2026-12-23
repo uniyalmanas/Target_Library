@@ -3,10 +3,26 @@
 import { useCallback, useEffect, useState, use, Suspense } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
+import {
+  Award,
+  BookOpen,
+  BrainCircuit,
+  CheckCircle2,
+  GraduationCap,
+  LogOut,
+  QrCode,
+  Receipt,
+  ShieldCheck,
+  Sparkles,
+  Star,
+  Target,
+} from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import LibraryLogo from "@/lib/LibraryLogo";
 import ThemeToggle from "@/lib/ThemeToggle";
 import StudentAiStudyHub from "@/components/StudentAiStudyHub";
+import UpcomingCoursesSection from "@/components/UpcomingCoursesSection";
+import { LearningHeroSvg } from "@/components/LearningIllustrations";
 import { getShiftDisplayLabel } from "@/lib/shifts";
 import { DEFAULT_SHIFTS } from "@/lib/tenant";
 import type { ShiftConfig } from "@/lib/types";
@@ -121,7 +137,10 @@ function StudentPortalContent({ slug }: { slug: string }) {
   const [data, setData] = useState<StudentAccountData | null>(null);
   const [publicLib, setPublicLib] = useState<PublicLibrarySummary | null>(null);
   const [authTab, setAuthTab] = useState<"pin" | "google">("pin");
-  const [activeTab, setActiveTab] = useState<"ai_hub" | "receipts" | "review" | "security">("ai_hub");
+  const [navSection, setNavSection] = useState<
+    "ai_hub" | "courses" | "library_pass" | "review" | "security"
+  >("ai_hub");
+  const [hubSubTab, setHubSubTab] = useState<"quiz" | "tutor" | "timer" | "progress">("quiz");
 
   // WhatsApp Claim Link activation state
   const [claimInfo, setClaimInfo] = useState<{
@@ -548,6 +567,7 @@ function StudentPortalContent({ slug }: { slug: string }) {
   const libraryDisplayName = data?.library.name || publicLib?.name || formatSlugFallback(slug);
   const libraryDisplayCity = data?.library.city || publicLib?.city || null;
   const libraryLogoUrl = data?.library.logo_url ?? publicLib?.logo_url ?? null;
+  const firstName = data?.member.name?.split(" ")[0] || "Scholar";
 
   const qrImage = data?.member
     ? `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(
@@ -559,8 +579,8 @@ function StudentPortalContent({ slug }: { slug: string }) {
     return (
       <div className="min-h-screen bg-background text-foreground flex items-center justify-center p-4">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-3 border-rose-500 border-t-transparent rounded-full animate-spin" />
-          <p className="text-xs font-semibold text-text-muted">Loading student portal…</p>
+          <div className="w-9 h-9 border-3 border-[#1a73e8] border-t-transparent rounded-full animate-spin" />
+          <p className="text-xs font-semibold text-text-muted">Opening KaroPadhai Learn…</p>
         </div>
       </div>
     );
@@ -568,59 +588,59 @@ function StudentPortalContent({ slug }: { slug: string }) {
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
-      {/* Sticky Top Navbar */}
-      <header className="sticky top-0 z-30 border-b border-panel-border bg-background/85 backdrop-blur-xl">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      {/* Google-style Top App Bar */}
+      <header className="sticky top-0 z-30 border-b border-panel-border bg-card-bg/90 backdrop-blur-xl">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <Link
-              href={siteHref}
-              className="flex items-center gap-2.5 min-w-0 group"
-              title="Back to library website"
-            >
-              <LibraryLogo
-                slug={slug}
-                logoUrl={libraryLogoUrl}
-                name={libraryDisplayName}
-                size="sm"
-              />
+            <Link href={siteHref} className="flex items-center gap-2.5 min-w-0 group">
+              <div className="w-9 h-9 rounded-2xl bg-[#1a73e8] text-white flex items-center justify-center shadow-xs shrink-0">
+                <GraduationCap className="w-5 h-5" />
+              </div>
               <div className="min-w-0">
-                <div className="text-sm font-black tracking-tight text-foreground truncate group-hover:text-rose-600 dark:group-hover:text-rose-400 transition">
-                  {libraryDisplayName}
+                <div className="text-sm font-black tracking-tight text-foreground truncate flex items-center gap-1.5">
+                  <span>KaroPadhai Learn</span>
+                  <span className="hidden sm:inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#1a73e8]/10 text-[#1a73e8] dark:text-blue-300">
+                    BETA
+                  </span>
                 </div>
-                <div className="text-[11px] text-text-muted truncate flex items-center gap-1.5">
-                  <span>← Library Website</span>
-                  {libraryDisplayCity && <span>• {libraryDisplayCity}</span>}
+                <div className="text-[11px] text-text-muted truncate">
+                  {libraryDisplayName}
+                  {libraryDisplayCity ? ` • ${libraryDisplayCity}` : ""}
                 </div>
               </div>
             </Link>
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
-            <span className="hidden sm:inline-flex text-[10px] font-extrabold uppercase tracking-[0.14em] px-2.5 py-1 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
-              Student Portal
-            </span>
+            <Link
+              href={siteHref}
+              className="hidden md:inline-flex text-xs font-semibold text-text-muted hover:text-foreground transition px-2.5 py-1.5"
+            >
+              Library Website
+            </Link>
             <ThemeToggle />
             {data ? (
               <button
                 type="button"
                 onClick={handleSignOut}
-                className="px-3.5 py-1.5 rounded-full border border-panel-border bg-card-bg hover:border-rose-500/40 text-xs font-bold text-foreground hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer transition"
+                className="px-3.5 py-1.5 rounded-full border border-panel-border bg-input-bg hover:border-rose-500/40 text-xs font-bold text-foreground hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer transition inline-flex items-center gap-1.5"
               >
-                Sign Out
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Sign Out</span>
               </button>
             ) : (
               <Link
                 href={joinHref}
-                className="px-3.5 py-1.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition"
+                className="px-4 py-1.5 rounded-full bg-[#1a73e8] hover:bg-[#1557b0] text-white text-xs font-bold transition"
               >
-                New Admission
+                Join Library
               </Link>
             )}
           </div>
         </div>
       </header>
 
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
         {/* ─── WHATSAPP CLAIM LINK ACTIVATION VIEW ─── */}
         {!data && claimToken && (
           <div className="max-w-md mx-auto bg-card-bg border border-panel-border rounded-3xl p-6 sm:p-8 shadow-sm space-y-5">
@@ -634,8 +654,8 @@ function StudentPortalContent({ slug }: { slug: string }) {
                     Welcome, {claimInfo.firstName}!
                   </h1>
                   <p className="text-xs sm:text-sm text-text-muted leading-relaxed">
-                    Activate your <strong className="text-foreground">{claimInfo.libraryName}</strong> account
-                    (ID #{String(claimInfo.student_id).padStart(4, "0")} • {claimInfo.maskedPhone}) by setting your personal 4–6 digit PIN.
+                    Activate your <strong className="text-foreground">{claimInfo.libraryName}</strong> learning account
+                    (ID #{String(claimInfo.student_id).padStart(4, "0")} • {claimInfo.maskedPhone}) by setting a 4–6 digit PIN.
                   </p>
                 </div>
 
@@ -659,7 +679,7 @@ function StudentPortalContent({ slug }: { slug: string }) {
                       value={claimPin}
                       onChange={(e) => setClaimPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
                       required
-                      className="w-full bg-background border border-panel-border rounded-xl px-4 py-3 text-sm font-mono tracking-[0.3em] text-center text-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      className="w-full bg-background border border-panel-border rounded-xl px-4 py-3 text-sm font-mono tracking-[0.3em] text-center text-foreground focus:outline-none focus:ring-2 focus:ring-[#1a73e8]"
                     />
                   </div>
                   <div>
@@ -675,15 +695,15 @@ function StudentPortalContent({ slug }: { slug: string }) {
                       value={claimPinConfirm}
                       onChange={(e) => setClaimPinConfirm(e.target.value.replace(/\D/g, "").slice(0, 6))}
                       required
-                      className="w-full bg-background border border-panel-border rounded-xl px-4 py-3 text-sm font-mono tracking-[0.3em] text-center text-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      className="w-full bg-background border border-panel-border rounded-xl px-4 py-3 text-sm font-mono tracking-[0.3em] text-center text-foreground focus:outline-none focus:ring-2 focus:ring-[#1a73e8]"
                     />
                   </div>
                   <button
                     type="submit"
                     disabled={claimSaving}
-                    className="w-full py-3.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition cursor-pointer disabled:opacity-60"
+                    className="w-full py-3.5 rounded-full bg-[#1a73e8] hover:bg-[#1557b0] text-white font-bold text-sm transition cursor-pointer disabled:opacity-60"
                   >
-                    {claimSaving ? "Activating Account..." : "Set PIN & Open My Account →"}
+                    {claimSaving ? "Activating Account..." : "Set PIN & Start Learning →"}
                   </button>
                 </form>
 
@@ -715,7 +735,7 @@ function StudentPortalContent({ slug }: { slug: string }) {
                 </p>
                 <Link
                   href={studentSelfPath}
-                  className="inline-block px-5 py-2.5 rounded-full bg-foreground text-background text-xs font-bold"
+                  className="inline-block px-5 py-2.5 rounded-full bg-[#1a73e8] text-white text-xs font-bold"
                 >
                   Go to Student Sign-In
                 </Link>
@@ -724,84 +744,76 @@ function StudentPortalContent({ slug }: { slug: string }) {
           </div>
         )}
 
-        {/* ─── UNAUTHENTICATED SIGN-IN VIEW (2-Column Editorial Layout) ─── */}
+        {/* ─── UNAUTHENTICATED LEARNING PLATFORM LANDING + SIGN-IN ─── */}
         {!data && !claimToken && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
-            {/* Left: Library Context & Benefits */}
-            <div className="lg:col-span-5 space-y-5">
-              <div className="bg-card-bg border border-panel-border rounded-3xl p-6 shadow-sm space-y-5">
-                <div className="flex items-center gap-3.5">
-                  <LibraryLogo
-                    slug={slug}
-                    logoUrl={libraryLogoUrl}
-                    name={libraryDisplayName}
-                    size="lg"
-                  />
-                  <div className="min-w-0">
-                    <span className="inline-block text-[10px] font-extrabold uppercase tracking-[0.14em] text-rose-600 dark:text-rose-400">
-                      Member Access
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+            {/* Left: Google-Style Learning Welcome & Good Luck Card */}
+            <div className="lg:col-span-6 space-y-5">
+              <div className="bg-card-bg border border-panel-border rounded-3xl p-6 sm:p-8 shadow-sm space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-2">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1a73e8]/10 text-[#1a73e8] dark:text-blue-300 text-[11px] font-bold">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>KaroPadhai Learning Workspace</span>
                     </span>
-                    <h1 className="text-xl sm:text-2xl font-black tracking-tight text-foreground truncate">
-                      {libraryDisplayName}
+                    <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground leading-tight">
+                      Wishing You Every Success in Your Exam!
                     </h1>
-                    {libraryDisplayCity && (
-                      <p className="text-xs text-text-muted truncate">{libraryDisplayCity}</p>
-                    )}
                   </div>
+                  <LearningHeroSvg className="w-36 sm:w-44 h-auto shrink-0 mx-auto sm:mx-0" />
                 </div>
 
                 <p className="text-sm text-text-muted leading-relaxed">
-                  Sign in to access your digital library pass, check your allocated seat &amp; shift validity, download fee receipts, and share a verified review.
+                  Welcome, future achiever at <strong className="text-foreground">{libraryDisplayName}</strong>. Sign in to unlock your AI-powered exam preparation hub—and stay tuned as we launch full video &amp; AI courses for UPSC, SSC, NEET, JEE, and CA!
                 </p>
 
-                <ul className="space-y-2.5 pt-2 border-t border-panel-border text-xs text-text-details">
-                  <li className="flex items-center gap-2.5">
-                    <span className="w-6 h-6 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold shrink-0">
-                      ✓
-                    </span>
-                    <span>Digital Seat Pass &amp; QR for instant desk verification</span>
-                  </li>
-                  <li className="flex items-center gap-2.5">
-                    <span className="w-6 h-6 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold shrink-0">
-                      ✓
-                    </span>
-                    <span>Complete fee receipt history with 1-tap print</span>
-                  </li>
-                  <li className="flex items-center gap-2.5">
-                    <span className="w-6 h-6 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold shrink-0">
-                      ✓
-                    </span>
-                    <span>Verified student reviews &amp; owner replies</span>
-                  </li>
-                </ul>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                  <div className="p-3.5 rounded-2xl bg-blue-500/8 border border-blue-500/20 space-y-1">
+                    <Target className="w-4 h-4 text-[#1a73e8]" />
+                    <div className="text-xs font-bold text-foreground">AI Practice Quizzes</div>
+                    <div className="text-[11px] text-text-muted">PYQ-style MCQs &amp; explanations</div>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-emerald-500/8 border border-emerald-500/20 space-y-1">
+                    <BrainCircuit className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                    <div className="text-xs font-bold text-foreground">24×7 AI Mentor</div>
+                    <div className="text-[11px] text-text-muted">Doubts, tricks &amp; 5-point notes</div>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-amber-500/8 border border-amber-500/20 space-y-1">
+                    <BookOpen className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                    <div className="text-xs font-bold text-foreground">Courses Soon</div>
+                    <div className="text-[11px] text-text-muted">Structured batches on the way</div>
+                  </div>
+                </div>
 
                 <div className="pt-3 border-t border-panel-border flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <Link
-                    href={joinHref}
-                    className="font-bold text-rose-600 dark:text-rose-400 hover:underline"
-                  >
-                    New student? Apply via QR →
+                  <Link href={joinHref} className="font-bold text-[#1a73e8] dark:text-blue-400 hover:underline">
+                    New student? Join {libraryDisplayName} →
                   </Link>
-                  <Link
-                    href="https://www.karopadhai.com/student"
-                    className="text-text-muted hover:text-foreground transition"
-                  >
+                  <Link href="https://www.karopadhai.com/student" className="text-text-muted hover:text-foreground transition">
                     Switch library
                   </Link>
                 </div>
               </div>
             </div>
 
-            {/* Right: Focused Sign-In Card */}
-            <div className="lg:col-span-7">
+            {/* Right: Google Material Sign-In Card */}
+            <div className="lg:col-span-6">
               <div className="bg-card-bg border border-panel-border rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
-                <div>
-                  <h2 className="text-xl font-black tracking-tight text-foreground">
-                    Sign in to your account
-                  </h2>
-                  <p className="text-xs sm:text-sm text-text-muted mt-1">
-                    Use your registered mobile number + PIN, or continue with a linked Gmail account.
-                  </p>
+                <div className="flex items-center gap-3">
+                  <LibraryLogo
+                    slug={slug}
+                    logoUrl={libraryLogoUrl}
+                    name={libraryDisplayName}
+                    size="md"
+                  />
+                  <div>
+                    <h2 className="text-xl font-black tracking-tight text-foreground">
+                      Sign in to Start Learning
+                    </h2>
+                    <p className="text-xs text-text-muted">
+                      Access your AI Study Hub, courses waitlist &amp; digital pass
+                    </p>
+                  </div>
                 </div>
 
                 {authError && (
@@ -810,7 +822,6 @@ function StudentPortalContent({ slug }: { slug: string }) {
                   </div>
                 )}
 
-                {/* Method Tabs */}
                 <div className="grid grid-cols-2 p-1 rounded-2xl bg-input-bg border border-panel-border text-xs font-bold">
                   <button
                     type="button"
@@ -820,7 +831,7 @@ function StudentPortalContent({ slug }: { slug: string }) {
                     }}
                     className={`py-2.5 rounded-xl transition cursor-pointer ${
                       authTab === "pin"
-                        ? "bg-card-bg text-foreground shadow-sm"
+                        ? "bg-[#1a73e8] text-white shadow-sm"
                         : "text-text-muted hover:text-foreground"
                     }`}
                   >
@@ -834,7 +845,7 @@ function StudentPortalContent({ slug }: { slug: string }) {
                     }}
                     className={`py-2.5 rounded-xl transition cursor-pointer ${
                       authTab === "google"
-                        ? "bg-card-bg text-foreground shadow-sm"
+                        ? "bg-[#1a73e8] text-white shadow-sm"
                         : "text-text-muted hover:text-foreground"
                     }`}
                   >
@@ -848,7 +859,7 @@ function StudentPortalContent({ slug }: { slug: string }) {
                       type="button"
                       onClick={handleGoogleSignIn}
                       disabled={googleLoading}
-                      className="w-full py-3.5 px-4 rounded-full bg-foreground text-background hover:opacity-90 font-bold text-sm transition flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-60"
+                      className="w-full py-3.5 px-4 rounded-full border border-panel-border bg-background hover:border-[#1a73e8]/50 text-foreground font-bold text-sm transition flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-60 shadow-xs"
                     >
                       <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                         <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -859,7 +870,7 @@ function StudentPortalContent({ slug }: { slug: string }) {
                       <span>{googleLoading ? "Redirecting to Google..." : "Continue with Google"}</span>
                     </button>
                     <p className="text-xs text-text-muted leading-relaxed bg-input-bg border border-panel-border rounded-2xl p-3.5">
-                      For security, first-time Gmail linking requires the personal activation link sent by your library on WhatsApp (or sign in with Phone + PIN and link Gmail inside your account).
+                      First-time Gmail linking uses the personal WhatsApp activation link from your library desk (or sign in with Phone + PIN and link Gmail inside).
                     </p>
                   </div>
                 ) : (
@@ -868,7 +879,7 @@ function StudentPortalContent({ slug }: { slug: string }) {
                       <label htmlFor="student_phone" className="block text-xs font-bold text-text-muted mb-1.5">
                         Registered Mobile Number
                       </label>
-                      <div className="flex items-center bg-background border border-panel-border rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-rose-500">
+                      <div className="flex items-center bg-background border border-panel-border rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-[#1a73e8]">
                         <span className="px-3.5 py-3 text-xs font-bold text-text-muted border-r border-panel-border bg-input-bg select-none">
                           +91
                         </span>
@@ -900,20 +911,20 @@ function StudentPortalContent({ slug }: { slug: string }) {
                         value={pin}
                         onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
                         required
-                        className="w-full bg-background border border-panel-border rounded-xl px-4 py-3 text-sm font-mono tracking-[0.3em] text-foreground focus:outline-none focus:ring-2 focus:ring-rose-500"
+                        className="w-full bg-background border border-panel-border rounded-xl px-4 py-3 text-sm font-mono tracking-[0.3em] text-foreground focus:outline-none focus:ring-2 focus:ring-[#1a73e8]"
                       />
                     </div>
 
                     <button
                       type="submit"
                       disabled={loginLoading}
-                      className="w-full py-3.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm transition cursor-pointer disabled:opacity-60"
+                      className="w-full py-3.5 rounded-full bg-[#1a73e8] hover:bg-[#1557b0] text-white font-bold text-sm transition cursor-pointer disabled:opacity-60"
                     >
-                      {loginLoading ? "Signing in..." : "Sign In to My Account →"}
+                      {loginLoading ? "Signing in..." : "Sign In & Start Learning →"}
                     </button>
 
                     <p className="text-xs text-text-muted text-center">
-                      First time? Ask your library desk for your personal WhatsApp activation link to set your PIN.
+                      First time? Ask your library desk for your WhatsApp activation link to set your PIN.
                     </p>
                   </form>
                 )}
@@ -922,533 +933,567 @@ function StudentPortalContent({ slug }: { slug: string }) {
           </div>
         )}
 
-        {/* ─── AUTHENTICATED STUDENT DASHBOARD (2-Column Organized Workspace) ─── */}
+        {/* ─── AUTHENTICATED LEARNING PLATFORM WORKSPACE ─── */}
         {data && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
-            {/* Left Column: Digital Library Pass + Quick Actions */}
-            <aside className="lg:col-span-5 space-y-4 lg:sticky lg:top-24">
-              <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-neutral-900 via-neutral-800 to-neutral-950 text-white p-6 shadow-xl border border-neutral-700/80">
-                <div className="flex items-center justify-between border-b border-neutral-700/60 pb-3.5 mb-4">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <LibraryLogo
-                      slug={data.library.slug}
-                      logoUrl={data.library.logo_url}
-                      name={data.library.name}
-                      size="md"
-                    />
-                    <div className="min-w-0">
-                      <h2 className="font-black text-sm tracking-tight text-white truncate">
-                        {data.library.name}
-                      </h2>
-                      <p className="text-[10px] text-neutral-400 uppercase tracking-wider truncate">
-                        {data.library.city || "India"}
-                      </p>
-                    </div>
+          <div className="space-y-6">
+            {/* Good-Luck & Courses Coming Soon Hero Banner */}
+            <section className="rounded-3xl bg-gradient-to-br from-[#1a73e8]/12 via-card-bg to-emerald-500/10 border border-panel-border p-5 sm:p-7 shadow-sm">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+                <div className="space-y-3 max-w-2xl">
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/12 border border-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold">
+                    <Award className="w-3.5 h-3.5" />
+                    <span>All the Best for Your Exam, {firstName}!</span>
                   </div>
-                  <span
-                    className={`text-[10px] font-bold px-2.5 py-1 rounded-full border shrink-0 ${
-                      data.status === "active"
-                        ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
-                        : data.status === "expiring_soon"
-                        ? "bg-amber-500/20 text-amber-300 border-amber-500/30"
-                        : "bg-rose-500/20 text-rose-300 border-rose-500/30"
-                    }`}
-                  >
-                    {data.status === "active"
-                      ? "ACTIVE"
-                      : data.status === "expiring_soon"
-                      ? `${data.daysRemaining}D LEFT`
-                      : data.status === "pending_verification"
-                      ? "PENDING"
-                      : "EXPIRED"}
-                  </span>
-                </div>
-
-                <div className="flex items-start justify-between gap-4 mb-5">
-                  <div className="min-w-0">
-                    <div className="text-[10px] uppercase font-bold text-neutral-400 tracking-wider">
-                      Digital Member Pass
-                    </div>
-                    <h1 className="text-xl font-black text-white mt-0.5 truncate">
-                      {data.member.name}
-                    </h1>
-                    <div className="text-xs text-neutral-300 font-mono mt-1">
-                      ID #{String(data.member.student_id).padStart(4, "0")}
-                      {data.member.phone ? ` • +91 ${data.member.phone}` : ""}
-                    </div>
-                    {data.member.email && (
-                      <div className="text-[11px] text-neutral-400 truncate mt-0.5">
-                        {data.member.email}
-                      </div>
-                    )}
-                  </div>
-                  {qrImage && (
-                    <div className="p-1.5 bg-white rounded-xl shrink-0">
-                      <img
-                        src={qrImage}
-                        alt="Student Pass QR"
-                        width={68}
-                        height={68}
-                        className="w-[68px] h-[68px] rounded-lg"
-                      />
-                    </div>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-2 gap-3 p-3.5 rounded-2xl bg-white/5 border border-white/10">
-                  <div>
-                    <div className="text-[10px] uppercase font-bold text-neutral-400">Allocated Seat</div>
-                    <div className="text-lg font-black text-rose-400 mt-0.5 tabular-nums">
-                      {data.activeSeat ? `Seat #${data.activeSeat.seat_number}` : "Unallocated"}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[10px] uppercase font-bold text-neutral-400">Plan &amp; Shift</div>
-                    <div className="text-xs sm:text-sm font-bold text-white mt-1 leading-tight">
-                      {data.latestReceipt
-                        ? getShiftDisplayLabel(
-                            data.latestReceipt.shift_type,
-                            data.latestReceipt.subscription_type ||
-                              (data.latestReceipt.shift_type ? "half_day" : "full_day"),
-                            data.settings?.shifts_config || DEFAULT_SHIFTS
-                          )
-                        : "No active plan"}
-                    </div>
-                  </div>
-                </div>
-
-                {data.latestReceipt && (
-                  <div className="mt-4 pt-3 border-t border-neutral-800 flex items-center justify-between text-[11px] text-neutral-400">
-                    <span>
-                      Valid:{" "}
-                      <strong className="text-white font-semibold">
-                        {new Date(data.latestReceipt.start_date).toLocaleDateString("en-IN", {
-                          day: "numeric",
-                          month: "short",
-                        })}{" "}
-                        –{" "}
-                        {new Date(data.latestReceipt.end_date).toLocaleDateString("en-IN", {
-                          day: "numeric",
-                          month: "short",
-                          year: "numeric",
-                        })}
-                      </strong>
-                    </span>
-                    <span>
-                      Paid: <strong className="text-emerald-400">₹{data.latestReceipt.amount_paid ?? 0}</strong>
-                    </span>
-                  </div>
-                )}
-              </section>
-
-              {/* Quick Actions */}
-              <div className="grid grid-cols-2 gap-2.5">
-                {data.latestReceipt && (
-                  <Link
-                    href={`/receipts/${data.latestReceipt.receipt_no}?slug=${encodeURIComponent(data.library.slug)}`}
-                    target="_blank"
-                    className="py-3 px-4 rounded-2xl bg-card-bg border border-panel-border hover:border-foreground/25 text-foreground text-xs font-bold text-center transition"
-                  >
-                    Latest Receipt ↗
-                  </Link>
-                )}
-                <Link
-                  href={joinHref}
-                  className={`py-3 px-4 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold text-center transition ${
-                    data.latestReceipt ? "" : "col-span-2"
-                  }`}
-                >
-                  Renew / Book Seat →
-                </Link>
-              </div>
-
-              {data.pendingAdmissions.length > 0 && (
-                <section className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs space-y-1">
-                  <div className="font-extrabold text-amber-800 dark:text-amber-200">
-                    Pending Admission Verification
-                  </div>
-                  <p className="text-text-muted">
-                    Payment of ₹{data.pendingAdmissions[0].amount_paid}
-                    {data.pendingAdmissions[0].utr_number ? ` (UTR: ${data.pendingAdmissions[0].utr_number})` : ""} is awaiting desk confirmation.
+                  <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground leading-tight">
+                    Every focused hour brings you closer to your dream rank.
+                  </h1>
+                  <p className="text-xs sm:text-sm text-text-muted leading-relaxed">
+                    Practice daily with AI quizzes, clear doubts in seconds, and stay tuned—we are bringing structured courses across UPSC, SSC, NEET, JEE &amp; CA right here for you.
                   </p>
-                </section>
-              )}
-            </aside>
+                  <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNavSection("ai_hub");
+                        setHubSubTab("quiz");
+                      }}
+                      className="px-4 py-2 rounded-full bg-[#1a73e8] hover:bg-[#1557b0] text-white text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5"
+                    >
+                      <Target className="w-3.5 h-3.5" />
+                      <span>Start AI Quiz</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNavSection("ai_hub");
+                        setHubSubTab("tutor");
+                      }}
+                      className="px-4 py-2 rounded-full bg-card-bg border border-panel-border hover:border-[#1a73e8]/40 text-foreground text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5"
+                    >
+                      <BrainCircuit className="w-3.5 h-3.5 text-[#1a73e8]" />
+                      <span>Ask AI Mentor</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setNavSection("courses")}
+                      className="px-4 py-2 rounded-full bg-amber-500/12 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5"
+                    >
+                      <BookOpen className="w-3.5 h-3.5" />
+                      <span>Upcoming Courses</span>
+                    </button>
+                  </div>
+                </div>
 
-            {/* Right Column: Organized Tabbed Workspace */}
-            <div className="lg:col-span-7 space-y-5">
-              {/* Summary Strip */}
-              <div className="grid grid-cols-3 gap-3">
-                <div className="bg-card-bg border border-panel-border rounded-2xl p-4">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
-                    Seat
-                  </div>
-                  <div className="text-lg font-black text-foreground mt-0.5 tabular-nums">
-                    {data.activeSeat ? `#${data.activeSeat.seat_number}` : "—"}
-                  </div>
-                </div>
-                <div className="bg-card-bg border border-panel-border rounded-2xl p-4">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
-                    Validity
-                  </div>
-                  <div className="text-lg font-black text-foreground mt-0.5 tabular-nums">
-                    {data.daysRemaining > 0 ? `${data.daysRemaining}d left` : "Expired"}
-                  </div>
-                </div>
-                <div className="bg-card-bg border border-panel-border rounded-2xl p-4">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
-                    Receipts
-                  </div>
-                  <div className="text-lg font-black text-foreground mt-0.5 tabular-nums">
-                    {data.receipts.length}
-                  </div>
-                </div>
+                <LearningHeroSvg className="w-44 sm:w-52 h-auto shrink-0 mx-auto md:mx-0" />
               </div>
+            </section>
 
-              {/* Section Navigation Tabs */}
-              <div
-                role="tablist"
-                aria-label="Student portal sections"
-                className="flex flex-wrap items-center gap-1.5 p-1 rounded-2xl bg-card-bg border border-panel-border"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === "ai_hub"}
-                  onClick={() => setActiveTab("ai_hub")}
-                  className={`flex-1 min-w-[110px] py-2.5 px-3 rounded-xl text-xs font-bold transition cursor-pointer ${
-                    activeTab === "ai_hub"
-                      ? "bg-foreground text-background shadow-sm"
-                      : "text-text-muted hover:text-foreground"
-                  }`}
+            {/* Google Material Navigation Rail + Main Content */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              {/* Navigation Rail */}
+              <aside className="lg:col-span-3 space-y-3 lg:sticky lg:top-24">
+                <nav
+                  aria-label="Learning workspace navigation"
+                  className="bg-card-bg border border-panel-border rounded-3xl p-2 flex lg:flex-col gap-1 overflow-x-auto"
                 >
-                  AI Study Hub
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === "receipts"}
-                  onClick={() => setActiveTab("receipts")}
-                  className={`flex-1 min-w-[90px] py-2.5 px-3 rounded-xl text-xs font-bold transition cursor-pointer ${
-                    activeTab === "receipts"
-                      ? "bg-foreground text-background shadow-sm"
-                      : "text-text-muted hover:text-foreground"
-                  }`}
-                >
-                  Receipts ({data.receipts.length})
-                </button>
-                {data.reviewsAvailable && (
+                  {[
+                    { id: "ai_hub" as const, label: "AI Study Hub", icon: Sparkles },
+                    { id: "courses" as const, label: "Courses (Soon)", icon: BookOpen },
+                    { id: "library_pass" as const, label: "My Library Pass", icon: QrCode },
+                    ...(data.reviewsAvailable
+                      ? [{ id: "review" as const, label: data.myReview ? "My Review" : "Write Review", icon: Star }]
+                      : []),
+                    { id: "security" as const, label: "Account & PIN", icon: ShieldCheck },
+                  ].map((item) => {
+                    const Icon = item.icon;
+                    const active = navSection === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setNavSection(item.id)}
+                        className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                          active
+                            ? "bg-[#1a73e8]/12 text-[#1a73e8] dark:text-blue-300"
+                            : "text-text-muted hover:text-foreground hover:bg-input-bg"
+                        }`}
+                      >
+                        <Icon className="w-4 h-4 shrink-0" />
+                        <span>{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </nav>
+
+                {/* Compact Library Seat Pill */}
+                <div className="hidden lg:block bg-card-bg border border-panel-border rounded-3xl p-4 space-y-2 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-text-muted">Library Seat</span>
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        data.status === "active"
+                          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                          : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                      }`}
+                    >
+                      {data.status === "active" ? "ACTIVE" : `${data.daysRemaining}D`}
+                    </span>
+                  </div>
+                  <div className="text-base font-black text-foreground tabular-nums">
+                    {data.activeSeat ? `Seat #${data.activeSeat.seat_number}` : "Unallocated"}
+                  </div>
                   <button
                     type="button"
-                    role="tab"
-                    aria-selected={activeTab === "review"}
-                    onClick={() => setActiveTab("review")}
-                    className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-bold transition cursor-pointer ${
-                      activeTab === "review"
-                        ? "bg-foreground text-background shadow-sm"
-                        : "text-text-muted hover:text-foreground"
-                    }`}
+                    onClick={() => setNavSection("library_pass")}
+                    className="text-[11px] font-bold text-[#1a73e8] dark:text-blue-400 hover:underline cursor-pointer"
                   >
-                    {data.myReview ? "My Review ★" : "Write Review"}
+                    Open QR Pass &amp; Receipts →
                   </button>
+                </div>
+              </aside>
+
+              {/* Main Workspace Panel */}
+              <div className="lg:col-span-9 space-y-5">
+                {navSection === "ai_hub" && (
+                  <StudentAiStudyHub
+                    slug={data.library.slug}
+                    studentId={data.member.student_id}
+                    initialExamTag={data.myReview?.exam_tag}
+                    requestedTab={hubSubTab}
+                  />
                 )}
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === "security"}
-                  onClick={() => setActiveTab("security")}
-                  className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-bold transition cursor-pointer ${
-                    activeTab === "security"
-                      ? "bg-foreground text-background shadow-sm"
-                      : "text-text-muted hover:text-foreground"
-                  }`}
-                >
-                  PIN &amp; Gmail
-                </button>
-              </div>
 
-              {/* Tab 0: AI Study Hub */}
-              {activeTab === "ai_hub" && (
-                <StudentAiStudyHub
-                  slug={data.library.slug}
-                  studentId={data.member.student_id}
-                  initialExamTag={data.myReview?.exam_tag}
-                />
-              )}
+                {navSection === "courses" && (
+                  <UpcomingCoursesSection
+                    slug={data.library.slug}
+                    studentId={data.member.student_id}
+                    onStartQuiz={() => {
+                      setNavSection("ai_hub");
+                      setHubSubTab("quiz");
+                    }}
+                  />
+                )}
 
-              {/* Tab 1: Receipt History */}
-              {activeTab === "receipts" && (
-                <section className="bg-card-bg border border-panel-border rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h3 className="font-black text-base text-foreground">Receipt History</h3>
-                      <p className="text-xs text-text-muted mt-0.5">
-                        Your verified fee payments and printable digital receipts.
-                      </p>
-                    </div>
-                  </div>
-
-                  {data.receipts.length === 0 ? (
-                    <div className="rounded-2xl border border-dashed border-panel-border p-8 text-center text-xs text-text-muted">
-                      No fee receipts recorded yet.
-                    </div>
-                  ) : (
-                    <div className="space-y-2.5">
-                      {data.receipts.slice(0, 15).map((r) => (
-                        <div
-                          key={r.id}
-                          className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-input-bg border border-panel-border text-xs"
-                        >
+                {navSection === "library_pass" && (
+                  <div className="space-y-5">
+                    {/* Digital Library Pass */}
+                    <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-slate-950 text-white p-6 shadow-xl border border-slate-700/80">
+                      <div className="flex items-center justify-between border-b border-slate-700/60 pb-3.5 mb-4">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <LibraryLogo
+                            slug={data.library.slug}
+                            logoUrl={data.library.logo_url}
+                            name={data.library.name}
+                            size="md"
+                          />
                           <div className="min-w-0">
-                            <div className="font-bold text-foreground truncate">
-                              Receipt #{r.receipt_no}
-                              {r.seat_number ? ` • Seat #${r.seat_number}` : ""}
+                            <h2 className="font-black text-sm tracking-tight text-white truncate">
+                              {data.library.name}
+                            </h2>
+                            <p className="text-[10px] text-slate-400 uppercase tracking-wider truncate">
+                              {data.library.city || "India"}
+                            </p>
+                          </div>
+                        </div>
+                        <span
+                          className={`text-[10px] font-bold px-2.5 py-1 rounded-full border shrink-0 ${
+                            data.status === "active"
+                              ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
+                              : data.status === "expiring_soon"
+                              ? "bg-amber-500/20 text-amber-300 border-amber-500/30"
+                              : "bg-rose-500/20 text-rose-300 border-rose-500/30"
+                          }`}
+                        >
+                          {data.status === "active"
+                            ? "ACTIVE"
+                            : data.status === "expiring_soon"
+                            ? `${data.daysRemaining}D LEFT`
+                            : data.status === "pending_verification"
+                            ? "PENDING"
+                            : "EXPIRED"}
+                        </span>
+                      </div>
+
+                      <div className="flex items-start justify-between gap-4 mb-5">
+                        <div className="min-w-0">
+                          <div className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">
+                            Digital Member Pass
+                          </div>
+                          <h2 className="text-xl font-black text-white mt-0.5 truncate">
+                            {data.member.name}
+                          </h2>
+                          <div className="text-xs text-slate-300 font-mono mt-1">
+                            ID #{String(data.member.student_id).padStart(4, "0")}
+                            {data.member.phone ? ` • +91 ${data.member.phone}` : ""}
+                          </div>
+                          {data.member.email && (
+                            <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                              {data.member.email}
                             </div>
-                            <div className="text-[11px] text-text-muted mt-0.5">
-                              {new Date(r.start_date).toLocaleDateString("en-IN", {
+                          )}
+                        </div>
+                        {qrImage && (
+                          <div className="p-1.5 bg-white rounded-xl shrink-0">
+                            <img
+                              src={qrImage}
+                              alt="Student Pass QR"
+                              width={68}
+                              height={68}
+                              className="w-[68px] h-[68px] rounded-lg"
+                            />
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3 p-3.5 rounded-2xl bg-white/5 border border-white/10">
+                        <div>
+                          <div className="text-[10px] uppercase font-bold text-slate-400">Allocated Seat</div>
+                          <div className="text-lg font-black text-blue-400 mt-0.5 tabular-nums">
+                            {data.activeSeat ? `Seat #${data.activeSeat.seat_number}` : "Unallocated"}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] uppercase font-bold text-slate-400">Plan &amp; Shift</div>
+                          <div className="text-xs sm:text-sm font-bold text-white mt-1 leading-tight">
+                            {data.latestReceipt
+                              ? getShiftDisplayLabel(
+                                  data.latestReceipt.shift_type,
+                                  data.latestReceipt.subscription_type ||
+                                    (data.latestReceipt.shift_type ? "half_day" : "full_day"),
+                                  data.settings?.shifts_config || DEFAULT_SHIFTS
+                                )
+                              : "No active plan"}
+                          </div>
+                        </div>
+                      </div>
+
+                      {data.latestReceipt && (
+                        <div className="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
+                          <span>
+                            Valid:{" "}
+                            <strong className="text-white font-semibold">
+                              {new Date(data.latestReceipt.start_date).toLocaleDateString("en-IN", {
                                 day: "numeric",
                                 month: "short",
-                                year: "numeric",
                               })}{" "}
                               –{" "}
-                              {new Date(r.end_date).toLocaleDateString("en-IN", {
+                              {new Date(data.latestReceipt.end_date).toLocaleDateString("en-IN", {
                                 day: "numeric",
                                 month: "short",
                                 year: "numeric",
                               })}
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-3 shrink-0">
-                            <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
-                              ₹{r.amount_paid ?? 0}
-                            </span>
-                            <Link
-                              href={`/receipts/${r.receipt_no}?slug=${encodeURIComponent(data.library.slug)}`}
-                              target="_blank"
-                              className="px-3 py-1.5 rounded-xl bg-card-bg border border-panel-border hover:border-foreground/25 font-bold text-[11px] text-foreground transition"
-                            >
-                              Print ↗
-                            </Link>
-                          </div>
+                            </strong>
+                          </span>
+                          <span>
+                            Paid: <strong className="text-emerald-400">₹{data.latestReceipt.amount_paid ?? 0}</strong>
+                          </span>
                         </div>
-                      ))}
-                    </div>
-                  )}
-                </section>
-              )}
+                      )}
+                    </section>
 
-              {/* Tab 2: Verified Review */}
-              {activeTab === "review" && data.reviewsAvailable && (
-                <section
-                  id="review"
-                  className="bg-card-bg border border-panel-border rounded-3xl p-5 sm:p-6 shadow-sm space-y-4"
-                >
-                  <div>
-                    <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-400">
-                      Verified Student Feedback
-                    </span>
-                    <h3 className="text-lg font-black tracking-tight text-foreground mt-0.5">
-                      {data.myReview ? "Edit Your Review" : `Rate ${data.library.name}`}
-                    </h3>
-                    <p className="text-xs text-text-muted mt-0.5">
-                      Your review appears publicly on {data.library.name}&apos;s website. Only your display name is shown—never your phone or email.
-                    </p>
-                  </div>
-
-                  {data.myReview?.owner_reply && (
-                    <div className="rounded-2xl bg-input-bg border border-panel-border p-3.5 text-xs space-y-1">
-                      <div className="font-extrabold text-foreground">Owner&apos;s Reply</div>
-                      <p className="text-text-muted leading-relaxed">{data.myReview.owner_reply}</p>
-                    </div>
-                  )}
-
-                  {reviewMsg && (
-                    <div
-                      className={`p-3 rounded-xl text-xs font-semibold ${
-                        reviewMsg.type === "ok"
-                          ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25"
-                          : "bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/25"
-                      }`}
-                    >
-                      {reviewMsg.text}
-                    </div>
-                  )}
-
-                  <form onSubmit={handleSaveReview} className="space-y-3.5">
-                    <div>
-                      <span className="block text-xs font-bold text-text-muted mb-1.5">Your Rating</span>
-                      <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Star rating">
-                        {[1, 2, 3, 4, 5].map((star) => (
-                          <button
-                            key={star}
-                            type="button"
-                            onClick={() => setRating(star)}
-                            aria-label={`${star} star${star > 1 ? "s" : ""}`}
-                            aria-pressed={rating === star}
-                            className={`w-10 h-10 rounded-xl border text-lg transition cursor-pointer ${
-                              star <= rating
-                                ? "bg-amber-400/20 border-amber-400/50 text-amber-500"
-                                : "bg-background border-panel-border text-text-muted"
-                            }`}
-                          >
-                            ★
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label htmlFor="review_display_name" className="block text-xs font-bold text-text-muted mb-1">
-                          Public Display Name
-                        </label>
-                        <input
-                          id="review_display_name"
-                          type="text"
-                          maxLength={50}
-                          value={displayName}
-                          onChange={(e) => setDisplayName(e.target.value)}
-                          placeholder={data.member.default_display_name}
-                          className="w-full bg-background border border-panel-border rounded-xl px-3.5 py-2.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-rose-500"
-                        />
-                      </div>
-                      <div>
-                        <label htmlFor="review_exam_tag" className="block text-xs font-bold text-text-muted mb-1">
-                          Preparing For (Optional)
-                        </label>
-                        <input
-                          id="review_exam_tag"
-                          type="text"
-                          maxLength={40}
-                          value={examTag}
-                          onChange={(e) => setExamTag(e.target.value)}
-                          placeholder="e.g. UPSC, NEET, CA"
-                          className="w-full bg-background border border-panel-border rounded-xl px-3.5 py-2.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-rose-500"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label htmlFor="review_title" className="block text-xs font-bold text-text-muted mb-1">
-                        Short Headline (Optional)
-                      </label>
-                      <input
-                        id="review_title"
-                        type="text"
-                        maxLength={80}
-                        value={reviewTitle}
-                        onChange={(e) => setReviewTitle(e.target.value)}
-                        placeholder="e.g. Peaceful hall with strong Wi-Fi"
-                        className="w-full bg-background border border-panel-border rounded-xl px-3.5 py-2.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-rose-500"
-                      />
-                    </div>
-
-                    <div>
-                      <label htmlFor="review_comment" className="block text-xs font-bold text-text-muted mb-1">
-                        Your Feedback (10–800 chars)
-                      </label>
-                      <textarea
-                        id="review_comment"
-                        rows={3}
-                        maxLength={800}
-                        value={reviewComment}
-                        onChange={(e) => setReviewComment(e.target.value)}
-                        placeholder="Share what you like about the seating, cleanliness, silence, AC, Wi-Fi, or staff..."
-                        required
-                        className="w-full bg-background border border-panel-border rounded-xl px-3.5 py-2.5 text-xs text-foreground leading-relaxed focus:outline-none focus:ring-2 focus:ring-rose-500"
-                      />
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <button
-                        type="submit"
-                        disabled={reviewSaving}
-                        className="px-5 py-2.5 rounded-full bg-foreground text-background text-xs font-bold hover:opacity-90 transition cursor-pointer disabled:opacity-60"
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {data.latestReceipt && (
+                        <Link
+                          href={`/receipts/${data.latestReceipt.receipt_no}?slug=${encodeURIComponent(data.library.slug)}`}
+                          target="_blank"
+                          className="py-3 px-4 rounded-2xl bg-card-bg border border-panel-border hover:border-[#1a73e8]/40 text-foreground text-xs font-bold text-center transition"
+                        >
+                          Latest Receipt ↗
+                        </Link>
+                      )}
+                      <Link
+                        href={joinHref}
+                        className={`py-3 px-4 rounded-2xl bg-[#1a73e8] hover:bg-[#1557b0] text-white text-xs font-bold text-center transition ${
+                          data.latestReceipt ? "" : "col-span-2"
+                        }`}
                       >
-                        {reviewSaving ? "Saving..." : data.myReview ? "Update Review" : "Post Verified Review"}
-                      </button>
-                      {data.myReview && (
+                        Renew / Book Seat →
+                      </Link>
+                    </div>
+
+                    {data.pendingAdmissions.length > 0 && (
+                      <section className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs space-y-1">
+                        <div className="font-extrabold text-amber-800 dark:text-amber-200">
+                          Pending Admission Verification
+                        </div>
+                        <p className="text-text-muted">
+                          Payment of ₹{data.pendingAdmissions[0].amount_paid}
+                          {data.pendingAdmissions[0].utr_number ? ` (UTR: ${data.pendingAdmissions[0].utr_number})` : ""} is awaiting desk confirmation.
+                        </p>
+                      </section>
+                    )}
+
+                    {/* Receipt History */}
+                    <section className="bg-card-bg border border-panel-border rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
+                      <div className="flex items-center gap-2">
+                        <Receipt className="w-4 h-4 text-[#1a73e8]" />
+                        <h3 className="font-black text-base text-foreground">
+                          Receipt History ({data.receipts.length})
+                        </h3>
+                      </div>
+
+                      {data.receipts.length === 0 ? (
+                        <div className="rounded-2xl border border-dashed border-panel-border p-8 text-center text-xs text-text-muted">
+                          No fee receipts recorded yet.
+                        </div>
+                      ) : (
+                        <div className="space-y-2.5">
+                          {data.receipts.slice(0, 15).map((r) => (
+                            <div
+                              key={r.id}
+                              className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-input-bg border border-panel-border text-xs"
+                            >
+                              <div className="min-w-0">
+                                <div className="font-bold text-foreground truncate">
+                                  Receipt #{r.receipt_no}
+                                  {r.seat_number ? ` • Seat #${r.seat_number}` : ""}
+                                </div>
+                                <div className="text-[11px] text-text-muted mt-0.5">
+                                  {new Date(r.start_date).toLocaleDateString("en-IN", {
+                                    day: "numeric",
+                                    month: "short",
+                                    year: "numeric",
+                                  })}{" "}
+                                  –{" "}
+                                  {new Date(r.end_date).toLocaleDateString("en-IN", {
+                                    day: "numeric",
+                                    month: "short",
+                                    year: "numeric",
+                                  })}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-3 shrink-0">
+                                <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                                  ₹{r.amount_paid ?? 0}
+                                </span>
+                                <Link
+                                  href={`/receipts/${r.receipt_no}?slug=${encodeURIComponent(data.library.slug)}`}
+                                  target="_blank"
+                                  className="px-3 py-1.5 rounded-xl bg-card-bg border border-panel-border hover:border-[#1a73e8]/40 font-bold text-[11px] text-foreground transition"
+                                >
+                                  Print ↗
+                                </Link>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </section>
+                  </div>
+                )}
+
+                {navSection === "review" && data.reviewsAvailable && (
+                  <section
+                    id="review"
+                    className="bg-card-bg border border-panel-border rounded-3xl p-5 sm:p-6 shadow-sm space-y-4"
+                  >
+                    <div>
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Verified Student Feedback</span>
+                      </span>
+                      <h3 className="text-lg font-black tracking-tight text-foreground mt-0.5">
+                        {data.myReview ? "Edit Your Review" : `Rate ${data.library.name}`}
+                      </h3>
+                      <p className="text-xs text-text-muted mt-0.5">
+                        Your review appears publicly on {data.library.name}&apos;s website. Only your display name is shown—never your phone or email.
+                      </p>
+                    </div>
+
+                    {data.myReview?.owner_reply && (
+                      <div className="rounded-2xl bg-input-bg border border-panel-border p-3.5 text-xs space-y-1">
+                        <div className="font-extrabold text-foreground">Owner&apos;s Reply</div>
+                        <p className="text-text-muted leading-relaxed">{data.myReview.owner_reply}</p>
+                      </div>
+                    )}
+
+                    {reviewMsg && (
+                      <div
+                        className={`p-3 rounded-xl text-xs font-semibold ${
+                          reviewMsg.type === "ok"
+                            ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25"
+                            : "bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/25"
+                        }`}
+                      >
+                        {reviewMsg.text}
+                      </div>
+                    )}
+
+                    <form onSubmit={handleSaveReview} className="space-y-3.5">
+                      <div>
+                        <span className="block text-xs font-bold text-text-muted mb-1.5">Your Rating</span>
+                        <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Star rating">
+                          {[1, 2, 3, 4, 5].map((star) => (
+                            <button
+                              key={star}
+                              type="button"
+                              onClick={() => setRating(star)}
+                              aria-label={`${star} star${star > 1 ? "s" : ""}`}
+                              aria-pressed={rating === star}
+                              className={`w-10 h-10 rounded-xl border text-lg transition cursor-pointer ${
+                                star <= rating
+                                  ? "bg-amber-400/20 border-amber-400/50 text-amber-500"
+                                  : "bg-background border-panel-border text-text-muted"
+                              }`}
+                            >
+                              ★
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label htmlFor="review_display_name" className="block text-xs font-bold text-text-muted mb-1">
+                            Public Display Name
+                          </label>
+                          <input
+                            id="review_display_name"
+                            type="text"
+                            maxLength={50}
+                            value={displayName}
+                            onChange={(e) => setDisplayName(e.target.value)}
+                            placeholder={data.member.default_display_name}
+                            className="w-full bg-background border border-panel-border rounded-xl px-3.5 py-2.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-[#1a73e8]"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="review_exam_tag" className="block text-xs font-bold text-text-muted mb-1">
+                            Preparing For (Optional)
+                          </label>
+                          <input
+                            id="review_exam_tag"
+                            type="text"
+                            maxLength={40}
+                            value={examTag}
+                            onChange={(e) => setExamTag(e.target.value)}
+                            placeholder="e.g. UPSC, NEET, CA"
+                            className="w-full bg-background border border-panel-border rounded-xl px-3.5 py-2.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-[#1a73e8]"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label htmlFor="review_title" className="block text-xs font-bold text-text-muted mb-1">
+                          Short Headline (Optional)
+                        </label>
+                        <input
+                          id="review_title"
+                          type="text"
+                          maxLength={80}
+                          value={reviewTitle}
+                          onChange={(e) => setReviewTitle(e.target.value)}
+                          placeholder="e.g. Peaceful hall with strong Wi-Fi"
+                          className="w-full bg-background border border-panel-border rounded-xl px-3.5 py-2.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-[#1a73e8]"
+                        />
+                      </div>
+
+                      <div>
+                        <label htmlFor="review_comment" className="block text-xs font-bold text-text-muted mb-1">
+                          Your Feedback (10–800 chars)
+                        </label>
+                        <textarea
+                          id="review_comment"
+                          rows={3}
+                          maxLength={800}
+                          value={reviewComment}
+                          onChange={(e) => setReviewComment(e.target.value)}
+                          placeholder="Share what you like about the seating, cleanliness, silence, AC, Wi-Fi, or staff..."
+                          required
+                          className="w-full bg-background border border-panel-border rounded-xl px-3.5 py-2.5 text-xs text-foreground leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#1a73e8]"
+                        />
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <button
+                          type="submit"
+                          disabled={reviewSaving}
+                          className="px-5 py-2.5 rounded-full bg-[#1a73e8] hover:bg-[#1557b0] text-white text-xs font-bold transition cursor-pointer disabled:opacity-60"
+                        >
+                          {reviewSaving ? "Saving..." : data.myReview ? "Update Review" : "Post Verified Review"}
+                        </button>
+                        {data.myReview && (
+                          <button
+                            type="button"
+                            disabled={reviewSaving}
+                            onClick={handleDeleteReview}
+                            className="px-4 py-2.5 rounded-full border border-panel-border text-xs font-bold text-text-muted hover:text-rose-600 transition cursor-pointer"
+                          >
+                            Delete
+                          </button>
+                        )}
+                      </div>
+                    </form>
+                  </section>
+                )}
+
+                {navSection === "security" && (
+                  <section className="bg-card-bg border border-panel-border rounded-3xl p-5 sm:p-6 shadow-sm space-y-5">
+                    {!data.member.email && (
+                      <div className="p-4 rounded-2xl bg-[#1a73e8]/10 border border-[#1a73e8]/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                          <div className="font-extrabold text-xs text-foreground">
+                            Link Your Gmail for 1-Tap Login (Optional)
+                          </div>
+                          <p className="text-xs text-text-muted mt-0.5">
+                            Connect your Google account now so you won&apos;t need to type your PIN next time.
+                          </p>
+                        </div>
                         <button
                           type="button"
-                          disabled={reviewSaving}
-                          onClick={handleDeleteReview}
-                          className="px-4 py-2.5 rounded-full border border-panel-border text-xs font-bold text-text-muted hover:text-rose-600 transition cursor-pointer"
+                          onClick={handleLinkGoogleInsideAccount}
+                          disabled={linkingGoogle}
+                          className="px-4 py-2 rounded-full bg-[#1a73e8] text-white text-xs font-bold whitespace-nowrap cursor-pointer disabled:opacity-60"
                         >
-                          Delete
+                          {linkingGoogle ? "Opening..." : "Link Google"}
                         </button>
-                      )}
-                    </div>
-                  </form>
-                </section>
-              )}
-
-              {/* Tab 3: PIN & Gmail Security */}
-              {activeTab === "security" && (
-                <section className="bg-card-bg border border-panel-border rounded-3xl p-5 sm:p-6 shadow-sm space-y-5">
-                  {!data.member.email && (
-                    <div className="p-4 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div>
-                        <div className="font-extrabold text-xs text-foreground">
-                          Link Your Gmail for 1-Tap Login (Optional)
-                        </div>
-                        <p className="text-xs text-text-muted mt-0.5">
-                          Connect your Google account now so you won&apos;t need to type your PIN next time.
-                        </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={handleLinkGoogleInsideAccount}
-                        disabled={linkingGoogle}
-                        className="px-4 py-2 rounded-full bg-foreground text-background text-xs font-bold whitespace-nowrap cursor-pointer disabled:opacity-60"
+                    )}
+
+                    <div>
+                      <h3 className="font-black text-base text-foreground">
+                        {data.member.has_pin ? "Change Quick-Login PIN" : "Set Quick-Login PIN"}
+                      </h3>
+                      <p className="text-xs text-text-muted mt-0.5">
+                        {data.member.email
+                          ? `Gmail linked: ${data.member.email}. You can also set a 4–6 digit PIN for Phone + PIN sign-in.`
+                          : "Set or update a 4–6 digit PIN for signing in with your mobile number."}
+                      </p>
+                    </div>
+
+                    {pinMsg && (
+                      <div
+                        className={`p-3 rounded-xl text-xs font-semibold ${
+                          pinMsg.type === "ok"
+                            ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                            : "bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                        }`}
                       >
-                        {linkingGoogle ? "Opening..." : "Link Google"}
+                        {pinMsg.text}
+                      </div>
+                    )}
+
+                    <form onSubmit={handleSavePin} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                      <input
+                        type="password"
+                        inputMode="numeric"
+                        maxLength={6}
+                        placeholder="Enter new 4–6 digit PIN"
+                        value={newPin}
+                        onChange={(e) => setNewPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                        className="flex-1 bg-background border border-panel-border rounded-xl px-3.5 py-2.5 text-xs font-mono tracking-widest text-foreground focus:outline-none focus:ring-2 focus:ring-[#1a73e8]"
+                      />
+                      <button
+                        type="submit"
+                        disabled={pinSaving}
+                        className="px-5 py-2.5 rounded-xl bg-[#1a73e8] hover:bg-[#1557b0] text-white text-xs font-bold cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                      >
+                        {pinSaving ? "Saving..." : "Save PIN"}
                       </button>
-                    </div>
-                  )}
-
-                  <div>
-                    <h3 className="font-black text-base text-foreground">
-                      {data.member.has_pin ? "Change Quick-Login PIN" : "Set Quick-Login PIN"}
-                    </h3>
-                    <p className="text-xs text-text-muted mt-0.5">
-                      {data.member.email
-                        ? `Gmail linked: ${data.member.email}. You can also set a 4–6 digit PIN for Phone + PIN sign-in.`
-                        : "Set or update a 4–6 digit PIN for signing in with your mobile number."}
-                    </p>
-                  </div>
-
-                  {pinMsg && (
-                    <div
-                      className={`p-3 rounded-xl text-xs font-semibold ${
-                        pinMsg.type === "ok"
-                          ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                          : "bg-rose-500/10 text-rose-700 dark:text-rose-300"
-                      }`}
-                    >
-                      {pinMsg.text}
-                    </div>
-                  )}
-
-                  <form onSubmit={handleSavePin} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-                    <input
-                      type="password"
-                      inputMode="numeric"
-                      maxLength={6}
-                      placeholder="Enter new 4–6 digit PIN"
-                      value={newPin}
-                      onChange={(e) => setNewPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                      className="flex-1 bg-background border border-panel-border rounded-xl px-3.5 py-2.5 text-xs font-mono tracking-widest text-foreground focus:outline-none focus:ring-2 focus:ring-rose-500"
-                    />
-                    <button
-                      type="submit"
-                      disabled={pinSaving}
-                      className="px-5 py-2.5 rounded-xl bg-foreground text-background text-xs font-bold cursor-pointer disabled:opacity-60 whitespace-nowrap"
-                    >
-                      {pinSaving ? "Saving..." : "Save PIN"}
-                    </button>
-                  </form>
-                </section>
-              )}
+                    </form>
+                  </section>
+                )}
+              </div>
             </div>
           </div>
         )}
@@ -1468,7 +1513,7 @@ export default function StudentPortalPage({
     <Suspense
       fallback={
         <div className="min-h-screen bg-background text-foreground flex items-center justify-center p-4">
-          <div className="w-8 h-8 border-3 border-rose-500 border-t-transparent rounded-full animate-spin" />
+          <div className="w-9 h-9 border-3 border-[#1a73e8] border-t-transparent rounded-full animate-spin" />
         </div>
       }
     >
