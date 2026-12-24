@@ -263,6 +263,7 @@ export async function POST(req: Request) {
 
     if (
       libErr &&
+      !libErr.message?.includes("libraries_slug_key") &&
       (libErr.code === "42703" ||
         libErr.code === "23505" ||
         libErr.message?.includes("owner_email") ||
@@ -282,6 +283,15 @@ export async function POST(req: Request) {
     }
 
     if (libErr || !newLib) {
+      if (libErr?.code === "23505" || libErr?.message?.includes("libraries_slug_key")) {
+        return NextResponse.json(
+          {
+            error:
+              "This web address (slug) is already taken. Please choose a different slug (for example, add your area or branch number).",
+          },
+          { status: 409 }
+        );
+      }
       return NextResponse.json({ error: libErr?.message || "Failed to create library" }, { status: 400 });
     }
 
