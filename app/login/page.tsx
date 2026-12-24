@@ -134,7 +134,7 @@ function LoginContent() {
     }
   };
 
-  // Initial mount: load querySlug if present in URL, otherwise auto-load last remembered library from localStorage
+  // Initial mount: load querySlug if present, else detect subdomain host, else auto-load last remembered library
   useEffect(() => {
     if (querySlug) {
       loadLibrary(querySlug);
@@ -142,6 +142,16 @@ function LoginContent() {
     }
 
     if (typeof window !== "undefined") {
+      const host = window.location.hostname.toLowerCase();
+      const parts = host.split(".");
+      const isSub = host.endsWith(".localhost") ? parts.length >= 2 : parts.length >= 3;
+      const reserved = new Set(["www", "app", "api", "admin", "superadmin", "mail", "cdn", "assets"]);
+      if (isSub && !host.endsWith(".vercel.app") && !reserved.has(parts[0])) {
+        const subLookup = parts[0] === "target" ? "target-library" : parts[0];
+        loadLibrary(subLookup);
+        return;
+      }
+
       const savedSlug = localStorage.getItem("library_last_slug") || getStoredSession()?.librarySlug;
       if (savedSlug && savedSlug !== "undefined" && savedSlug !== "null") {
         loadLibrary(savedSlug, true);

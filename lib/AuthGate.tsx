@@ -106,9 +106,19 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
       }
       const currentSearch = typeof window !== "undefined" ? window.location.search : "";
       const slugFromUrl = new URLSearchParams(currentSearch).get("slug");
+      let hostSub: string | null = null;
+      if (typeof window !== "undefined") {
+        const host = window.location.hostname.toLowerCase();
+        const parts = host.split(".");
+        const isSub = host.endsWith(".localhost") ? parts.length >= 2 : parts.length >= 3;
+        const reserved = new Set(["www", "app", "api", "admin", "superadmin", "mail", "cdn", "assets"]);
+        if (isSub && !host.endsWith(".vercel.app") && !reserved.has(parts[0])) {
+          hostSub = parts[0] === "target" ? "target-library" : parts[0];
+        }
+      }
       const stored = typeof window !== "undefined" ? getStoredSession() : null;
       const storedSlug = typeof window !== "undefined" ? localStorage.getItem("library_last_slug") : null;
-      const effectiveSlug = pathSlug || slugFromUrl || stored?.librarySlug || storedSlug;
+      const effectiveSlug = pathSlug || slugFromUrl || hostSub || stored?.librarySlug || storedSlug;
       const target = effectiveSlug ? `/login?slug=${encodeURIComponent(effectiveSlug)}` : "/login";
 
       router.replace(target);

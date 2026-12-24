@@ -44,11 +44,13 @@ export async function GET(req: Request) {
     const isSuper = requireSuperAdmin(req).authorized;
 
     if (slug) {
+      const cleanLookup = slug.trim().toLowerCase().replace(/[^a-z0-9-]/g, "");
       const { data, error } = await supabase
         .from("libraries")
         .select(isSuper ? "*" : PUBLIC_LIBRARY_FIELDS)
-        .eq("slug", slug)
-        .single();
+        .or(`slug.eq.${cleanLookup},subdomain.eq.${cleanLookup}`)
+        .limit(1)
+        .maybeSingle();
 
       if (error || !data) {
         if (slug === DEFAULT_LIBRARY_SLUG) {
