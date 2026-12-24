@@ -1022,12 +1022,20 @@ export default function SuperAdminPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
+          {pendingSubRequests.length > 0 && (
+            <a
+              href="#pending-payments"
+              className="px-3 py-2 text-xs font-extrabold rounded-xl bg-amber-500 text-black hover:bg-amber-400 transition flex items-center gap-1.5 shadow-sm animate-pulse"
+            >
+              <span>🔔</span> {pendingSubRequests.length} Pending Payment{pendingSubRequests.length > 1 ? "s" : ""}
+            </a>
+          )}
           <Link
             href="/"
             className="px-3 py-2 text-xs font-semibold rounded-xl bg-card-bg border border-panel-border hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer text-text-muted hover:text-text-main"
           >
-            ← SaaS Home
+            ← Home
           </Link>
           <button
             onClick={() => {
@@ -1035,16 +1043,17 @@ export default function SuperAdminPage() {
               fetchSubRequests();
             }}
             className="px-3 py-2 text-xs font-semibold rounded-xl bg-card-bg border border-panel-border hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer"
+            title="Refresh libraries and payment queue"
           >
             🔄 Refresh
           </button>
           <button
             onClick={handleExportLibrariesCSV}
             disabled={!libraries.length}
-            className="px-3 py-2 text-xs font-semibold rounded-xl bg-card-bg border border-panel-border hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer flex items-center gap-1 text-text-main"
+            className="px-3 py-2 text-xs font-semibold rounded-xl bg-card-bg border border-panel-border hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer flex items-center gap-1 text-text-main disabled:opacity-50"
             title="Download full client directory as CSV"
           >
-            <span>📥</span> Export Tenants CSV
+            <span>📥</span> Export CSV
           </button>
           <button
             onClick={() => {
@@ -1053,10 +1062,10 @@ export default function SuperAdminPage() {
               setPlatformLogoFileSize(null);
               setShowPlatformLogoModal(true);
             }}
-            className="px-3.5 py-2 text-xs font-bold rounded-xl bg-purple-500/10 hover:bg-purple-500/20 text-purple-700 dark:text-purple-300 border border-purple-500/30 transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+            className="px-3 py-2 text-xs font-bold rounded-xl bg-purple-500/10 hover:bg-purple-500/20 text-purple-700 dark:text-purple-300 border border-purple-500/30 transition flex items-center gap-1.5 cursor-pointer"
             title="Change SaaS Platform Brand Logo"
           >
-            <span>🖼️</span> Platform Logo
+            <span>🖼️</span> Logo
           </button>
           <button
             onClick={() => {
@@ -1064,23 +1073,23 @@ export default function SuperAdminPage() {
               fetchPlatformConfig();
               setShowUpiModal(true);
             }}
-            className="px-3.5 py-2 text-xs font-bold rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30 transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+            className="px-3 py-2 text-xs font-bold rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30 transition flex items-center gap-1.5 cursor-pointer"
             title="Configure Receiver UPI ID for SaaS Subscriptions"
           >
-            <span>💳</span> SaaS UPI Settings
+            <span>💳</span> UPI
           </button>
           <button
             onClick={() => setShowAddModal(true)}
-            className="px-4 py-2 text-xs font-bold rounded-xl bg-rose-600 hover:bg-rose-500 text-white shadow-sm transition flex items-center gap-1.5 cursor-pointer"
+            className="px-4 py-2 text-xs font-black rounded-xl bg-rose-600 hover:bg-rose-500 text-white shadow-sm transition flex items-center gap-1.5 cursor-pointer"
           >
-            <span>+</span> Onboard New Library
+            <span>+</span> Onboard Library
           </button>
           <button
             onClick={handleLock}
             className="px-3 py-2 text-xs font-semibold rounded-xl bg-card-bg border border-panel-border hover:bg-neutral-100 dark:hover:bg-neutral-800 transition cursor-pointer text-rose-600 dark:text-rose-400 flex items-center gap-1"
             title="Lock Founder Session"
           >
-            <span>🔒</span> Lock Panel
+            <span>🔒</span> Lock
           </button>
         </div>
       </div>
@@ -1137,7 +1146,7 @@ export default function SuperAdminPage() {
 
       {/* Pending Payment Verifications Section */}
       {pendingSubRequests.length > 0 && (
-        <div className="my-6 p-5 rounded-3xl bg-amber-500/10 border-2 border-amber-500/40 shadow-lg space-y-4 animate-in fade-in slide-in-from-top-2">
+        <div id="pending-payments" className="my-6 p-5 rounded-3xl bg-amber-500/10 border-2 border-amber-500/40 shadow-lg space-y-4 animate-in fade-in slide-in-from-top-2">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div className="flex items-center gap-3">
               <span className="text-2xl p-2.5 rounded-2xl bg-amber-500/20 text-amber-600 dark:text-amber-400">
@@ -1367,7 +1376,118 @@ export default function SuperAdminPage() {
             </span>
           </div>
 
-          <div className="overflow-x-auto">
+          {/* Mobile Card View */}
+          <div className="md:hidden divide-y divide-panel-border">
+            {filteredLibraries.length === 0 ? (
+              <div className="py-12 text-center text-xs text-text-muted">
+                No libraries matching &quot;{searchQuery}&quot;
+              </div>
+            ) : (
+              filteredLibraries.map((lib) => {
+                const access = getLibraryAccessStatus(lib);
+                const isBranch = Boolean((lib as any).parent_library_id);
+                const subUrl = (lib as any).subdomain
+                  ? `https://${(lib as any).subdomain}.karopadhai.com`
+                  : `/l/${lib.slug}/site`;
+                return (
+                  <div key={lib.id} className="p-4 space-y-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <LibraryLogo
+                          slug={lib.slug}
+                          logoUrl={lib.logo_url}
+                          name={lib.name}
+                          size="md"
+                          className="border border-panel-border shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <div className="font-bold text-sm text-text-main flex items-center gap-1.5 flex-wrap">
+                            <span className="truncate">{lib.name}</span>
+                            {isBranch && (
+                              <span className="text-[10px] bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/20 px-1.5 py-0.5 rounded font-bold">
+                                🏢 Branch
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-text-muted mt-0.5">
+                            📍 {lib.city || "Dehradun"} • ₹{lib.monthly_fee}/mo
+                          </div>
+                          <a
+                            href={subUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[11px] font-mono text-rose-600 dark:text-rose-400 hover:underline"
+                          >
+                            /l/{lib.slug} ↗
+                          </a>
+                        </div>
+                      </div>
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                          access.isBlocked
+                            ? "bg-rose-500/15 text-rose-600 dark:text-rose-400"
+                            : access.status === "trial"
+                            ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                            : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                        }`}
+                      >
+                        {access.status === "trial" ? `${access.trialDaysRemaining}d Trial` : access.isBlocked ? "Locked" : "Active"}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-1.5">
+                      <button
+                        onClick={() => handleMasterLogin(lib)}
+                        className="py-2 px-2 rounded-lg bg-gradient-to-r from-amber-600 to-rose-600 text-white text-[11px] font-black text-center cursor-pointer"
+                      >
+                        👑 Master
+                      </button>
+                      <Link
+                        href={`/l/${lib.slug}`}
+                        target="_blank"
+                        onClick={() => impersonateTenantOwner(lib.slug, lib.name, lib.id)}
+                        className="py-2 px-2 rounded-lg bg-rose-600 text-white text-[11px] font-bold text-center"
+                      >
+                        🪑 Desk
+                      </Link>
+                      <button
+                        onClick={() => handleExtendMonth(lib)}
+                        className="py-2 px-2 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-[11px] font-bold cursor-pointer"
+                      >
+                        💵 +30d
+                      </button>
+                      <button
+                        onClick={() => {
+                          setEditingLibrary(lib);
+                          setNewFee(lib.monthly_fee);
+                          setIsLifetimeFixed(lib.is_lifetime_fixed);
+                        }}
+                        className="py-1.5 px-2 rounded-lg bg-background border border-panel-border text-[11px] font-bold text-text-muted cursor-pointer"
+                      >
+                        ✏️ Rate
+                      </button>
+                      <button
+                        onClick={() => handleOpenPasswordModal(lib)}
+                        className="py-1.5 px-2 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 text-[11px] font-bold cursor-pointer"
+                      >
+                        🔑 Keys
+                      </button>
+                      <Link
+                        href={`/l/${lib.slug}/settings`}
+                        target="_blank"
+                        onClick={() => impersonateTenantOwner(lib.slug, lib.name, lib.id)}
+                        className="py-1.5 px-2 rounded-lg bg-background border border-panel-border text-[11px] font-bold text-text-muted text-center"
+                      >
+                        ⚙️ Settings
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-panel-border bg-neutral-500/5 text-text-muted font-semibold uppercase tracking-wider">
@@ -1412,8 +1532,13 @@ export default function SuperAdminPage() {
                               </button>
                             </div>
                             <div>
-                              <div className="font-bold text-text-main text-sm flex items-center gap-2">
+                              <div className="font-bold text-text-main text-sm flex items-center gap-2 flex-wrap">
                                 {lib.name}
+                                {(lib as any).parent_library_id && (
+                                  <span className="text-[10px] bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/20 px-1.5 py-0.5 rounded font-bold">
+                                    🏢 Branch
+                                  </span>
+                                )}
                                 {lib.is_lifetime_fixed && (
                                   <span className="text-[10px] bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20 px-1.5 py-0.5 rounded font-bold">
                                     ⭐ Founding VIP
@@ -1515,92 +1640,93 @@ export default function SuperAdminPage() {
                         </td>
 
                         {/* Actions */}
-                        <td className="py-3.5 px-4 whitespace-nowrap text-center">
-                          <div className="flex items-center justify-center gap-1.5 flex-wrap">
-                            <button
-                              onClick={() => handleExtendMonth(lib)}
-                              className="px-2.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-[11px] font-bold transition cursor-pointer"
-                              title="Record monthly ₹ payment and extend 30 days"
-                            >
-                              💵 Paid +30d
-                            </button>
-
-                            <button
-                              onClick={() => handleExtendTrial(lib, 21)}
-                              className="px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/20 text-[11px] font-bold transition cursor-pointer"
-                              title="Extend or reset free trial by 21 days"
-                            >
-                              ⏳ +21d Trial
-                            </button>
-
-                            {!lib.is_lifetime_fixed && (
+                        <td className="py-3.5 px-4 text-center">
+                          <div className="flex flex-col items-center gap-1.5">
+                            <div className="flex items-center justify-center gap-1.5">
                               <button
-                                onClick={() => handleExpireTrial(lib)}
-                                className="px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 text-[11px] font-bold transition cursor-pointer"
-                                title="Simulate trial expiration to test locked paywall (data preserved)"
+                                onClick={() => handleMasterLogin(lib)}
+                                className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-amber-600 to-rose-600 hover:from-amber-500 hover:to-rose-500 text-white text-[11px] font-black shadow-2xs transition cursor-pointer flex items-center gap-1 active:scale-95"
+                                title="1-Click Master Login as Owner into this library workspace (zero password prompt)"
                               >
-                                🔒 Expire Now
+                                <span>👑</span> Master
                               </button>
-                            )}
 
-                            <button
-                              onClick={() => {
-                                setEditingLibrary(lib);
-                                setNewFee(lib.monthly_fee);
-                                setIsLifetimeFixed(lib.is_lifetime_fixed);
-                              }}
-                              className="px-2 py-1 rounded-lg bg-card-bg border border-panel-border hover:bg-neutral-100 dark:hover:bg-neutral-800 text-[11px] font-bold transition cursor-pointer text-text-muted hover:text-text-main"
-                              title="Change fee or lock discount"
-                            >
-                              ✏️ Rate
-                            </button>
+                              <Link
+                                href={`/l/${lib.slug}`}
+                                target="_blank"
+                                onClick={() => impersonateTenantOwner(lib.slug, lib.name, lib.id)}
+                                className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold transition flex items-center gap-1"
+                                title="Open Desk Workspace (Owner Authorized)"
+                              >
+                                <span>🪑</span> Desk
+                              </Link>
 
-                            {/* 👑 Master Login (Ghost Mode) Button */}
-                            <button
-                              onClick={() => handleMasterLogin(lib)}
-                              className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-amber-600 to-rose-600 hover:from-amber-500 hover:to-rose-500 text-white text-[11px] font-black shadow-2xs transition cursor-pointer flex items-center gap-1 active:scale-95"
-                              title="1-Click Master Login as Owner into this library workspace (zero password prompt)"
-                            >
-                              <span>👑</span> Master
-                            </button>
+                              <button
+                                onClick={() => handleExtendMonth(lib)}
+                                className="px-2.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-[11px] font-bold transition cursor-pointer"
+                                title="Record monthly ₹ payment and extend 30 days"
+                              >
+                                💵 +30d
+                              </button>
 
-                            {/* 🔑 Reset Passwords Modal Button */}
-                            <button
-                              onClick={() => handleOpenPasswordModal(lib)}
-                              className="px-2 py-1 rounded-lg bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 dark:text-purple-400 border border-purple-500/20 text-[11px] font-bold transition cursor-pointer flex items-center gap-1"
-                              title="View & Reset Owner or Staff Passwords without knowing previous passwords"
-                            >
-                              <span>🔑</span> Passwords
-                            </button>
+                              <button
+                                onClick={() => {
+                                  setEditingLibrary(lib);
+                                  setNewFee(lib.monthly_fee);
+                                  setIsLifetimeFixed(lib.is_lifetime_fixed);
+                                }}
+                                className="px-2 py-1 rounded-lg bg-card-bg border border-panel-border hover:bg-neutral-100 dark:hover:bg-neutral-800 text-[11px] font-bold transition cursor-pointer text-text-muted hover:text-text-main"
+                                title="Change fee or lock discount"
+                              >
+                                ✏️ Rate
+                              </button>
+                            </div>
 
-                            {/* 🖼️ Manage & Upload Logo Button */}
-                            <button
-                              onClick={() => handleOpenLogoModal(lib)}
-                              className="px-2 py-1 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 text-[11px] font-bold transition cursor-pointer flex items-center gap-1"
-                              title="Upload or Change Logo for this library"
-                            >
-                              <span>🖼️</span> Logo
-                            </button>
+                            <div className="flex items-center justify-center gap-1.5">
+                              <button
+                                onClick={() => handleExtendTrial(lib, 21)}
+                                className="px-2 py-0.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/20 text-[10px] font-bold transition cursor-pointer"
+                                title="Extend or reset free trial by 21 days"
+                              >
+                                ⏳ +21d
+                              </button>
 
-                            <Link
-                              href={`/l/${lib.slug}`}
-                              target="_blank"
-                              onClick={() => impersonateTenantOwner(lib.slug, lib.name, lib.id)}
-                              className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold transition flex items-center gap-1"
-                              title="Open Desk Workspace (Owner Authorized)"
-                            >
-                              <span>🪑</span> Desk
-                            </Link>
+                              {!lib.is_lifetime_fixed && (
+                                <button
+                                  onClick={() => handleExpireTrial(lib)}
+                                  className="px-2 py-0.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 text-[10px] font-bold transition cursor-pointer"
+                                  title="Simulate trial expiration to test locked paywall (data preserved)"
+                                >
+                                  🔒 Expire
+                                </button>
+                              )}
 
-                            <Link
-                              href={`/l/${lib.slug}/settings`}
-                              target="_blank"
-                              onClick={() => impersonateTenantOwner(lib.slug, lib.name, lib.id)}
-                              className="px-2 py-1 rounded-lg bg-card-bg border border-panel-border hover:bg-neutral-100 dark:hover:bg-neutral-800 text-[11px] font-bold transition text-text-muted hover:text-text-main"
-                              title="Open Owner Settings (Owner Authorized)"
-                            >
-                              ⚙️
-                            </Link>
+                              <button
+                                onClick={() => handleOpenPasswordModal(lib)}
+                                className="px-2 py-0.5 rounded-lg bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 dark:text-purple-400 border border-purple-500/20 text-[10px] font-bold transition cursor-pointer"
+                                title="View & Reset Owner or Staff Passwords"
+                              >
+                                🔑 Keys
+                              </button>
+
+                              <button
+                                onClick={() => handleOpenLogoModal(lib)}
+                                className="px-2 py-0.5 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 text-[10px] font-bold transition cursor-pointer"
+                                title="Upload or Change Logo for this library"
+                              >
+                                🖼️ Logo
+                              </button>
+
+                              <Link
+                                href={`/l/${lib.slug}/settings`}
+                                target="_blank"
+                                onClick={() => impersonateTenantOwner(lib.slug, lib.name, lib.id)}
+                                className="px-2 py-0.5 rounded-lg bg-card-bg border border-panel-border hover:bg-neutral-100 dark:hover:bg-neutral-800 text-[10px] font-bold transition text-text-muted hover:text-text-main"
+                                title="Open Owner Settings (Owner Authorized)"
+                              >
+                                ⚙️ Settings
+                              </Link>
+                            </div>
                           </div>
                         </td>
                       </tr>
