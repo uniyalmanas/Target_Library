@@ -139,6 +139,24 @@ export default function BillingTab({
           </button>
         </div>
 
+        {/* Multi-Branch Add-On */}
+        <div className="p-5 rounded-2xl bg-sky-500/5 border border-sky-500/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs">
+          <div className="space-y-1">
+            <h4 className="font-extrabold text-foreground flex items-center gap-1.5 text-sm">
+              <span>🏢</span> Opening a 2nd Branch? (₹299/month)
+            </h4>
+            <p className="text-text-muted leading-relaxed max-w-xl">
+              Launch an isolated branch desk with its own seat matrix, staff passcode, UPI ledger, and subdomain — at the ₹299/month multi-branch rate after a 21-day free trial.
+            </p>
+          </div>
+          <a
+            href={`/signup?name=${encodeURIComponent(`${library.name} Branch 2`)}`}
+            className="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs shadow-sm transition active:scale-95 shrink-0 flex items-center gap-1.5 cursor-pointer"
+          >
+            <span>+</span> Add New Branch (₹299/mo)
+          </a>
+        </div>
+
         {/* Data Safety & Founder Support */}
         <div className="pt-2 border-t border-panel-border flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-text-muted">
           <div className="flex items-center gap-2">
