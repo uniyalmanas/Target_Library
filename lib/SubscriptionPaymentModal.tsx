@@ -406,36 +406,40 @@ export default function SubscriptionPaymentModal({
                 Step 1: Choose Your Plan
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setSelectedPlan("starter")}
-                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
-                    selectedPlan === "starter"
-                      ? "border-rose-500 bg-rose-500/10 ring-1 ring-rose-500/30"
-                      : "border-panel-border bg-card-bg hover:border-neutral-400"
-                  }`}
-                >
-                  <div className="flex justify-between items-center">
-                    <span className="font-extrabold text-foreground">🌱 Starter (≤ {STARTER_SEAT_LIMIT} Seats)</span>
-                    {selectedPlan === "starter" && <span className="text-rose-600 font-bold">✓</span>}
-                  </div>
-                  <div className="flex items-baseline gap-1">
-                    <span className="text-xl font-black font-mono">₹{STARTER_MONTHLY_FEE}</span>
-                    <span className="text-[10px] text-text-muted">/ month</span>
-                  </div>
-                </button>
+                {isStarterEligible && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedPlan("starter")}
+                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
+                      selectedPlan === "starter"
+                        ? "border-rose-500 bg-rose-500/10 ring-1 ring-rose-500/30"
+                        : "border-panel-border bg-card-bg hover:border-neutral-400"
+                    }`}
+                  >
+                    <div className="flex justify-between items-center">
+                      <span className="font-extrabold text-foreground">🌱 Starter (≤ {STARTER_SEAT_LIMIT} Seats)</span>
+                      {selectedPlan === "starter" && <span className="text-rose-600 font-bold">✓</span>}
+                    </div>
+                    <div className="flex items-baseline gap-1">
+                      <span className="text-xl font-black font-mono">₹{STARTER_MONTHLY_FEE}</span>
+                      <span className="text-[10px] text-text-muted">/ month</span>
+                    </div>
+                  </button>
+                )}
 
                 <button
                   type="button"
                   onClick={() => setSelectedPlan("standard")}
-                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
+                  className={`${isStarterEligible ? "" : "sm:col-span-2"} p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
                     selectedPlan === "standard"
                       ? "border-rose-500 bg-rose-500/10 ring-1 ring-rose-500/30"
                       : "border-panel-border bg-card-bg hover:border-neutral-400"
                   }`}
                 >
-                  <div className="flex justify-between items-center">
-                    <span className="font-extrabold text-foreground">🚀 Standard Pro</span>
+                  <div className="flex justify-between items-center gap-2">
+                    <span className="font-extrabold text-foreground">
+                      🚀 {isStarterEligible ? "Upgrade to Standard Pro" : "Standard Pro"}
+                    </span>
                     {selectedPlan === "standard" && <span className="text-rose-600 font-bold">✓</span>}
                   </div>
                   <div className="flex items-baseline gap-1">

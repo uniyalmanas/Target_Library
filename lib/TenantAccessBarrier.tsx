@@ -462,42 +462,44 @@ export default function TenantAccessBarrier({
                 Step 1: Select Your Plan
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                {/* Option 1: Flat Pro */}
-                <button
-                  type="button"
-                  onClick={() => setSelectedPlan("starter")}
-                  className={`p-4 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-3 ${
-                    selectedPlan === "starter"
-                      ? "border-rose-500 bg-rose-500/10 shadow-md ring-2 ring-rose-500/20"
-                      : "border-panel-border bg-card-bg hover:border-neutral-400 dark:hover:border-neutral-600"
-                  }`}
-                >
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <div className="font-black text-sm text-text-main flex items-center gap-1.5">
-                        <span>🌱</span> Starter Library
+                {/* Option 1: Starter (<= 100 seats) */}
+                {isStarterEligible && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedPlan("starter")}
+                    className={`p-4 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-3 ${
+                      selectedPlan === "starter"
+                        ? "border-rose-500 bg-rose-500/10 shadow-md ring-2 ring-rose-500/20"
+                        : "border-panel-border bg-card-bg hover:border-neutral-400 dark:hover:border-neutral-600"
+                    }`}
+                  >
+                    <div className="flex justify-between items-start">
+                      <div>
+                        <div className="font-black text-sm text-text-main flex items-center gap-1.5">
+                          <span>🌱</span> Starter Library
+                        </div>
+                        <p className="text-[11px] text-text-muted mt-0.5">
+                          Up to {STARTER_SEAT_LIMIT} seats
+                        </p>
                       </div>
-                      <p className="text-[11px] text-text-muted mt-0.5">
-                        Up to {STARTER_SEAT_LIMIT} seats
-                      </p>
+                      {selectedPlan === "starter" && (
+                        <span className="w-5 h-5 rounded-full bg-rose-600 text-white text-xs flex items-center justify-center font-bold">
+                          ✓
+                        </span>
+                      )}
                     </div>
-                    {selectedPlan === "starter" && (
-                      <span className="w-5 h-5 rounded-full bg-rose-600 text-white text-xs flex items-center justify-center font-bold">
-                        ✓
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-baseline gap-1">
-                    <span className="text-2xl font-black font-mono text-foreground">₹{STARTER_MONTHLY_FEE}</span>
-                    <span className="text-xs text-text-muted font-semibold">/ month</span>
-                  </div>
-                </button>
+                    <div className="flex items-baseline gap-1">
+                      <span className="text-2xl font-black font-mono text-foreground">₹{STARTER_MONTHLY_FEE}</span>
+                      <span className="text-xs text-text-muted font-semibold">/ month</span>
+                    </div>
+                  </button>
+                )}
 
                 {/* Option 2: Standard Pro */}
                 <button
                   type="button"
                   onClick={() => setSelectedPlan("standard")}
-                  className={`p-4 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-3 ${
+                  className={`${isStarterEligible ? "" : "sm:col-span-2"} p-4 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-3 ${
                     selectedPlan === "standard"
                       ? "border-rose-500 bg-rose-500/10 shadow-md ring-2 ring-rose-500/20"
                       : "border-panel-border bg-card-bg hover:border-neutral-400 dark:hover:border-neutral-600"
@@ -506,7 +508,7 @@ export default function TenantAccessBarrier({
                   <div className="flex justify-between items-start">
                     <div>
                       <div className="font-black text-sm text-text-main flex items-center gap-1.5">
-                        <span>🚀</span> Standard Pro
+                        <span>🚀</span> {isStarterEligible ? "Upgrade to Standard Pro" : "Standard Pro"}
                       </div>
                       <p className="text-[11px] text-text-muted mt-0.5">
                         Unlimited seats up to 500+

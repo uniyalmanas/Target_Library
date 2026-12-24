@@ -2,7 +2,12 @@
 
 import React from "react";
 import { Library } from "@/lib/types";
-import { planLabelForFee } from "@/lib/pricing";
+import {
+  monthlyFeeForSeats,
+  planLabelForFee,
+  STANDARD_MONTHLY_FEE,
+  STARTER_SEAT_LIMIT,
+} from "@/lib/pricing";
 import { PLATFORM_SUPPORT_PHONE } from "@/lib/platformConfig";
 
 interface BillingTabProps {
@@ -23,6 +28,12 @@ export default function BillingTab({
   totalSeats,
   onOpenPaymentModal,
 }: BillingTabProps) {
+  const effectiveFee =
+    totalSeats > STARTER_SEAT_LIMIT
+      ? Math.max(library.monthly_fee || 0, STANDARD_MONTHLY_FEE)
+      : library.monthly_fee || monthlyFeeForSeats(totalSeats);
+  const canUpgradeToStandard = totalSeats <= STARTER_SEAT_LIMIT && effectiveFee < STANDARD_MONTHLY_FEE;
+
   return (
     <div className="space-y-6 animate-in fade-in">
       <div className="bg-card-bg border-2 border-rose-500/30 rounded-3xl p-6 sm:p-8 shadow-sm space-y-6 relative overflow-hidden">
@@ -70,9 +81,20 @@ export default function BillingTab({
           <div className="p-4 rounded-2xl bg-neutral-500/5 border border-panel-border space-y-1">
             <span className="text-[10px] uppercase font-bold text-text-muted tracking-wider">Current Plan</span>
             <div className="text-lg font-black text-foreground">
-              {planLabelForFee(library.monthly_fee)} Plan
+              {planLabelForFee(effectiveFee)} Plan
             </div>
-            <p className="text-xs text-text-muted font-medium">₹{library.monthly_fee || 0} / month</p>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <p className="text-xs text-text-muted font-medium">₹{effectiveFee} / month</p>
+              {canUpgradeToStandard && (
+                <button
+                  type="button"
+                  onClick={onOpenPaymentModal}
+                  className="text-[11px] font-extrabold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+                >
+                  Upgrade to ₹{STANDARD_MONTHLY_FEE} →
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="p-4 rounded-2xl bg-neutral-500/5 border border-panel-border space-y-1">
