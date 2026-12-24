@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState, Suspense, useCallback } from "react";
 import ThemeToggle from "@/lib/ThemeToggle";
-import { getStoredSession, isSuperAdminAuthenticated, isOwnerAuthorizedForSlug } from "@/lib/auth";
+import { getStoredSession, setStoredSession, isSuperAdminAuthenticated, isOwnerAuthorizedForSlug } from "@/lib/auth";
 import LibraryLogo from "@/lib/LibraryLogo";
 
 import { isDemoSlug, getLibraryAccessStatus } from "./tenant";
@@ -72,6 +72,10 @@ function HeaderNavbarContent() {
     };
   });
   const [isOwner, setIsOwner] = useState(false);
+  const [branches, setBranches] = useState<
+    Array<{ id: string; slug: string; subdomain: string | null; name: string; city: string | null; isMain: boolean }>
+  >([]);
+  const [switchingBranch, setSwitchingBranch] = useState(false);
 
   // Synchronize active slug and owner authentication role
   useEffect(() => {
@@ -140,6 +144,75 @@ function HeaderNavbarContent() {
       loadLibraryInfo(activeSlug);
     }
   }, [activeSlug, loadLibraryInfo]);
+
+  // Fetch brand branches for Owner 1-click branch switcher
+  useEffect(() => {
+    let cancelled = false;
+    if (!isOwner || !activeSlug || isDemoSlug(activeSlug)) {
+      setBranches([]);
+      return;
+    }
+    const session = getStoredSession();
+    const headers: HeadersInit = session?.token
+      ? { Authorization: `Bearer ${session.token}` }
+      : {};
+    fetch(`/api/libraries/${encodeURIComponent(activeSlug)}/branches`, {
+      credentials: "include",
+      headers,
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && Array.isArray(data?.branches) && data.branches.length > 1) {
+          setBranches(data.branches);
+        } else if (!cancelled) {
+          setBranches([]);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setBranches([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOwner, activeSlug]);
+
+  const handleSwitchBranch = async (toSlug: string) => {
+    if (!toSlug || toSlug === activeSlug || switchingBranch) return;
+    setSwitchingBranch(true);
+    try {
+      const session = getStoredSession();
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (session?.token) headers.Authorization = `Bearer ${session.token}`;
+      const res = await fetch("/api/auth/switch-branch", {
+        method: "POST",
+        credentials: "include",
+        headers,
+        body: JSON.stringify({ fromSlug: activeSlug, toSlug }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Unable to switch branch");
+      }
+      if (data.user && data.token) {
+        setStoredSession({
+          role: data.user.role,
+          libraryId: data.user.libraryId || "",
+          librarySlug: data.user.slug || toSlug,
+          username: data.user.username,
+          fullName: data.user.fullName,
+          isMaster: Boolean(data.user.isMaster),
+          token: data.token,
+        });
+      }
+      if (typeof window !== "undefined") {
+        localStorage.setItem("library_last_slug", toSlug);
+        window.dispatchEvent(new Event("auth-changed"));
+        window.location.assign(`/l/${encodeURIComponent(toSlug)}`);
+      }
+    } catch {
+      setSwitchingBranch(false);
+    }
+  };
 
   // Listen for real-time library updates (e.g. name or logo saved in settings)
   useEffect(() => {
@@ -227,6 +300,23 @@ function HeaderNavbarContent() {
 
           {/* Mobile-Only Action Utilities */}
           <div className="flex md:hidden items-center gap-1.5 shrink-0">
+            {isOwner && branches.length > 1 && (
+              <select
+                aria-label="Switch branch"
+                value={activeSlug}
+                disabled={switchingBranch}
+                onChange={(e) => handleSwitchBranch(e.target.value)}
+                className="max-w-[160px] bg-card-bg border border-sky-500/40 text-sky-700 dark:text-sky-300 text-xs font-extrabold rounded-xl px-2.5 py-1.5 cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-500 disabled:opacity-60"
+                title="Switch between your library branches"
+              >
+                {branches.map((b) => (
+                  <option key={b.id} value={b.slug}>
+                    🏢 {b.name}{b.isMain ? " (Main)" : ""}
+                  </option>
+                ))}
+              </select>
+            )}
+
             <Link
               href={`/l/${activeSlug}/new-receipt`}
               className={`px-2.5 py-1.5 rounded-xl text-xs font-extrabold shadow-sm transition active:scale-95 whitespace-nowrap ${
@@ -378,6 +468,23 @@ function HeaderNavbarContent() {
               >
                 Launch 🚀
               </Link>
+            )}
+
+            {isOwner && branches.length > 1 && (
+              <select
+                aria-label="Switch branch"
+                value={activeSlug}
+                disabled={switchingBranch}
+                onChange={(e) => handleSwitchBranch(e.target.value)}
+                className="max-w-[160px] bg-card-bg border border-sky-500/40 text-sky-700 dark:text-sky-300 text-xs font-extrabold rounded-xl px-2.5 py-1.5 cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-500 disabled:opacity-60"
+                title="Switch between your library branches"
+              >
+                {branches.map((b) => (
+                  <option key={b.id} value={b.slug}>
+                    🏢 {b.name}{b.isMain ? " (Main)" : ""}
+                  </option>
+                ))}
+              </select>
             )}
 
             <Link

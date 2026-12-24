@@ -187,11 +187,12 @@ export default function SubscriptionPaymentModal({
     reader.readAsDataURL(file);
   };
 
-  // Submit Payment Screenshot
+  // Submit Payment Confirmation (No screenshot required)
   const handleSubmitPayment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!screenshotData) {
-      setSubmitError("Please attach a screenshot of your payment receipt.");
+    const cleanUtr = utrNumber.trim();
+    if (cleanUtr.length < 4) {
+      setSubmitError("Please enter your UPI Transaction / UTR Reference ID.");
       return;
     }
 
@@ -208,14 +209,14 @@ export default function SubscriptionPaymentModal({
           library_name: library.name,
           amount: payAmount,
           plan_name: planName,
-          screenshot_url: screenshotData,
-          utr_number: utrNumber.trim() || null,
+          screenshot_url: null,
+          utr_number: cleanUtr,
           notes: notes.trim() || null,
         }),
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to submit payment screenshot.");
+      if (!res.ok) throw new Error(data.error || "Failed to submit payment confirmation.");
 
       setSubmitSuccess(true);
       setShowUploadForm(false);
@@ -525,72 +526,31 @@ export default function SubscriptionPaymentModal({
               </div>
             </div>
 
-            {/* Step 3: Screenshot Upload */}
+            {/* Step 3: Payment Confirmation (Notifies SuperAdmin) */}
             <form onSubmit={handleSubmitPayment} className="space-y-3">
               <span className="text-[10px] font-black uppercase tracking-wider text-text-muted">
-                Step 3: Attach Payment Screenshot
+                Step 3: Confirm Payment (No Screenshot Needed)
               </span>
 
-              <div className="border-2 border-dashed border-panel-border hover:border-rose-500/50 rounded-2xl p-4 text-center transition bg-card-bg">
-                {screenshotData ? (
-                  <div className="space-y-2 animate-in fade-in">
-                    <div className="relative inline-block mx-auto">
-                      <img
-                        src={screenshotData}
-                        alt="Payment Screenshot Preview"
-                        className="max-h-40 max-w-full rounded-lg border border-panel-border shadow-sm object-contain mx-auto"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setScreenshotData(null);
-                          setScreenshotSizeKb(null);
-                        }}
-                        className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-rose-600 text-white font-bold flex items-center justify-center text-[10px] shadow hover:scale-105 transition cursor-pointer"
-                      >
-                        ✕
-                      </button>
-                    </div>
-                    <div className="text-[11px] text-text-muted flex items-center justify-center gap-1.5">
-                      <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                        ✓ Screenshot attached
-                      </span>
-                      {screenshotSizeKb && <span>({screenshotSizeKb} KB compressed)</span>}
-                    </div>
-                  </div>
-                ) : (
-                  <label className="flex flex-col items-center justify-center gap-1.5 cursor-pointer py-2">
-                    <span className="text-xl">📸</span>
-                    <span className="font-bold text-foreground text-xs">
-                      {uploadingImage ? "Processing image..." : "Upload Payment Screenshot"}
-                    </span>
-                    <span className="text-[10px] text-text-muted">Tap to select photo from gallery</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleFileChange}
-                      disabled={uploadingImage}
-                      className="hidden"
-                    />
-                  </label>
-                )}
-              </div>
+              <p className="text-[11px] text-text-muted leading-relaxed">
+                After paying <strong className="text-foreground">₹{payAmount}</strong> via UPI, enter your 12-digit UTR / Transaction ID below. SuperAdmin will be notified immediately with your exact payment amount.
+              </p>
 
-              {/* Optional UTR & Notes */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <input
                   type="text"
-                  placeholder="12-Digit UPI Ref / UTR (Optional)"
+                  required
+                  placeholder="12-Digit UPI Ref / UTR No. *"
                   value={utrNumber}
                   onChange={(e) => setUtrNumber(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-card-bg border border-panel-border text-xs outline-none focus:border-rose-500 font-mono"
+                  className="w-full px-3 py-2.5 rounded-xl bg-card-bg border border-panel-border text-xs outline-none focus:border-rose-500 font-mono"
                 />
                 <input
                   type="text"
-                  placeholder="Remarks (Optional)"
+                  placeholder="Sender Name / App (e.g. PhonePe)"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-card-bg border border-panel-border text-xs outline-none focus:border-rose-500"
+                  className="w-full px-3 py-2.5 rounded-xl bg-card-bg border border-panel-border text-xs outline-none focus:border-rose-500"
                 />
               </div>
 
@@ -602,11 +562,11 @@ export default function SubscriptionPaymentModal({
 
               <button
                 type="submit"
-                disabled={submittingPayment || uploadingImage || !screenshotData}
+                disabled={submittingPayment || utrNumber.trim().length < 4}
                 className="w-full py-3 px-5 rounded-2xl bg-gradient-to-r from-rose-600 to-rose-500 hover:from-rose-500 hover:to-rose-400 text-white font-black text-xs shadow-md transition active:scale-95 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <span>{submittingPayment ? "⏳" : "📤"}</span>
-                {submittingPayment ? "Submitting..." : `Submit Payment Screenshot (₹${payAmount})`}
+                <span>{submittingPayment ? "⏳" : "✅"}</span>
+                {submittingPayment ? "Notifying Admin..." : `I Have Paid ₹${payAmount} — Confirm Payment`}
               </button>
             </form>
           </div>

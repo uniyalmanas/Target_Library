@@ -5,6 +5,7 @@ import PublicLibrarySite from "@/components/PublicLibrarySite";
 import { findLibraryBySlug, getLibrarySettings, DEFAULT_SHIFTS } from "@/lib/tenant";
 import { getLibraryPublicUrl, isHiddenDirectorySlug, normalizeCity } from "@/lib/directory";
 import { getPublicLibraryReviews } from "@/lib/reviews";
+import { getBrandBranchesBySlug } from "@/lib/branches";
 import { sortShiftsChronologically } from "@/lib/shifts";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 
@@ -115,9 +116,10 @@ export default async function LibraryPublicWebsitePage({
     notFound();
   }
 
-  const [settings, reviewSummary, reqHeaders] = await Promise.all([
+  const [settings, reviewSummary, brandData, reqHeaders] = await Promise.all([
     getLibrarySettings(library.id),
     getPublicLibraryReviews(library.id),
+    getBrandBranchesBySlug(library.slug),
     headers(),
   ]);
   const host = (reqHeaders.get("host") || "").toLowerCase().split(":")[0].trim();
@@ -232,6 +234,8 @@ export default async function LibraryPublicWebsitePage({
         basePath={basePath}
         reviews={reviewSummary.reviews}
         reviewStats={{ count: reviewSummary.count, average: reviewSummary.average }}
+        branches={brandData.branches}
+        rootBranchId={brandData.rootId}
       />
     </>
   );

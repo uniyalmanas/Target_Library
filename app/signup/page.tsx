@@ -13,6 +13,7 @@ function SignupContent() {
   const searchParams = useSearchParams();
   const paramName = searchParams.get("name")?.trim() || "";
   const paramSlug = searchParams.get("slug")?.trim() || "";
+  const paramParent = searchParams.get("parent")?.trim() || "";
 
   // Form States
   const [name, setName] = useState(paramName);
@@ -326,7 +327,8 @@ function SignupContent() {
           verified_email_token: verifiedEmailToken || undefined,
           owner_password: ownerPassword.trim(),
           staff_password: staffPassword.trim(),
-          monthly_fee: monthlyFeeForSeats(Number(totalSeats)),
+          monthly_fee: paramParent ? 299 : monthlyFeeForSeats(Number(totalSeats)),
+          parent_slug: paramParent || undefined,
         }),
       });
 
@@ -389,6 +391,11 @@ function SignupContent() {
           <p className="text-xs text-text-muted">
             Start your <span className="text-rose-600 dark:text-rose-400 font-bold">21-Day Free Trial</span>. Set up in 60 seconds with zero credit card required.
           </p>
+          {paramParent && (
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-500/10 border border-sky-500/30 text-sky-700 dark:text-sky-300 text-[11px] font-bold">
+              <span>🏢</span> Adding new branch under <span className="font-mono">{paramParent}</span> (₹299/mo multi-branch rate)
+            </div>
+          )}
         </div>
 
         {createdLibrary ? (

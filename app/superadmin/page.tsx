@@ -1151,7 +1151,7 @@ export default function SuperAdminPage() {
                   </span>
                 </h2>
                 <p className="text-xs text-text-muted mt-0.5">
-                  Library owners have uploaded UPI payment screenshots. Verify the transaction and approve with 1 click.
+                  Library owners have submitted UPI payment confirmations. Check the exact amount and UTR in your bank/UPI app, then approve with 1 click.
                 </p>
               </div>
             </div>
@@ -1211,28 +1211,35 @@ export default function SuperAdminPage() {
                     )}
                   </div>
 
-                  {/* Screenshot Thumbnail Preview */}
-                  <div className="pt-1">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSelectedScreenshot({
-                          url: req.screenshot_url,
-                          title: `${req.library_name} — ₹${req.amount} Payment Screenshot`,
-                        })
-                      }
-                      className="w-full relative group rounded-xl overflow-hidden border border-panel-border bg-neutral-900/10 hover:border-amber-500/50 transition cursor-pointer"
-                    >
-                      <img
-                        src={req.screenshot_url}
-                        alt="Payment Receipt Screenshot"
-                        className="w-full h-32 object-cover object-top"
-                      />
-                      <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white text-xs font-bold gap-1.5">
-                        <span>🔍</span> Click to Inspect Screenshot
-                      </div>
-                    </button>
-                  </div>
+                  {/* Optional Legacy Screenshot Preview */}
+                  {req.screenshot_url ? (
+                    <div className="pt-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedScreenshot({
+                            url: req.screenshot_url!,
+                            title: `${req.library_name} — ₹${req.amount} Payment Screenshot`,
+                          })
+                        }
+                        className="w-full relative group rounded-xl overflow-hidden border border-panel-border bg-neutral-900/10 hover:border-amber-500/50 transition cursor-pointer"
+                      >
+                        <img
+                          src={req.screenshot_url}
+                          alt="Payment Receipt Screenshot"
+                          className="w-full h-32 object-cover object-top"
+                        />
+                        <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white text-xs font-bold gap-1.5">
+                          <span>🔍</span> Click to Inspect Screenshot
+                        </div>
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[11px] font-semibold text-amber-800 dark:text-amber-300 flex items-center justify-between">
+                      <span>🔔 Direct UTR Confirmation</span>
+                      <span className="font-mono font-black">₹{req.amount}</span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Actions */}

@@ -109,15 +109,16 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Library slug is required" }, { status: 400 });
     }
 
-    if (!screenshot_url) {
-      return NextResponse.json(
-        { error: "Payment screenshot is required for verification" },
-        { status: 400 }
-      );
-    }
-
     if (!amount || Number(amount) <= 0) {
       return NextResponse.json({ error: "Valid payment amount is required" }, { status: 400 });
+    }
+
+    const cleanUtr = typeof utr_number === "string" ? utr_number.trim() : "";
+    if (!screenshot_url && cleanUtr.length < 4) {
+      return NextResponse.json(
+        { error: "Please enter your UPI Transaction / UTR Reference ID (min 4 characters)." },
+        { status: 400 }
+      );
     }
 
     // Resolve library details if needed

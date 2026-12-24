@@ -127,7 +127,7 @@ export default function BillingTab({
               <span>📱</span> Instant On-The-Spot Payment (UPI QR)
             </h4>
             <p className="text-text-muted leading-relaxed max-w-xl">
-              Want to pay right now on the spot? Click the button to scan our official dynamic UPI QR code with GPay, PhonePe, or Paytm and attach your transaction screenshot. Our team will verify and add 30 days instantly.
+              Want to pay right now on the spot? Click the button to scan our official dynamic UPI QR code with GPay, PhonePe, or Paytm and confirm your UTR reference. Our team will verify and add 30 days instantly.
             </p>
           </div>
           <button
@@ -135,7 +135,7 @@ export default function BillingTab({
             onClick={onOpenPaymentModal}
             className="px-5 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-white font-bold text-xs shadow-sm transition active:scale-95 shrink-0 flex items-center gap-1.5 cursor-pointer"
           >
-            <span>📷</span> Scan QR &amp; Upload Screenshot
+            <span>💳</span> Pay via UPI &amp; Confirm
           </button>
         </div>
 
@@ -150,7 +150,7 @@ export default function BillingTab({
             </p>
           </div>
           <a
-            href={`/signup?name=${encodeURIComponent(`${library.name} Branch 2`)}`}
+            href={`/signup?name=${encodeURIComponent(`${library.name} Branch 2`)}&parent=${encodeURIComponent(library.slug)}`}
             className="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs shadow-sm transition active:scale-95 shrink-0 flex items-center gap-1.5 cursor-pointer"
           >
             <span>+</span> Add New Branch (₹299/mo)

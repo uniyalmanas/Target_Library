@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ShiftConfig, WebsiteConfig, WebsiteTemplateId } from "@/lib/types";
 import { formatShiftTiming } from "@/lib/shifts";
 import type { PublicLibraryReview } from "@/lib/reviews";
+import type { BranchSummary } from "@/lib/branches";
 
 export interface PublicSiteProps {
   library: {
@@ -23,6 +24,8 @@ export interface PublicSiteProps {
   basePath?: string;
   reviews?: PublicLibraryReview[];
   reviewStats?: { count: number; average: number | null };
+  branches?: BranchSummary[];
+  rootBranchId?: string | null;
 }
 
 export const PRESET_HERO_BACKGROUNDS = [
@@ -313,6 +316,8 @@ export default function PublicLibrarySite({
   basePath,
   reviews = [],
   reviewStats,
+  branches = [],
+  rootBranchId = null,
 }: PublicSiteProps) {
   const effectiveBase = basePath !== undefined ? basePath : `/l/${encodeURIComponent(library.slug)}`;
   const studentHref = `${effectiveBase}/student`;
@@ -1094,6 +1099,98 @@ export default function PublicLibrarySite({
                     );
                   })}
                 </div>
+              </div>
+            </section>
+          )}
+
+          {/* 5B. MULTI-BRANCH LOCATIONS & ADMISSION */}
+          {branches.length > 1 && (
+            <section id="branches" className={`scroll-reveal max-w-6xl mx-auto px-4 sm:px-6 ${forceMobile ? "pt-10" : "pt-14 sm:pt-20"} space-y-6`}>
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <div>
+                  <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider border ${theme.badge}`}>
+                    <span>🏢</span> {branches.length} Locations
+                  </span>
+                  <h2 className={`text-xl sm:text-3xl font-black tracking-tight mt-2 ${theme.heading}`}>
+                    Choose Your Nearest Branch
+                  </h2>
+                  <p className={`text-xs sm:text-sm mt-1 ${theme.muted}`}>
+                    Compare seats, timings, and addresses across all branches — then join directly online.
+                  </p>
+                </div>
+              </div>
+
+              <div className={`grid grid-cols-1 ${forceMobile ? "" : "md:grid-cols-2 lg:grid-cols-3"} gap-4`}>
+                {branches.map((branch) => {
+                  const isCurrent = branch.slug === library.slug;
+                  const isMain = rootBranchId ? branch.id === rootBranchId : false;
+                  const branchPrices = (branch.shifts_config || [])
+                    .map((s: any) => Number(s.base_price ?? s.price ?? 0))
+                    .filter((n) => Number.isFinite(n) && n > 0);
+                  const minBranchFee = branchPrices.length > 0 ? Math.min(...branchPrices) : null;
+                  const branchSiteHref = branch.subdomain
+                    ? `https://${branch.subdomain}.karopadhai.com`
+                    : `/l/${encodeURIComponent(branch.slug)}/site`;
+                  const branchJoinHref = isCurrent
+                    ? joinHref
+                    : `/l/${encodeURIComponent(branch.slug)}/join`;
+
+                  return (
+                    <div
+                      key={branch.id}
+                      className={`rounded-3xl border p-5 flex flex-col justify-between gap-4 transition ${
+                        isCurrent
+                          ? `${theme.highlightCard} ring-2 ring-rose-500/20`
+                          : `${theme.cardBg} ${theme.border}`
+                      }`}
+                    >
+                      <div className="space-y-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <h3 className={`font-black text-base ${theme.heading}`}>{branch.name}</h3>
+                            <p className={`text-xs mt-0.5 ${theme.muted}`}>
+                              📍 {branch.address || branch.city || "India"}
+                            </p>
+                          </div>
+                          <span className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border shrink-0 ${theme.badge}`}>
+                            {isCurrent ? "Current" : isMain ? "Main" : "Branch"}
+                          </span>
+                        </div>
+
+                        <div className={`flex flex-wrap items-center gap-2 text-[11px] font-bold ${theme.muted}`}>
+                          <span>🪑 {branch.total_seats} Seats</span>
+                          {minBranchFee !== null && <span>• From ₹{minBranchFee}/mo</span>}
+                          {branch.phone && <span>• 📞 {branch.phone}</span>}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 pt-1">
+                        <Link
+                          href={branchJoinHref}
+                          style={primaryBtnStyle}
+                          className={`px-3 py-2.5 rounded-xl text-xs font-bold text-center transition ${theme.primaryBtn}`}
+                        >
+                          Join Branch →
+                        </Link>
+                        {isCurrent ? (
+                          <a
+                            href="#plans"
+                            className={`px-3 py-2.5 rounded-xl text-xs font-bold text-center transition ${theme.secondaryBtn}`}
+                          >
+                            View Plans
+                          </a>
+                        ) : (
+                          <a
+                            href={branchSiteHref}
+                            className={`px-3 py-2.5 rounded-xl text-xs font-bold text-center transition ${theme.secondaryBtn}`}
+                          >
+                            Branch Details
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </section>
           )}

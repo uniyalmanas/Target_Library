@@ -6,7 +6,7 @@ import { FALLBACK_TARGET_LIBRARY, DEFAULT_LIBRARY_SLUG, DEFAULT_SHIFTS } from "@
 import { requireSuperAdmin, createSessionToken } from "@/lib/serverAuth";
 import { getClientIp, checkRateLimit } from "@/lib/rateLimit";
 import { verifyVerifiedEmailToken } from "@/lib/otpAuth";
-import { monthlyFeeForSeats } from "@/lib/pricing";
+import { BRANCH_MONTHLY_FEE, monthlyFeeForSeats } from "@/lib/pricing";
 
 export const dynamic = "force-dynamic";
 
@@ -139,6 +139,8 @@ export async function POST(req: Request) {
       verified_email_token,
       owner_password,
       staff_password,
+      parent_slug,
+      branch_label,
     } = body;
 
     if (!name || !slug) {
@@ -234,6 +236,27 @@ export async function POST(req: Request) {
         ? rawShortSub
         : null;
 
+    // Resolve optional parent_library_id if creating an additional branch
+    let resolvedParentId: string | null = null;
+    if (typeof parent_slug === "string" && parent_slug.trim()) {
+      const cleanParent = parent_slug.trim().toLowerCase();
+      const parentLookup = await supabase
+        .from("libraries")
+        .select("id, parent_library_id")
+        .eq("slug", cleanParent)
+        .maybeSingle();
+      if (parentLookup.data?.id) {
+        resolvedParentId = parentLookup.data.parent_library_id || parentLookup.data.id;
+      } else if (parentLookup.error?.code === "42703") {
+        const basicParent = await supabase
+          .from("libraries")
+          .select("id")
+          .eq("slug", cleanParent)
+          .maybeSingle();
+        resolvedParentId = basicParent.data?.id || null;
+      }
+    }
+
     // 1. Insert into libraries
     const libInsertPayload: Record<string, any> = {
       name,
@@ -241,7 +264,9 @@ export async function POST(req: Request) {
       city: city || "Dehradun",
       phone: phone || null,
       address: address || null,
-      monthly_fee: Number(monthly_fee) || monthlyFeeForSeats(Number(total_seats)),
+      monthly_fee:
+        Number(monthly_fee) ||
+        (resolvedParentId ? BRANCH_MONTHLY_FEE : monthlyFeeForSeats(Number(total_seats))),
       upi_id: upi_id || null,
       upi_name: upi_name || name,
       subscription_status: "trial",
@@ -253,6 +278,12 @@ export async function POST(req: Request) {
     }
     if (effectiveOwnerEmail) {
       libInsertPayload.owner_email = effectiveOwnerEmail;
+    }
+    if (resolvedParentId) {
+      libInsertPayload.parent_library_id = resolvedParentId;
+    }
+    if (typeof branch_label === "string" && branch_label.trim()) {
+      libInsertPayload.branch_label = branch_label.trim();
     }
 
     let { data: newLib, error: libErr } = await supabase
@@ -267,9 +298,15 @@ export async function POST(req: Request) {
       (libErr.code === "42703" ||
         libErr.code === "23505" ||
         libErr.message?.includes("owner_email") ||
-        libErr.message?.includes("subdomain"))
+        libErr.message?.includes("subdomain") ||
+        libErr.message?.includes("parent_library_id") ||
+        libErr.message?.includes("branch_label"))
     ) {
       if (libErr.message?.includes("owner_email")) delete libInsertPayload.owner_email;
+      if (libErr.message?.includes("parent_library_id") || libErr.code === "42703") {
+        delete libInsertPayload.parent_library_id;
+        delete libInsertPayload.branch_label;
+      }
       if (libErr.message?.includes("subdomain") || libErr.code === "23505") {
         delete libInsertPayload.subdomain;
       }

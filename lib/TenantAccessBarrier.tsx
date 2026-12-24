@@ -182,11 +182,12 @@ export default function TenantAccessBarrier({
     reader.readAsDataURL(file);
   };
 
-  // Submit Payment Screenshot
+  // Submit Payment Confirmation (No screenshot required)
   const handleSubmitPayment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!screenshotData) {
-      setSubmitError("Please attach a screenshot of your payment receipt.");
+    const cleanUtr = utrNumber.trim();
+    if (cleanUtr.length < 4) {
+      setSubmitError("Please enter your UPI Transaction / UTR Reference ID.");
       return;
     }
 
@@ -203,14 +204,14 @@ export default function TenantAccessBarrier({
           library_name: library.name,
           amount: payAmount,
           plan_name: planName,
-          screenshot_url: screenshotData,
-          utr_number: utrNumber.trim() || null,
+          screenshot_url: null,
+          utr_number: cleanUtr,
           notes: notes.trim() || null,
         }),
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to submit payment screenshot.");
+      if (!res.ok) throw new Error(data.error || "Failed to submit payment confirmation.");
 
       setSubmitSuccess(true);
       setShowUploadForm(false);
@@ -628,79 +629,28 @@ export default function TenantAccessBarrier({
               </div>
             </div>
 
-            {/* Step 3: Screenshot Upload Box */}
+            {/* Step 3: Payment Confirmation (Notifies SuperAdmin) */}
             <form onSubmit={handleSubmitPayment} className="space-y-4">
               <span className="text-[11px] font-black uppercase tracking-wider text-text-muted">
-                Step 3: Attach Payment Screenshot
+                Step 3: Confirm Payment (No Screenshot Needed)
               </span>
 
-              {/* Upload Dropzone / Preview */}
-              <div className="border-2 border-dashed border-panel-border hover:border-rose-500/50 rounded-2xl p-5 text-center transition bg-card-bg">
-                {screenshotData ? (
-                  <div className="space-y-3 animate-in fade-in">
-                    <div className="relative inline-block mx-auto group">
-                      <img
-                        src={screenshotData}
-                        alt="Payment Screenshot Preview"
-                        className="max-h-56 max-w-full rounded-xl border border-panel-border shadow-md object-contain mx-auto"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setScreenshotData(null);
-                          setScreenshotSizeKb(null);
-                        }}
-                        className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-rose-600 text-white font-bold flex items-center justify-center text-xs shadow-md hover:scale-105 transition cursor-pointer"
-                        title="Remove screenshot"
-                      >
-                        ✕
-                      </button>
-                    </div>
-                    <div className="flex items-center justify-center gap-2 text-xs text-text-muted">
-                      <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                        ✓ Screenshot ready for verification
-                      </span>
-                      {screenshotSizeKb && (
-                        <span>({screenshotSizeKb} KB compressed)</span>
-                      )}
-                    </div>
-                  </div>
-                ) : (
-                  <label className="flex flex-col items-center justify-center gap-2.5 cursor-pointer py-4">
-                    <div className="w-12 h-12 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center text-2xl">
-                      📸
-                    </div>
-                    <div className="space-y-0.5">
-                      <p className="font-bold text-text-main text-xs sm:text-sm">
-                        {uploadingImage ? "Processing image..." : "Upload Payment Screenshot"}
-                      </p>
-                      <p className="text-[11px] text-text-muted">
-                        Select screenshot from gallery or camera (PNG, JPG, WebP)
-                      </p>
-                    </div>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleFileChange}
-                      disabled={uploadingImage}
-                      className="hidden"
-                    />
-                  </label>
-                )}
-              </div>
+              <p className="text-xs text-text-muted leading-relaxed">
+                After paying <strong className="text-foreground">₹{payAmount}</strong> via UPI, enter your 12-digit UTR / Transaction ID below. SuperAdmin will be notified immediately with your exact payment amount.
+              </p>
 
-              {/* Optional UTR & Notes */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <input
                   type="text"
-                  placeholder="12-Digit UPI Ref / UTR No. (Optional)"
+                  required
+                  placeholder="12-Digit UPI Ref / UTR No. *"
                   value={utrNumber}
                   onChange={(e) => setUtrNumber(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-card-bg border border-panel-border text-xs outline-none focus:border-rose-500 font-mono"
                 />
                 <input
                   type="text"
-                  placeholder="Sender Name or Remarks (Optional)"
+                  placeholder="Sender Name or App (e.g. GPay)"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-card-bg border border-panel-border text-xs outline-none focus:border-rose-500"
@@ -713,16 +663,15 @@ export default function TenantAccessBarrier({
                 </div>
               )}
 
-              {/* Submit Button */}
               <button
                 type="submit"
-                disabled={submittingPayment || uploadingImage || !screenshotData}
+                disabled={submittingPayment || utrNumber.trim().length < 4}
                 className="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-rose-600 to-rose-500 hover:from-rose-500 hover:to-rose-400 text-white font-black text-sm shadow-lg shadow-rose-600/20 transition active:scale-95 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <span>{submittingPayment ? "⏳" : "📤"}</span>
+                <span>{submittingPayment ? "⏳" : "✅"}</span>
                 {submittingPayment
-                  ? "Submitting Payment Proof..."
-                  : `Submit Payment Screenshot (₹${payAmount})`}
+                  ? "Notifying SuperAdmin..."
+                  : `I Have Paid ₹${payAmount} — Confirm Payment`}
               </button>
             </form>
           </div>
