@@ -531,25 +531,25 @@ export default function TenantAccessBarrier({
                 <button
                   type="button"
                   onClick={() => setSelectedPlan("branch")}
-                  className={`sm:col-span-2 p-4 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between gap-3 ${
+                  className={`sm:col-span-2 px-3.5 py-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-3 ${
                     selectedPlan === "branch"
-                      ? "border-emerald-500 bg-emerald-500/10 shadow-md ring-2 ring-emerald-500/20"
+                      ? "border-emerald-500 bg-emerald-500/10 shadow-sm ring-1 ring-emerald-500/20"
                       : "border-panel-border bg-card-bg hover:border-neutral-400 dark:hover:border-neutral-600"
                   }`}
                 >
-                  <div>
-                    <div className="font-black text-sm text-text-main flex items-center gap-1.5">
-                      <span>🏢</span> Multi-Branch Add-On (2nd+ Branch)
-                    </div>
-                    <p className="text-[11px] text-text-muted mt-0.5">
-                      ₹{BRANCH_MONTHLY_FEE} per additional branch under the same owner
-                    </p>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-black text-xs text-text-main truncate">
+                      🏢 Multi-Branch Add-On
+                    </span>
+                    <span className="text-[11px] text-text-muted hidden sm:inline truncate">
+                      • 2nd+ branch of same owner
+                    </span>
                   </div>
                   <div className="flex items-baseline gap-1 shrink-0">
-                    <span className="text-2xl font-black font-mono text-emerald-600 dark:text-emerald-400">
+                    <span className="text-base font-black font-mono text-emerald-600 dark:text-emerald-400">
                       ₹{BRANCH_MONTHLY_FEE}
                     </span>
-                    <span className="text-xs text-text-muted font-semibold">/ mo</span>
+                    <span className="text-[11px] text-text-muted font-semibold">/ mo</span>
                   </div>
                 </button>
               </div>

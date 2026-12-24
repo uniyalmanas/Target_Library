@@ -452,18 +452,18 @@ export default function SubscriptionPaymentModal({
                 <button
                   type="button"
                   onClick={() => setSelectedPlan("branch")}
-                  className={`sm:col-span-2 p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                  className={`sm:col-span-2 px-3 py-2 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2 ${
                     selectedPlan === "branch"
                       ? "border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500/30"
                       : "border-panel-border bg-card-bg hover:border-neutral-400"
                   }`}
                 >
-                  <div>
-                    <span className="font-extrabold text-foreground">🏢 Multi-Branch Add-On</span>
-                    <div className="text-[10px] text-text-muted">₹{BRANCH_MONTHLY_FEE} per extra branch</div>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-extrabold text-xs text-foreground truncate">🏢 Multi-Branch Add-On</span>
+                    <span className="text-[10px] text-text-muted hidden sm:inline">• 2nd+ branch</span>
                   </div>
                   <div className="flex items-baseline gap-1 shrink-0">
-                    <span className="text-xl font-black font-mono text-emerald-600 dark:text-emerald-400">
+                    <span className="text-sm font-black font-mono text-emerald-600 dark:text-emerald-400">
                       ₹{BRANCH_MONTHLY_FEE}
                     </span>
                     <span className="text-[10px] text-text-muted">/ mo</span>

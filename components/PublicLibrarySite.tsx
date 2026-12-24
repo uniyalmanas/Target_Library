@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ShiftConfig, WebsiteConfig, WebsiteTemplateId } from "@/lib/types";
 import { formatShiftTiming } from "@/lib/shifts";
+import { triggerPWAInstall } from "@/lib/PWAInstallPrompt";
 import type { PublicLibraryReview } from "@/lib/reviews";
 import type { BranchSummary } from "@/lib/branches";
 
@@ -574,14 +575,34 @@ export default function PublicLibrarySite({
             </nav>
           )}
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {!forceMobile && (
-              <Link
-                href={studentHref}
-                className={`hidden sm:inline-flex px-3.5 py-2 rounded-xl text-xs font-semibold transition ${theme.secondaryBtn}`}
-              >
-                Student Portal
-              </Link>
+              <>
+                <button
+                  type="button"
+                  onClick={() => triggerPWAInstall()}
+                  className={`hidden lg:inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${theme.secondaryBtn}`}
+                  title={`Install ${library.name} App`}
+                >
+                  <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+                    <path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+                  </svg>
+                  <span>App</span>
+                </button>
+                <Link
+                  href={deskHref}
+                  className={`hidden md:inline-flex px-3 py-2 rounded-xl text-xs font-semibold transition ${theme.secondaryBtn}`}
+                  title="Librarian & Owner Desk Login"
+                >
+                  Librarian Login
+                </Link>
+                <Link
+                  href={studentHref}
+                  className={`hidden sm:inline-flex px-3 py-2 rounded-xl text-xs font-semibold transition ${theme.secondaryBtn}`}
+                >
+                  Student Portal
+                </Link>
+              </>
             )}
             <Link
               href={joinHref}
@@ -638,19 +659,29 @@ export default function PublicLibrarySite({
             <a href="#location" onClick={() => setMobileMenuOpen(false)} className={`block py-2 px-3 rounded-xl ${theme.heading} hover:bg-black/5`}>
               📍 Location &amp; Directions
             </a>
-            <div className="pt-2 mt-2 border-t border-black/5 grid grid-cols-2 gap-2">
+            <div className="pt-2 mt-2 border-t border-black/5 grid grid-cols-3 gap-1.5">
               <Link
                 href={studentHref}
-                className={`py-2.5 px-3 rounded-xl text-center font-bold ${theme.secondaryBtn}`}
+                className={`py-2.5 px-2 rounded-xl text-center font-bold ${theme.secondaryBtn}`}
               >
-                Student Portal
+                Student
               </Link>
               <Link
                 href={deskHref}
-                className={`py-2.5 px-3 rounded-xl text-center font-bold ${theme.secondaryBtn}`}
+                className={`py-2.5 px-2 rounded-xl text-center font-bold ${theme.secondaryBtn}`}
               >
-                Staff Login
+                Librarian
               </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  triggerPWAInstall();
+                }}
+                className={`py-2.5 px-2 rounded-xl text-center font-bold cursor-pointer ${theme.secondaryBtn}`}
+              >
+                Get App
+              </button>
             </div>
           </nav>
         )}
