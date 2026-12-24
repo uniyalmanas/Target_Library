@@ -5,6 +5,7 @@ import { getLibraryBySlug } from "@/lib/tenant";
 import { sortShiftsChronologically } from "@/lib/shifts";
 import { checkSharedRateLimit, recordSharedFailedAttempt, getClientIp } from "@/lib/rateLimit";
 import { isValidReceiptPassToken } from "@/lib/receiptAccess";
+import { getStudentSession } from "@/lib/studentAuth";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -135,12 +136,17 @@ export async function GET(
     const auth = requireStaff(req, library?.slug || undefined);
     const hasPassToken =
       !!library?.slug && isValidReceiptPassToken(passToken, receiptNo, library.slug);
+    const studentSession = library?.slug ? getStudentSession(req, library.slug) : null;
+    const isOwnerStudent =
+      Boolean(studentSession) &&
+      studentSession?.libraryId === libId &&
+      Number(studentSession?.studentId) === Number((receipt as { student_id?: number | null }).student_id);
 
     if (slug && library?.slug && slug.toLowerCase() !== library.slug.toLowerCase()) {
       return NextResponse.json({ error: "Receipt not found" }, { status: 404 });
     }
 
-    const limited = !auth.authorized && !hasPassToken;
+    const limited = !auth.authorized && !hasPassToken && !isOwnerStudent;
     if (!auth.authorized) {
       const ip = getClientIp(req);
       const rateKey = `receipt_view:${ip}`;
