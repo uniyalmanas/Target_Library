@@ -7,7 +7,12 @@ import { LibraryAccessInfo } from "./tenant";
 import LibraryLogo from "./LibraryLogo";
 import { generateUpiIntentUrl, generateUpiQrCodeUrl } from "./upi";
 import { PLATFORM_UPI_ID, PLATFORM_UPI_NAME, PLATFORM_SUPPORT_PHONE } from "./platformConfig";
-import { monthlyFeeForSeats, STARTER_MONTHLY_FEE, STARTER_SEAT_LIMIT } from "./pricing";
+import {
+  BRANCH_MONTHLY_FEE,
+  STANDARD_MONTHLY_FEE,
+  STARTER_MONTHLY_FEE,
+  STARTER_SEAT_LIMIT,
+} from "./pricing";
 
 interface TenantAccessBarrierProps {
   library: Library;
@@ -31,27 +36,25 @@ export default function TenantAccessBarrier({
   const [saasPayeeName, setSaasPayeeName] = useState(PLATFORM_UPI_NAME);
   const [saasPhone, setSaasPhone] = useState(PLATFORM_SUPPORT_PHONE);
 
-  // Plan Selection State: Up to 100 seats = ₹299/mo, 100+ seats = ₹599/mo
+  // Plan Selection State: <= 100 seats = ₹299/mo, Standard (unlimited) = ₹599/mo, Multi-Branch = ₹299/mo
   const totalSeats = (library as any).library_settings?.total_seats || 60;
-  const seatPlanRate = Math.max(STARTER_MONTHLY_FEE, totalSeats * 6);
-  const flatPlanRate = monthlyFeeForSeats(Number(totalSeats));
-  const branchBundleRate = 199;
+  const isStarterEligible = Number(totalSeats) <= STARTER_SEAT_LIMIT;
 
-  const [selectedPlan, setSelectedPlan] = useState<"flat" | "seat" | "branch">("flat");
+  const [selectedPlan, setSelectedPlan] = useState<"starter" | "standard" | "branch">(
+    isStarterEligible ? "starter" : "standard"
+  );
   const payAmount =
-    selectedPlan === "flat"
-      ? flatPlanRate
+    selectedPlan === "starter"
+      ? STARTER_MONTHLY_FEE
       : selectedPlan === "branch"
-      ? branchBundleRate
-      : seatPlanRate;
+      ? BRANCH_MONTHLY_FEE
+      : STANDARD_MONTHLY_FEE;
   const planName =
-    selectedPlan === "flat"
-      ? totalSeats <= STARTER_SEAT_LIMIT
-        ? `Starter Monthly (Up to ${STARTER_SEAT_LIMIT} seats • ₹${STARTER_MONTHLY_FEE})`
-        : "Growth Pro Monthly (100+ seats • ₹599)"
+    selectedPlan === "starter"
+      ? `Starter Library (Up to ${STARTER_SEAT_LIMIT} seats • ₹${STARTER_MONTHLY_FEE}/mo)`
       : selectedPlan === "branch"
-      ? "Multi-Branch Add-On (Extra Branch • ₹199)"
-      : `Pay-As-You-Grow (₹6 × ${totalSeats} seats = ₹${seatPlanRate})`;
+      ? `Multi-Branch Add-On (Extra Branch • ₹${BRANCH_MONTHLY_FEE}/mo)`
+      : `Standard Pro (Unlimited seats • ₹${STANDARD_MONTHLY_FEE}/mo)`;
 
   // Screenshot Upload State
   const [screenshotData, setScreenshotData] = useState<string | null>(null);
@@ -462,9 +465,9 @@ export default function TenantAccessBarrier({
                 {/* Option 1: Flat Pro */}
                 <button
                   type="button"
-                  onClick={() => setSelectedPlan("flat")}
+                  onClick={() => setSelectedPlan("starter")}
                   className={`p-4 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-3 ${
-                    selectedPlan === "flat"
+                    selectedPlan === "starter"
                       ? "border-rose-500 bg-rose-500/10 shadow-md ring-2 ring-rose-500/20"
                       : "border-panel-border bg-card-bg hover:border-neutral-400 dark:hover:border-neutral-600"
                   }`}
@@ -472,30 +475,30 @@ export default function TenantAccessBarrier({
                   <div className="flex justify-between items-start">
                     <div>
                       <div className="font-black text-sm text-text-main flex items-center gap-1.5">
-                        <span>🚀</span> Flat Monthly Pro
+                        <span>🌱</span> Starter Library
                       </div>
                       <p className="text-[11px] text-text-muted mt-0.5">
-                        Unlimited seats up to 500
+                        Up to {STARTER_SEAT_LIMIT} seats
                       </p>
                     </div>
-                    {selectedPlan === "flat" && (
+                    {selectedPlan === "starter" && (
                       <span className="w-5 h-5 rounded-full bg-rose-600 text-white text-xs flex items-center justify-center font-bold">
                         ✓
                       </span>
                     )}
                   </div>
                   <div className="flex items-baseline gap-1">
-                    <span className="text-2xl font-black font-mono text-foreground">₹{flatPlanRate}</span>
+                    <span className="text-2xl font-black font-mono text-foreground">₹{STARTER_MONTHLY_FEE}</span>
                     <span className="text-xs text-text-muted font-semibold">/ month</span>
                   </div>
                 </button>
 
-                {/* Option 2: Pay Per Seat */}
+                {/* Option 2: Standard Pro */}
                 <button
                   type="button"
-                  onClick={() => setSelectedPlan("seat")}
+                  onClick={() => setSelectedPlan("standard")}
                   className={`p-4 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-3 ${
-                    selectedPlan === "seat"
+                    selectedPlan === "standard"
                       ? "border-rose-500 bg-rose-500/10 shadow-md ring-2 ring-rose-500/20"
                       : "border-panel-border bg-card-bg hover:border-neutral-400 dark:hover:border-neutral-600"
                   }`}
@@ -503,20 +506,20 @@ export default function TenantAccessBarrier({
                   <div className="flex justify-between items-start">
                     <div>
                       <div className="font-black text-sm text-text-main flex items-center gap-1.5">
-                        <span>🌱</span> Pay-As-You-Grow
+                        <span>🚀</span> Standard Pro
                       </div>
                       <p className="text-[11px] text-text-muted mt-0.5">
-                        ₹6/seat/month ({totalSeats} total seats)
+                        Unlimited seats up to 500+
                       </p>
                     </div>
-                    {selectedPlan === "seat" && (
+                    {selectedPlan === "standard" && (
                       <span className="w-5 h-5 rounded-full bg-rose-600 text-white text-xs flex items-center justify-center font-bold">
                         ✓
                       </span>
                     )}
                   </div>
                   <div className="flex items-baseline gap-1">
-                    <span className="text-2xl font-black font-mono text-foreground">₹{seatPlanRate}</span>
+                    <span className="text-2xl font-black font-mono text-foreground">₹{STANDARD_MONTHLY_FEE}</span>
                     <span className="text-xs text-text-muted font-semibold">/ month</span>
                   </div>
                 </button>
@@ -533,15 +536,15 @@ export default function TenantAccessBarrier({
                 >
                   <div>
                     <div className="font-black text-sm text-text-main flex items-center gap-1.5">
-                      <span>🏢</span> Multi-Branch Bundle (2nd+ Branch)
+                      <span>🏢</span> Multi-Branch Add-On (2nd+ Branch)
                     </div>
                     <p className="text-[11px] text-text-muted mt-0.5">
-                      66% off when renewing an additional branch under the same owner
+                      ₹{BRANCH_MONTHLY_FEE} per additional branch under the same owner
                     </p>
                   </div>
                   <div className="flex items-baseline gap-1 shrink-0">
                     <span className="text-2xl font-black font-mono text-emerald-600 dark:text-emerald-400">
-                      ₹{branchBundleRate}
+                      ₹{BRANCH_MONTHLY_FEE}
                     </span>
                     <span className="text-xs text-text-muted font-semibold">/ mo</span>
                   </div>

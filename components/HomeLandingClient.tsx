@@ -995,7 +995,7 @@ export default function SaaSMarketingLandingPage() {
           <div className="pricing-subgrid bg-card-bg border border-panel-border rounded-[28px] p-7 gap-y-6 shadow-xs">
             <div>
               <h3 className="font-black text-lg text-foreground">Starter Library</h3>
-              <p className="text-xs text-text-muted mt-1">Up to 100 seats • Full desk &amp; portal.</p>
+              <p className="text-xs text-text-muted mt-1">100 seats or below • Full desk &amp; portal.</p>
             </div>
             <div className="flex items-baseline gap-1.5">
               <span className="text-4xl font-black font-mono tabular-nums tracking-tight">₹299</span>
@@ -1015,14 +1015,14 @@ export default function SaaSMarketingLandingPage() {
             </Link>
           </div>
 
-          {/* Growth Pro */}
+          {/* Standard Pro */}
           <div className="pricing-subgrid bg-slate-950 text-white border-2 border-rose-500/70 rounded-[28px] p-7 gap-y-6 shadow-xl relative">
             <div>
               <span className="inline-block mb-2 px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black uppercase tracking-wider">
-                Most Popular
+                Standard Plan
               </span>
-              <h3 className="font-black text-lg text-white">Growth Pro</h3>
-              <p className="text-xs text-slate-300 mt-1">For large libraries with 100+ seats.</p>
+              <h3 className="font-black text-lg text-white">Standard Pro</h3>
+              <p className="text-xs text-slate-300 mt-1">Unlimited seats for any study library.</p>
             </div>
             <div className="flex items-baseline gap-1.5">
               <span className="text-4xl font-black font-mono tabular-nums tracking-tight text-white">₹599</span>
@@ -1046,13 +1046,13 @@ export default function SaaSMarketingLandingPage() {
           <div className="pricing-subgrid bg-card-bg border border-emerald-500/35 rounded-[28px] p-7 gap-y-6 shadow-xs">
             <div>
               <span className="inline-block mb-2 px-2.5 py-0.5 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 text-[10px] font-black uppercase tracking-wider">
-                66% Off Add-On
+                50% Off Add-On
               </span>
               <h3 className="font-black text-lg text-foreground">Multi-Branch</h3>
               <p className="text-xs text-text-muted mt-1">For 2nd, 3rd+ branches of one owner.</p>
             </div>
             <div className="flex items-baseline gap-1.5">
-              <span className="text-4xl font-black font-mono tabular-nums tracking-tight">+₹199</span>
+              <span className="text-4xl font-black font-mono tabular-nums tracking-tight">+₹299</span>
               <span className="text-xs text-text-muted font-semibold">/ branch / mo</span>
             </div>
             <ul className="space-y-3 text-sm text-foreground/90 font-medium">

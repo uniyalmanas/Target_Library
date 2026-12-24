@@ -4,7 +4,12 @@ import { useState, useEffect } from "react";
 import { Library, SubscriptionRequest } from "./types";
 import LibraryLogo from "./LibraryLogo";
 import { generateUpiIntentUrl, generateUpiQrCodeUrl } from "./upi";
-import { monthlyFeeForSeats, STARTER_MONTHLY_FEE, STARTER_SEAT_LIMIT } from "./pricing";
+import {
+  BRANCH_MONTHLY_FEE,
+  STANDARD_MONTHLY_FEE,
+  STARTER_MONTHLY_FEE,
+  STARTER_SEAT_LIMIT,
+} from "./pricing";
 import { PLATFORM_UPI_ID, PLATFORM_UPI_NAME, PLATFORM_SUPPORT_PHONE } from "./platformConfig";
 
 interface SubscriptionPaymentModalProps {
@@ -25,27 +30,25 @@ export default function SubscriptionPaymentModal({
   const [saasPayeeName, setSaasPayeeName] = useState(PLATFORM_UPI_NAME);
   const [saasPhone, setSaasPhone] = useState(PLATFORM_SUPPORT_PHONE);
 
-  // Plan Selection State: Up to 100 seats = ₹299/mo, 100+ seats = ₹599/mo
+  // Plan Selection State: <= 100 seats = ₹299/mo, Standard (unlimited) = ₹599/mo, Multi-Branch = ₹299/mo
   const totalSeats = (library as any).library_settings?.total_seats || 60;
-  const seatPlanRate = Math.max(STARTER_MONTHLY_FEE, totalSeats * 6);
-  const flatPlanRate = monthlyFeeForSeats(Number(totalSeats));
-  const branchBundleRate = 199;
+  const isStarterEligible = Number(totalSeats) <= STARTER_SEAT_LIMIT;
 
-  const [selectedPlan, setSelectedPlan] = useState<"flat" | "seat" | "branch">("flat");
+  const [selectedPlan, setSelectedPlan] = useState<"starter" | "standard" | "branch">(
+    isStarterEligible ? "starter" : "standard"
+  );
   const payAmount =
-    selectedPlan === "flat"
-      ? flatPlanRate
+    selectedPlan === "starter"
+      ? STARTER_MONTHLY_FEE
       : selectedPlan === "branch"
-      ? branchBundleRate
-      : seatPlanRate;
+      ? BRANCH_MONTHLY_FEE
+      : STANDARD_MONTHLY_FEE;
   const planName =
-    selectedPlan === "flat"
-      ? totalSeats <= STARTER_SEAT_LIMIT
-        ? `Starter Monthly (Up to ${STARTER_SEAT_LIMIT} seats • ₹${STARTER_MONTHLY_FEE})`
-        : "Growth Pro Monthly (100+ seats • ₹599)"
+    selectedPlan === "starter"
+      ? `Starter Library (Up to ${STARTER_SEAT_LIMIT} seats • ₹${STARTER_MONTHLY_FEE}/mo)`
       : selectedPlan === "branch"
-      ? "Multi-Branch Add-On (Extra Branch • ₹199)"
-      : `Pay-As-You-Grow (₹6 × ${totalSeats} seats = ₹${seatPlanRate})`;
+      ? `Multi-Branch Add-On (Extra Branch • ₹${BRANCH_MONTHLY_FEE}/mo)`
+      : `Standard Pro (Unlimited seats • ₹${STANDARD_MONTHLY_FEE}/mo)`;
 
   // Screenshot Upload State
   const [screenshotData, setScreenshotData] = useState<string | null>(null);
@@ -405,39 +408,39 @@ export default function SubscriptionPaymentModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <button
                   type="button"
-                  onClick={() => setSelectedPlan("flat")}
+                  onClick={() => setSelectedPlan("starter")}
                   className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
-                    selectedPlan === "flat"
+                    selectedPlan === "starter"
                       ? "border-rose-500 bg-rose-500/10 ring-1 ring-rose-500/30"
                       : "border-panel-border bg-card-bg hover:border-neutral-400"
                   }`}
                 >
                   <div className="flex justify-between items-center">
-                    <span className="font-extrabold text-foreground">🚀 Flat Monthly Pro</span>
-                    {selectedPlan === "flat" && <span className="text-rose-600 font-bold">✓</span>}
+                    <span className="font-extrabold text-foreground">🌱 Starter (≤ {STARTER_SEAT_LIMIT} Seats)</span>
+                    {selectedPlan === "starter" && <span className="text-rose-600 font-bold">✓</span>}
                   </div>
                   <div className="flex items-baseline gap-1">
-                    <span className="text-xl font-black font-mono">₹{flatPlanRate}</span>
+                    <span className="text-xl font-black font-mono">₹{STARTER_MONTHLY_FEE}</span>
                     <span className="text-[10px] text-text-muted">/ month</span>
                   </div>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => setSelectedPlan("seat")}
+                  onClick={() => setSelectedPlan("standard")}
                   className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
-                    selectedPlan === "seat"
+                    selectedPlan === "standard"
                       ? "border-rose-500 bg-rose-500/10 ring-1 ring-rose-500/30"
                       : "border-panel-border bg-card-bg hover:border-neutral-400"
                   }`}
                 >
                   <div className="flex justify-between items-center">
-                    <span className="font-extrabold text-foreground">🌱 Pay-As-You-Grow</span>
-                    {selectedPlan === "seat" && <span className="text-rose-600 font-bold">✓</span>}
+                    <span className="font-extrabold text-foreground">🚀 Standard Pro</span>
+                    {selectedPlan === "standard" && <span className="text-rose-600 font-bold">✓</span>}
                   </div>
                   <div className="flex items-baseline gap-1">
-                    <span className="text-xl font-black font-mono">₹{seatPlanRate}</span>
-                    <span className="text-[10px] text-text-muted">/ month ({totalSeats} seats)</span>
+                    <span className="text-xl font-black font-mono">₹{STANDARD_MONTHLY_FEE}</span>
+                    <span className="text-[10px] text-text-muted">/ month (unlimited seats)</span>
                   </div>
                 </button>
 
@@ -452,11 +455,11 @@ export default function SubscriptionPaymentModal({
                 >
                   <div>
                     <span className="font-extrabold text-foreground">🏢 Multi-Branch Add-On</span>
-                    <div className="text-[10px] text-text-muted">2nd+ branch bundle discount</div>
+                    <div className="text-[10px] text-text-muted">₹{BRANCH_MONTHLY_FEE} per extra branch</div>
                   </div>
                   <div className="flex items-baseline gap-1 shrink-0">
                     <span className="text-xl font-black font-mono text-emerald-600 dark:text-emerald-400">
-                      ₹{branchBundleRate}
+                      ₹{BRANCH_MONTHLY_FEE}
                     </span>
                     <span className="text-[10px] text-text-muted">/ mo</span>
                   </div>

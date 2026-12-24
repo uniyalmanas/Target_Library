@@ -101,9 +101,20 @@ function SignupContent() {
     let active = true;
     async function checkGoogleSession() {
       try {
-        if (typeof window !== "undefined" && window.location.hash.includes("access_token")) {
-          const hashParams = new URLSearchParams(window.location.hash.substring(1));
-          const directToken = hashParams.get("access_token");
+        if (typeof window !== "undefined") {
+          const queryParams = new URLSearchParams(window.location.search);
+          const hashParams = window.location.hash.length > 1
+            ? new URLSearchParams(window.location.hash.substring(1))
+            : null;
+          const oauthError =
+            queryParams.get("error_description") ||
+            queryParams.get("error") ||
+            hashParams?.get("error_description") ||
+            hashParams?.get("error");
+          if (oauthError && active) {
+            setErrorMessage(`Google sign-in failed: ${oauthError}`);
+          }
+          const directToken = hashParams?.get("access_token");
           if (directToken) {
             const { data: userRes } = await supabase.auth.getUser(directToken);
             if (active && userRes?.user?.email) {
@@ -217,7 +228,17 @@ function SignupContent() {
         body: JSON.stringify({ email: cleanEmail, purpose: "signup" }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to send OTP");
+      if (!res.ok) {
+        if (res.status === 503 || data.emailConfigured === false) {
+          setEmailOtpFeedback({
+            type: "error",
+            message:
+              "Email OTP is not enabled on the server yet. Use 'Continue with Google' above, or keep your Gmail here and set an Owner Password below — your Gmail will still be saved.",
+          });
+          return;
+        }
+        throw new Error(data.error || "Failed to send OTP");
+      }
       setEmailOtpChallengeToken(data.otpChallengeToken);
       setEmailOtpCode("");
       setEmailOtpFeedback({

@@ -206,7 +206,7 @@ export default function LibraryManagementAppPage() {
             Launch your library on KaroPadhai in 3 minutes
           </h2>
           <p className="text-sm text-slate-300 max-w-xl mx-auto">
-            Plans start at ₹299/month (up to 100 seats) and ₹599/month (unlimited seats) after a 21-day free trial. No credit card required.
+            Plans are ₹299/month (100 seats or below), ₹599/month standard (unlimited seats), and ₹299/month per extra branch after a 21-day free trial. No credit card required.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
             <Link href="/signup" className="px-7 py-3.5 rounded-full bg-white text-slate-950 font-bold text-sm hover:bg-slate-100 transition">

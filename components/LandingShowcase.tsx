@@ -26,7 +26,7 @@ const FAQS = [
   },
   {
     q: "What happens after the 21-day free trial?",
-    a: "No credit card is required to start. After 21 days, you can pick Starter (₹299/mo up to 100 seats) or Growth Pro (₹599/mo unlimited seats). Your data stays safe even if you pause.",
+    a: "No credit card is required to start. After 21 days, it is ₹299/month for 100 seats or below, ₹599/month standard for unlimited seats, and ₹299/month per extra branch. Your data stays safe even if you pause.",
   },
   {
     q: "Does it work on both reception laptops and mobile phones?",
@@ -34,7 +34,7 @@ const FAQS = [
   },
   {
     q: "What if I own 2 or more library branches?",
-    a: "Each extra branch gets its own isolated desk, staff logins, UPI ledger, and public website for just +₹199/month, while you can oversee all branches cleanly.",
+    a: "Each extra branch gets its own isolated desk, staff logins, UPI ledger, and public website for just +₹299/month, while you can oversee all branches cleanly.",
   },
 ];
 
