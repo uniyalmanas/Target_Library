@@ -1124,16 +1124,21 @@ export default function PublicLibrarySite({
                 {branches.map((branch) => {
                   const isCurrent = branch.slug === library.slug;
                   const isMain = rootBranchId ? branch.id === rootBranchId : false;
+                  const mainBranch = branches.find((b) => b.id === rootBranchId) || branches[0];
+                  const mainBrandOrigin =
+                    mainBranch?.subdomain && mainBranch.subdomain.trim()
+                      ? `https://${encodeURIComponent(mainBranch.subdomain.trim())}.karopadhai.com`
+                      : "";
                   const branchPrices = (branch.shifts_config || [])
                     .map((s: any) => Number(s.base_price ?? s.price ?? 0))
                     .filter((n) => Number.isFinite(n) && n > 0);
                   const minBranchFee = branchPrices.length > 0 ? Math.min(...branchPrices) : null;
-                  const branchSiteHref = branch.subdomain
-                    ? `https://${branch.subdomain}.karopadhai.com`
-                    : `/l/${encodeURIComponent(branch.slug)}/site`;
+                  const branchSiteHref = isMain
+                    ? mainBrandOrigin || `/l/${encodeURIComponent(branch.slug)}/site`
+                    : `${mainBrandOrigin}/l/${encodeURIComponent(branch.slug)}/site`;
                   const branchJoinHref = isCurrent
                     ? joinHref
-                    : `/l/${encodeURIComponent(branch.slug)}/join`;
+                    : `${mainBrandOrigin}/l/${encodeURIComponent(branch.slug)}/join`;
 
                   return (
                     <div

@@ -273,7 +273,7 @@ export async function POST(req: Request) {
       trial_ends_at: new Date(Date.now() + 21 * 24 * 60 * 60 * 1000).toISOString(),
       subscription_ends_at: null,
     };
-    if (shortSubdomain) {
+    if (shortSubdomain && !resolvedParentId) {
       libInsertPayload.subdomain = shortSubdomain;
     }
     if (effectiveOwnerEmail) {

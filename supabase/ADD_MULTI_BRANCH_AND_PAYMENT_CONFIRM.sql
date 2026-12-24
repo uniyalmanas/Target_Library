@@ -24,9 +24,9 @@ BEGIN
   END IF;
 END $$;
 
--- 3. Optional: link existing Apex branches together for testing
+-- 3. Optional: link existing Apex branches together under apex.karopadhai.com
 UPDATE libraries
-SET parent_library_id = '5034139c-7961-4246-abbc-db790ad34ae7'
+SET parent_library_id = '5034139c-7961-4246-abbc-db790ad34ae7',
+    subdomain = NULL
 WHERE slug IN ('apex-library-hub', 'apex-branch-2')
-  AND id <> '5034139c-7961-4246-abbc-db790ad34ae7'
-  AND parent_library_id IS NULL;
+  AND id <> '5034139c-7961-4246-abbc-db790ad34ae7';
