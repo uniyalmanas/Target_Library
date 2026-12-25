@@ -156,6 +156,108 @@ export default function PartnersTab() {
         )}
       </div>
 
+      {/* Referred Libraries & 24-Month Tracking */}
+      <div className="bg-card-bg border border-panel-border rounded-2xl p-5 space-y-3">
+        <h3 className="text-sm font-black">Referred Libraries &amp; 24-Month Tracking ({referrals.length})</h3>
+        {referrals.length === 0 ? (
+          <p className="text-xs text-text-muted">No referred libraries recorded yet.</p>
+        ) : (
+          <div className="divide-y divide-panel-border">
+            {referrals.map((r) => {
+              const partner = partners.find((p) => p.id === r.partner_id);
+              return (
+                <div key={r.id} className="py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div>
+                    <p className="font-bold">
+                      {r.library_name}{" "}
+                      <span className="font-mono text-text-muted">({r.library_slug})</span>
+                    </p>
+                    <p className="text-[11px] text-text-muted font-mono">
+                      Partner: {partner?.name || "—"} ({partner?.partner_code || "—"}) •{" "}
+                      {r.first_paid_at
+                        ? `First Paid: ${new Date(r.first_paid_at).toLocaleDateString("en-IN")} → Ends: ${
+                            r.commission_ends_at
+                              ? new Date(r.commission_ends_at).toLocaleDateString("en-IN")
+                              : "—"
+                          }`
+                        : "Awaiting first payment"}
+                    </p>
+                    {r.flag_reason && (
+                      <p className="text-[11px] text-rose-500 mt-0.5">Reason: {r.flag_reason}</p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border border-panel-border">
+                      {r.status}
+                    </span>
+                    {r.status !== "flagged" && (
+                      <button
+                        type="button"
+                        disabled={busyId === r.id}
+                        onClick={() => {
+                          const reason = window.prompt("Optional reason for flagging this referral:") || "Flagged by SuperAdmin";
+                          handleAction(
+                            {
+                              action: "update_referral_status",
+                              referral_id: r.id,
+                              status: "flagged",
+                              flag_reason: reason,
+                            },
+                            r.id
+                          );
+                        }}
+                        className="px-2.5 py-1 rounded-lg border border-amber-500/30 text-amber-600 dark:text-amber-400 text-[11px] font-bold cursor-pointer"
+                      >
+                        Flag
+                      </button>
+                    )}
+                    {r.status !== "cancelled" && (
+                      <button
+                        type="button"
+                        disabled={busyId === r.id}
+                        onClick={() =>
+                          handleAction(
+                            {
+                              action: "update_referral_status",
+                              referral_id: r.id,
+                              status: "cancelled",
+                            },
+                            r.id
+                          )
+                        }
+                        className="px-2.5 py-1 rounded-lg border border-rose-500/30 text-rose-500 text-[11px] font-bold cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    )}
+                    {(r.status === "flagged" || r.status === "cancelled") && (
+                      <button
+                        type="button"
+                        disabled={busyId === r.id}
+                        onClick={() =>
+                          handleAction(
+                            {
+                              action: "update_referral_status",
+                              referral_id: r.id,
+                              status: r.first_paid_at ? "active" : "attributed",
+                              flag_reason: null,
+                            },
+                            r.id
+                          )
+                        }
+                        className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold cursor-pointer"
+                      >
+                        Restore
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
       {/* Monthly Commissions */}
       <div className="bg-card-bg border border-panel-border rounded-2xl p-5 space-y-3">
         <h3 className="text-sm font-black">Monthly Commission Statements ({commissions.length})</h3>
