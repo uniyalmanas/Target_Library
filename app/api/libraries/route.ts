@@ -7,6 +7,7 @@ import { requireSuperAdmin, createSessionToken } from "@/lib/serverAuth";
 import { getClientIp, checkRateLimit } from "@/lib/rateLimit";
 import { verifyVerifiedEmailToken } from "@/lib/otpAuth";
 import { BRANCH_MONTHLY_FEE, monthlyFeeForSeats } from "@/lib/pricing";
+import { attributeLibraryReferral } from "@/lib/partnerServer";
 
 export const dynamic = "force-dynamic";
 
@@ -143,6 +144,7 @@ export async function POST(req: Request) {
       staff_password,
       parent_slug,
       branch_label,
+      referral_code,
     } = body;
 
     if (!name || !slug) {
@@ -392,6 +394,18 @@ export async function POST(req: Request) {
       seat_number: i + 1,
     }));
     await supabase.from("seats").insert(seatRows);
+
+    // 4b. Record Partner Programme referral attribution if a valid referral_code was provided
+    if (typeof referral_code === "string" && referral_code.trim()) {
+      await attributeLibraryReferral({
+        referralCode: referral_code,
+        libraryId: newLib.id,
+        librarySlug: newLib.slug,
+        libraryName: newLib.name,
+        ownerPhone: phone || null,
+        ownerEmail: effectiveOwnerEmail || null,
+      });
+    }
 
     // 5. If Google-verified during onboarding, issue signed HTTP-only Owner session immediately
     if (verifiedGoogleEmail) {

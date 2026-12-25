@@ -11,6 +11,7 @@ import { generateUpiQrCodeUrl } from "@/lib/upi";
 import LibraryLogo from "@/lib/LibraryLogo";
 import ManagePasswordsModal from "@/components/superadmin/ManagePasswordsModal";
 import PlatformUpiModal from "@/components/superadmin/PlatformUpiModal";
+import PartnersTab from "@/components/superadmin/PartnersTab";
 import { supabase } from "@/lib/supabase";
 import { PLATFORM_UPI_ID, PLATFORM_UPI_NAME, PLATFORM_SUPPORT_PHONE } from "@/lib/platformConfig";
 
@@ -1738,6 +1739,20 @@ export default function SuperAdminPage() {
           </div>
         </div>
       )}
+
+      {/* Partner Programme Console */}
+      <div className="mt-8 space-y-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-base font-black tracking-tight">🤝 Karo Padhai Partner Programme</h2>
+            <p className="text-xs text-text-muted">Manage partners, verify active referrals, and mark monthly payouts as paid or reversed.</p>
+          </div>
+          <Link href="/partners" target="_blank" className="text-xs font-bold text-rose-600 dark:text-rose-400 hover:underline">
+            Open Public Portal ↗
+          </Link>
+        </div>
+        <PartnersTab />
+      </div>
 
       {/* Copy Toast Notification */}
       {copyFeedback && (

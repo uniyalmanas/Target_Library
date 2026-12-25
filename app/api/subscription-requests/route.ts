@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { getLibraryBySlug, isDemoSlug } from "@/lib/tenant";
 import { requireSuperAdmin, requireOwner, requireStaff } from "@/lib/serverAuth";
+import { recordPartnerCommissionForPayment } from "@/lib/partnerServer";
 
 export const dynamic = "force-dynamic";
 
@@ -279,6 +280,13 @@ export async function PUT(req: Request) {
         .single();
 
       if (updateReqErr) throw updateReqErr;
+
+      // 5. Record Partner Programme monthly commission if this library was referred
+      await recordPartnerCommissionForPayment({
+        libraryId: lib.id,
+        planAmount: Number(requestRecord.amount || lib.monthly_fee || 0),
+        sourceRequestId: updatedReq?.id || null,
+      });
 
       return NextResponse.json({
         success: true,

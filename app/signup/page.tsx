@@ -14,6 +14,7 @@ function SignupContent() {
   const paramName = searchParams.get("name")?.trim() || "";
   const paramSlug = searchParams.get("slug")?.trim() || "";
   const paramParent = searchParams.get("parent")?.trim() || "";
+  const paramRef = searchParams.get("ref")?.trim().toUpperCase() || "";
 
   // Form States
   const [name, setName] = useState(paramName);
@@ -38,6 +39,7 @@ function SignupContent() {
   const [showOwnerPassword, setShowOwnerPassword] = useState(false);
   const [showStaffPassword, setShowStaffPassword] = useState(false);
   const [ownerEmail, setOwnerEmail] = useState("");
+  const [referralCode, setReferralCode] = useState(paramRef);
   const [googleEmail, setGoogleEmail] = useState<string | null>(null);
   const [googleAccessToken, setGoogleAccessToken] = useState<string | null>(null);
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -329,6 +331,7 @@ function SignupContent() {
           staff_password: staffPassword.trim(),
           monthly_fee: paramParent ? 299 : monthlyFeeForSeats(Number(totalSeats)),
           parent_slug: paramParent || undefined,
+          referral_code: referralCode.trim().toUpperCase() || undefined,
         }),
       });
 
@@ -754,6 +757,24 @@ function SignupContent() {
             <div className="space-y-4">
               <div className="font-extrabold text-xs uppercase tracking-wider text-text-muted flex items-center gap-1.5 pb-2 border-b border-panel-border">
                 <span>🔐</span> 4. Owner vs. Staff Passwords
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider block mb-1">
+                    🤝 Partner / Referral Code (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. KP-MANAS1234"
+                    value={referralCode}
+                    onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                    className="w-full bg-background border border-panel-border rounded-xl px-3.5 py-2 text-xs font-mono uppercase focus:outline-none focus:ring-2 focus:ring-rose-500"
+                  />
+                  <p className="text-[10px] text-text-muted mt-1">
+                    Introduced by a Karo Padhai Partner? Enter their referral code.
+                  </p>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

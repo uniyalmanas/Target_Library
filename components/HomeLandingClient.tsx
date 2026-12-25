@@ -1191,6 +1191,7 @@ export default function SaaSMarketingLandingPage() {
               <ul className="space-y-2.5">
                 <li><Link href="/signup" className="hover:text-foreground transition">Start 21-Day Free Trial</Link></li>
                 <li><Link href="/login" className="hover:text-foreground transition">Client Sign In</Link></li>
+                <li><Link href="/partners" className="hover:text-foreground transition font-bold text-rose-600 dark:text-rose-400">Partner Programme (Earn Monthly)</Link></li>
                 <li><a href="#pricing" className="hover:text-foreground transition">Pricing &amp; UPI Calculator</a></li>
                 <li><a href="#faq" className="hover:text-foreground transition">FAQ</a></li>
               </ul>
