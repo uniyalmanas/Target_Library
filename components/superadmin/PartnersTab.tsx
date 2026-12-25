@@ -23,6 +23,12 @@ interface ReferralRow {
   commission_ends_at: string | null;
   status: string;
   flag_reason: string | null;
+  library_payment?: {
+    subscription_status: string | null;
+    monthly_fee: number | null;
+    trial_ends_at: string | null;
+    subscription_ends_at: string | null;
+  } | null;
 }
 
 interface CommissionRow {
@@ -171,6 +177,19 @@ export default function PartnersTab() {
                     <p className="font-bold">
                       {r.library_name}{" "}
                       <span className="font-mono text-text-muted">({r.library_slug})</span>
+                      {r.library_payment?.subscription_status === "active" ? (
+                        <span className="ml-2 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                          Paid • ₹{r.library_payment.monthly_fee || 0}/mo
+                        </span>
+                      ) : r.library_payment?.subscription_status === "trial" ? (
+                        <span className="ml-2 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                          Free Trial (Not Paid Yet)
+                        </span>
+                      ) : r.library_payment?.subscription_status ? (
+                        <span className="ml-2 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/20">
+                          {r.library_payment.subscription_status}
+                        </span>
+                      ) : null}
                     </p>
                     <p className="text-[11px] text-text-muted font-mono">
                       Partner: {partner?.name || "—"} ({partner?.partner_code || "—"}) •{" "}

@@ -7,7 +7,7 @@ import { requireSuperAdmin, createSessionToken } from "@/lib/serverAuth";
 import { getClientIp, checkRateLimit } from "@/lib/rateLimit";
 import { verifyVerifiedEmailToken } from "@/lib/otpAuth";
 import { BRANCH_MONTHLY_FEE, monthlyFeeForSeats } from "@/lib/pricing";
-import { attributeLibraryReferral } from "@/lib/partnerServer";
+import { attributeLibraryReferral, recordPartnerCommissionForPayment } from "@/lib/partnerServer";
 
 export const dynamic = "force-dynamic";
 
@@ -483,6 +483,14 @@ export async function PUT(req: Request) {
     if (error) {
       console.error("PATCH /api/libraries error:", error);
       return NextResponse.json({ error: "Failed to update library" }, { status: 400 });
+    }
+
+    // If SuperAdmin explicitly marked this library active/paid, record partner commission if referred
+    if (subscription_status === "active" && data && Number(data.monthly_fee || 0) > 0) {
+      await recordPartnerCommissionForPayment({
+        libraryId: data.id,
+        planAmount: Number(data.monthly_fee),
+      });
     }
 
     return NextResponse.json({ success: true, library: data });

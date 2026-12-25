@@ -51,9 +51,46 @@ export async function GET(req: Request) {
           .order("created_at", { ascending: false }),
       ]);
 
+      const rawReferrals = referralsRes.data || [];
+      const libraryIds = Array.from(new Set(rawReferrals.map((r) => r.library_id).filter(Boolean)));
+      let libraryStatusMap: Record<
+        string,
+        {
+          subscription_status: string | null;
+          monthly_fee: number | null;
+          trial_ends_at: string | null;
+          subscription_ends_at: string | null;
+        }
+      > = {};
+
+      if (libraryIds.length > 0) {
+        const { data: libsData } = await supabase
+          .from("libraries")
+          .select("id, subscription_status, monthly_fee, trial_ends_at, subscription_ends_at")
+          .in("id", libraryIds);
+        if (libsData) {
+          libraryStatusMap = Object.fromEntries(
+            libsData.map((l) => [
+              l.id,
+              {
+                subscription_status: l.subscription_status ?? null,
+                monthly_fee: l.monthly_fee ?? null,
+                trial_ends_at: l.trial_ends_at ?? null,
+                subscription_ends_at: l.subscription_ends_at ?? null,
+              },
+            ])
+          );
+        }
+      }
+
+      const enrichedReferrals = rawReferrals.map((r) => ({
+        ...r,
+        library_payment: libraryStatusMap[r.library_id] || null,
+      }));
+
       return NextResponse.json({
         partners: partnersRes.data || [],
-        referrals: referralsRes.data || [],
+        referrals: enrichedReferrals,
         commissions: commissionsRes.data || [],
         current_month: getCurrentBillingMonthIST(),
       });
