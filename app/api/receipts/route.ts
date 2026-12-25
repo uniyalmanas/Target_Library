@@ -592,11 +592,65 @@ export async function POST(req: Request) {
     receiptInsertData.fee_note = String(fee_note).trim();
   }
 
-  let { data: receipt, error: receiptError } = await insertWithSequenceRecovery(
-    "receipts",
-    "receipt_no",
-    receiptInsertData
-  );
+  let receipt: Record<string, unknown> | null = null;
+  let receiptError: { code?: string; message?: string } | null = null;
+
+  // Prefer transactional Postgres RPC with row-level seat lock when deployed
+  try {
+    const rpcRes = await supabase.rpc("book_seat_atomic", {
+      p_library_id: libraryId,
+      p_seat_id: resolvedSeatId,
+      p_student_id: resolvedStudentId,
+      p_subscription_type: effectiveSubType,
+      p_shift_type: effectiveSubType === "half_day" ? effectiveShiftType : null,
+      p_has_sheet: !!has_sheet,
+      p_amount_paid: Number(amount_paid),
+      p_expected_amount:
+        expected_amount !== undefined && expected_amount !== null && expected_amount !== ""
+          ? Number(expected_amount)
+          : null,
+      p_fee_note: fee_note && String(fee_note).trim() ? String(fee_note).trim() : null,
+      p_payment_mode: payment_mode === "online" ? "online" : "cash",
+      p_utr_number: utr_number ? String(utr_number).trim() : null,
+      p_start_date: start_date,
+      p_end_date: resolvedEndDate,
+      p_is_floating: isFloating,
+      p_shifts_config: shiftsConfig,
+    });
+
+    if (!rpcRes.error && rpcRes.data) {
+      receipt = rpcRes.data as Record<string, unknown>;
+    } else if (rpcRes.error) {
+      const msg = rpcRes.error.message || "";
+      const code = rpcRes.error.code || "";
+      if (code === "P0001" || msg.includes("SEAT_CONFLICT")) {
+        return NextResponse.json(
+          { error: msg.replace(/^SEAT_CONFLICT:\s*/i, "") || "Seat is already occupied for these dates/shift." },
+          { status: 409 }
+        );
+      }
+      const isMissingRpc =
+        code === "PGRST202" ||
+        code === "42883" ||
+        msg.includes("Could not find the function") ||
+        msg.includes("does not exist");
+      if (!isMissingRpc) {
+        receiptError = rpcRes.error;
+      }
+    }
+  } catch {
+    // Fall back to sequence-recovery insert if RPC is not available
+  }
+
+  if (!receipt && !receiptError) {
+    const fallbackRes = await insertWithSequenceRecovery(
+      "receipts",
+      "receipt_no",
+      receiptInsertData
+    );
+    receipt = fallbackRes.data;
+    receiptError = fallbackRes.error;
+  }
 
   // Safe fallback if optional columns do not exist on DB yet
   if (

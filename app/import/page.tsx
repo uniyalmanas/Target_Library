@@ -127,10 +127,24 @@ function ImportContent() {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    const lowerName = file.name.toLowerCase();
+    if (!lowerName.endsWith(".csv") && !lowerName.endsWith(".xlsx")) {
+      alert("Please upload a .csv or .xlsx file.");
+      e.target.value = "";
+      return;
+    }
+
+    const MAX_IMPORT_BYTES = 10 * 1024 * 1024; // 10 MB
+    if (file.size > MAX_IMPORT_BYTES) {
+      alert("File is too large. Maximum supported import size is 10 MB.");
+      e.target.value = "";
+      return;
+    }
+
     let sheetName = "Sheet1";
     let rowsAOA: unknown[][] = [];
 
-    if (file.name.toLowerCase().endsWith(".csv")) {
+    if (lowerName.endsWith(".csv")) {
       const text = await file.text();
       rowsAOA = parseCsvRows(text);
     } else {

@@ -44,15 +44,11 @@ function normalizeExpense(row: any, fallbackLibraryId: string): StoredExpense {
 export async function getPersistentExpenses(slug: string = "target-library", libraryId: string = "00000000-0000-0000-0000-000000000001"): Promise<StoredExpense[]> {
   // 1. Try native Supabase expenses table
   try {
-    let query = supabase
+    const query = supabase
       .from("expenses")
       .select("*")
+      .eq("library_id", libraryId)
       .order("created_at", { ascending: false });
-
-    // Filter strictly by clinic_slug so null-slug rows never leak across tenants
-    if (slug) {
-      query = query.eq("clinic_slug", slug);
-    }
 
     const { data, error } = await query;
 
@@ -118,14 +114,15 @@ export async function addPersistentExpense(
 
   // 1. Try native Supabase expenses table
   try {
-    const payload: Record<string, any> = {
+    const payload: Record<string, unknown> = {
       id: expenseUuid,
-      clinic_slug: slug,
+      library_id: libraryId,
       title: item.title,
       category: item.category || "misc",
       amount: Number(item.amount || 0),
       payment_mode: item.payment_mode || "cash",
-      date: dateStr,
+      expense_date: dateStr,
+      notes: item.notes ?? null,
       created_at: new Date().toISOString(),
     };
 
@@ -190,17 +187,19 @@ export async function updatePersistentExpense(
 
   // 1. Try native Supabase expenses table
   try {
-    const updatePayload: Record<string, any> = {};
+    const updatePayload: Record<string, unknown> = {};
     if (updates.title !== undefined) updatePayload.title = updates.title;
     if (updates.category !== undefined) updatePayload.category = updates.category;
     if (updates.amount !== undefined) updatePayload.amount = Number(updates.amount);
     if (updates.payment_mode !== undefined) updatePayload.payment_mode = updates.payment_mode;
-    if (updates.expense_date !== undefined) updatePayload.date = updates.expense_date;
+    if (updates.expense_date !== undefined) updatePayload.expense_date = updates.expense_date;
+    if (updates.notes !== undefined) updatePayload.notes = updates.notes;
 
     const { data, error } = await supabase
       .from("expenses")
       .update(updatePayload)
       .eq("id", id)
+      .eq("library_id", libraryId)
       .select()
       .maybeSingle();
 
@@ -261,7 +260,8 @@ export async function deletePersistentExpense(
         title: `[DELETED] ${id}`,
         amount: 0,
       })
-      .eq("id", id);
+      .eq("id", id)
+      .eq("library_id", libraryId);
   } catch {
     // ignore
   }

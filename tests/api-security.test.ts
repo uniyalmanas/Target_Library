@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeAll } from "vitest";
 import { createSessionToken } from "@/lib/serverAuth";
+import { getClientIp } from "@/lib/rateLimit";
 
 vi.mock("@/lib/supabase", () => {
   const mockChain: Record<string, unknown> = {
@@ -112,5 +113,24 @@ describe("API security & tenant isolation", () => {
     expect(res.status).toBe(403);
     const json = await res.json();
     expect(json.error).toMatch(/tenant context/i);
+  });
+
+  it("prefers trusted proxy IP headers over spoofable x-forwarded-for", () => {
+    const req = new Request("http://localhost/api/auth/login", {
+      headers: {
+        "x-forwarded-for": "9.9.9.9",
+        "x-real-ip": "1.2.3.4",
+        "x-vercel-forwarded-for": "5.6.7.8",
+      },
+    });
+    expect(getClientIp(req)).toBe("5.6.7.8");
+
+    const realIpReq = new Request("http://localhost/api/auth/login", {
+      headers: {
+        "x-forwarded-for": "9.9.9.9",
+        "x-real-ip": "1.2.3.4",
+      },
+    });
+    expect(getClientIp(realIpReq)).toBe("1.2.3.4");
   });
 });

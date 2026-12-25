@@ -53,10 +53,10 @@ export async function GET(req: Request) {
         ttl: "Automatic / 300",
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("GET /api/domains/manage error:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to load domain configuration" },
+      { error: "Failed to load domain configuration" },
       { status: 500 }
     );
   }
@@ -127,7 +127,7 @@ export async function POST(req: Request) {
     // Try to update Supabase if columns are present
     if (!isDemoSlug(slug)) {
       try {
-        await supabase
+        const { error: updateErr } = await supabase
           .from("libraries")
           .update({
             subdomain: updated.subdomain,
@@ -135,8 +135,11 @@ export async function POST(req: Request) {
             custom_domain_verified: updated.custom_domain_verified,
           })
           .eq("slug", slug);
-      } catch {
-        // local storage serves as reliable fallback
+        if (updateErr) {
+          console.warn("POST /api/domains/manage Supabase update warning:", updateErr.message);
+        }
+      } catch (err) {
+        console.warn("POST /api/domains/manage Supabase update failed:", err);
       }
     }
 
@@ -145,10 +148,10 @@ export async function POST(req: Request) {
       config: updated,
       message: "Domain configuration saved successfully!",
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("POST /api/domains/manage error:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to update domain configuration" },
+      { error: "Failed to update domain configuration" },
       { status: 500 }
     );
   }

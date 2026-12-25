@@ -131,16 +131,26 @@ export function resetRateLimit(key: string): void {
 }
 
 /**
- * Extracts client IP from standard request headers.
+ * Extracts client IP, preferring trusted platform/proxy headers over spoofable x-forwarded-for.
  */
 export function getClientIp(req: Request): string {
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) {
-    return forwarded.split(",")[0].trim();
+  const vercelForwarded = req.headers.get("x-vercel-forwarded-for");
+  if (vercelForwarded) {
+    const ip = vercelForwarded.split(",")[0].trim();
+    if (ip) return ip;
+  }
+  const cfIp = req.headers.get("cf-connecting-ip");
+  if (cfIp?.trim()) {
+    return cfIp.trim();
   }
   const realIp = req.headers.get("x-real-ip");
-  if (realIp) {
+  if (realIp?.trim()) {
     return realIp.trim();
+  }
+  const forwarded = req.headers.get("x-forwarded-for");
+  if (forwarded) {
+    const ip = forwarded.split(",")[0].trim();
+    if (ip) return ip;
   }
   return "127.0.0.1";
 }
