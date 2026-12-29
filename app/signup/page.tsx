@@ -7,6 +7,8 @@ import { supabase } from "@/lib/supabase";
 import { setStoredSession } from "@/lib/auth";
 import { SITE_URL } from "@/lib/site";
 import { monthlyFeeForSeats } from "@/lib/pricing";
+import { DEFAULT_SHIFTS } from "@/lib/tenant";
+import { SectionConfig, ShiftConfig } from "@/lib/types";
 
 function SignupContent() {
   const router = useRouter();
@@ -32,6 +34,14 @@ function SignupContent() {
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
   const [totalSeats, setTotalSeats] = useState<number>(60);
+  const [partitionMode, setPartitionMode] = useState<"single" | "multi">("single");
+  const [restartPerHall, setRestartPerHall] = useState<boolean>(true);
+  const [halls, setHalls] = useState<Array<{ id: string; name: string; count: number; color: string }>>([
+    { id: "hall_a", name: "Hall A", count: 30, color: "emerald" },
+    { id: "hall_b", name: "Hall B", count: 30, color: "blue" },
+  ]);
+  const [shiftMode, setShiftMode] = useState<"default" | "full_only">("default");
+  const [shifts, setShifts] = useState<ShiftConfig[]>(DEFAULT_SHIFTS);
   const [upiId, setUpiId] = useState("");
   const [upiName, setUpiName] = useState("");
   const [ownerPassword, setOwnerPassword] = useState("");
@@ -311,6 +321,32 @@ function SignupContent() {
     setSubmitting(true);
     setErrorMessage(null);
 
+    let computedSections: SectionConfig[] | undefined;
+    let effectiveTotalSeats = Number(totalSeats);
+    if (partitionMode === "multi" && halls.length > 0) {
+      let cursor = 1;
+      computedSections = halls.map((h, idx) => {
+        const count = Math.max(1, Number(h.count) || 1);
+        const from_seat = cursor;
+        const to_seat = cursor + count - 1;
+        cursor = to_seat + 1;
+        return {
+          id: h.id || `hall_${idx + 1}`,
+          name: h.name.trim() || `Hall ${idx + 1}`,
+          from_seat,
+          to_seat,
+          color: h.color || "emerald",
+          restart_numbering: restartPerHall,
+        };
+      });
+      effectiveTotalSeats = cursor - 1;
+    }
+
+    const effectiveShifts =
+      shiftMode === "full_only"
+        ? shifts.filter((s) => s.id === "full_day")
+        : shifts;
+
     try {
       const res = await fetch("/api/libraries", {
         method: "POST",
@@ -321,7 +357,9 @@ function SignupContent() {
           city: city.trim(),
           phone: phone.trim(),
           address: address.trim(),
-          total_seats: Number(totalSeats),
+          total_seats: effectiveTotalSeats,
+          shifts_config: effectiveShifts,
+          sections_config: computedSections,
           upi_id: upiId.trim() || null,
           upi_name: upiName.trim() || name.trim(),
           owner_email: (googleEmail || verifiedOtpEmail || ownerEmail).trim() || null,
@@ -681,37 +719,269 @@ function SignupContent() {
               </div>
             </div>
 
-            {/* Section 2: Seat Capacity */}
+            {/* Section 2: Seat Capacity & Partitions */}
             <div className="space-y-3.5">
               <div className="font-extrabold text-xs uppercase tracking-wider text-text-muted flex items-center justify-between pb-2 border-b border-panel-border">
-                <span className="flex items-center gap-1.5"><span>🪑</span> 2. Total Seat Capacity</span>
-                <span className="text-base font-black font-mono text-rose-600 dark:text-rose-400">{totalSeats} Seats</span>
+                <span className="flex items-center gap-1.5"><span>🪑</span> 2. Seats &amp; Hall Partitions</span>
+                <span className="text-base font-black font-mono text-rose-600 dark:text-rose-400">
+                  {partitionMode === "multi"
+                    ? halls.reduce((sum, h) => sum + Math.max(1, Number(h.count) || 0), 0)
+                    : totalSeats}{" "}
+                  Seats
+                </span>
               </div>
 
-              <input
-                type="range"
-                min="10"
-                max="500"
-                step="5"
-                value={totalSeats}
-                onChange={(e) => setTotalSeats(Number(e.target.value))}
-                className="w-full accent-rose-600 cursor-pointer"
-              />
+              {/* Single Hall vs Multiple Halls Toggle */}
+              <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-neutral-500/10 border border-panel-border text-xs">
+                <button
+                  type="button"
+                  onClick={() => setPartitionMode("single")}
+                  className={`py-2 px-3 rounded-lg font-bold transition cursor-pointer ${
+                    partitionMode === "single"
+                      ? "bg-card-bg text-rose-600 dark:text-rose-400 shadow-2xs border border-panel-border"
+                      : "text-text-muted hover:text-text-main"
+                  }`}
+                >
+                  Single Hall (1–{totalSeats})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPartitionMode("multi")}
+                  className={`py-2 px-3 rounded-lg font-bold transition cursor-pointer ${
+                    partitionMode === "multi"
+                      ? "bg-card-bg text-rose-600 dark:text-rose-400 shadow-2xs border border-panel-border"
+                      : "text-text-muted hover:text-text-main"
+                  }`}
+                >
+                  Multiple Halls / Classrooms
+                </button>
+              </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                {[30, 50, 80, 100, 150, 200, 300].map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    onClick={() => setTotalSeats(preset)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer ${
-                      totalSeats === preset
-                        ? "bg-rose-500/15 border-rose-500 text-rose-600 dark:text-rose-400 font-bold"
-                        : "border-panel-border bg-background hover:bg-neutral-500/10 text-text-muted"
-                    }`}
+              {partitionMode === "single" ? (
+                <>
+                  <input
+                    type="range"
+                    min="10"
+                    max="500"
+                    step="5"
+                    value={totalSeats}
+                    onChange={(e) => setTotalSeats(Number(e.target.value))}
+                    className="w-full accent-rose-600 cursor-pointer"
+                  />
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {[30, 50, 80, 100, 150, 200, 300].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setTotalSeats(preset)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                          totalSeats === preset
+                            ? "bg-rose-500/15 border-rose-500 text-rose-600 dark:text-rose-400 font-bold"
+                            : "border-panel-border bg-background hover:bg-neutral-500/10 text-text-muted"
+                        }`}
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <div className="space-y-3 bg-background border border-panel-border rounded-2xl p-3.5">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <label className="inline-flex items-center gap-2 text-xs font-bold text-text-main cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={restartPerHall}
+                        onChange={(e) => setRestartPerHall(e.target.checked)}
+                        className="rounded text-emerald-600 focus:ring-emerald-500"
+                      />
+                      <span>🔁 Restart 1–N numbering in each hall</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const colors = ["emerald", "blue", "purple", "amber", "rose", "indigo"];
+                        setHalls((prev) => [
+                          ...prev,
+                          {
+                            id: `hall_${Date.now()}`,
+                            name: `Hall ${String.fromCharCode(65 + prev.length)}`,
+                            count: 30,
+                            color: colors[prev.length % colors.length],
+                          },
+                        ]);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/30 text-[11px] font-bold cursor-pointer"
+                    >
+                      + Add Hall
+                    </button>
+                  </div>
+
+                  <div className="space-y-2">
+                    {(() => {
+                      let cursor = 1;
+                      return halls.map((h, idx) => {
+                        const count = Math.max(1, Number(h.count) || 1);
+                        const fromSeat = cursor;
+                        const toSeat = cursor + count - 1;
+                        cursor = toSeat + 1;
+                        return (
+                          <div key={h.id} className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+                            <input
+                              type="text"
+                              value={h.name}
+                              onChange={(e) =>
+                                setHalls((prev) =>
+                                  prev.map((item, i) => (i === idx ? { ...item, name: e.target.value } : item))
+                                )
+                              }
+                              placeholder={`Hall ${idx + 1}`}
+                              className="flex-1 min-w-[120px] bg-card-bg border border-panel-border rounded-xl px-3 py-1.5 text-xs font-bold text-text-main"
+                            />
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type="number"
+                                min={1}
+                                max={500}
+                                value={h.count}
+                                onChange={(e) =>
+                                  setHalls((prev) =>
+                                    prev.map((item, i) =>
+                                      i === idx ? { ...item, count: Math.max(1, Number(e.target.value) || 1) } : item
+                                    )
+                                  )
+                                }
+                                className="w-20 bg-card-bg border border-panel-border rounded-xl px-2.5 py-1.5 text-xs font-mono font-bold text-text-main"
+                              />
+                              <span className="text-[10px] font-mono text-text-muted whitespace-nowrap">
+                                {restartPerHall ? `1–${count}` : `${fromSeat}–${toSeat}`}
+                              </span>
+                            </div>
+                            {halls.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => setHalls((prev) => prev.filter((_, i) => i !== idx))}
+                                className="px-2 py-1.5 rounded-lg text-xs text-text-muted hover:text-rose-500 cursor-pointer"
+                                title="Remove hall"
+                              >
+                                ✕
+                              </button>
+                            )}
+                          </div>
+                        );
+                      });
+                    })()}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Section 2B: Timings & Shifts */}
+            <div className="space-y-3.5">
+              <div className="font-extrabold text-xs uppercase tracking-wider text-text-muted flex items-center justify-between pb-2 border-b border-panel-border">
+                <span className="flex items-center gap-1.5"><span>🕒</span> 2B. Timings &amp; Shift Pricing</span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-neutral-500/10 border border-panel-border text-xs">
+                <button
+                  type="button"
+                  onClick={() => setShiftMode("default")}
+                  className={`py-2 px-3 rounded-lg font-bold transition cursor-pointer ${
+                    shiftMode === "default"
+                      ? "bg-card-bg text-rose-600 dark:text-rose-400 shadow-2xs border border-panel-border"
+                      : "text-text-muted hover:text-text-main"
+                  }`}
+                >
+                  Full Day + Half-Day Shifts
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShiftMode("full_only")}
+                  className={`py-2 px-3 rounded-lg font-bold transition cursor-pointer ${
+                    shiftMode === "full_only"
+                      ? "bg-card-bg text-rose-600 dark:text-rose-400 shadow-2xs border border-panel-border"
+                      : "text-text-muted hover:text-text-main"
+                  }`}
+                >
+                  Full Day Only
+                </button>
+              </div>
+
+              <div className="space-y-2">
+                {(shiftMode === "full_only" ? shifts.filter((s) => s.id === "full_day") : shifts).map((sh) => (
+                  <div
+                    key={sh.id}
+                    className="p-3 rounded-xl bg-background border border-panel-border grid grid-cols-1 sm:grid-cols-12 gap-2 items-center text-xs"
                   >
-                    {preset}
-                  </button>
+                    <input
+                      type="text"
+                      value={sh.name}
+                      onChange={(e) =>
+                        setShifts((prev) =>
+                          prev.map((item) => (item.id === sh.id ? { ...item, name: e.target.value } : item))
+                        )
+                      }
+                      className="sm:col-span-4 bg-card-bg border border-panel-border rounded-lg px-2.5 py-1.5 font-bold text-text-main"
+                    />
+                    <div className="sm:col-span-4 flex items-center gap-1.5">
+                      <input
+                        type="time"
+                        value={sh.start_time}
+                        onChange={(e) =>
+                          setShifts((prev) =>
+                            prev.map((item) => (item.id === sh.id ? { ...item, start_time: e.target.value } : item))
+                          )
+                        }
+                        className="flex-1 bg-card-bg border border-panel-border rounded-lg px-2 py-1 font-mono text-[11px]"
+                      />
+                      <span className="text-text-muted">–</span>
+                      <input
+                        type="time"
+                        value={sh.end_time}
+                        onChange={(e) =>
+                          setShifts((prev) =>
+                            prev.map((item) => (item.id === sh.id ? { ...item, end_time: e.target.value } : item))
+                          )
+                        }
+                        className="flex-1 bg-card-bg border border-panel-border rounded-lg px-2 py-1 font-mono text-[11px]"
+                      />
+                    </div>
+                    <div className="sm:col-span-4 flex items-center gap-1.5">
+                      <div className="flex-1">
+                        <span className="text-[9px] text-text-muted block">Base ₹</span>
+                        <input
+                          type="number"
+                          min={0}
+                          value={sh.base_price}
+                          onChange={(e) =>
+                            setShifts((prev) =>
+                              prev.map((item) =>
+                                item.id === sh.id ? { ...item, base_price: Number(e.target.value) || 0 } : item
+                              )
+                            )
+                          }
+                          className="w-full bg-card-bg border border-panel-border rounded-lg px-2 py-1 font-mono font-bold"
+                        />
+                      </div>
+                      <div className="flex-1">
+                        <span className="text-[9px] text-text-muted block">Sheet ₹</span>
+                        <input
+                          type="number"
+                          min={0}
+                          value={sh.sheet_price}
+                          onChange={(e) =>
+                            setShifts((prev) =>
+                              prev.map((item) =>
+                                item.id === sh.id ? { ...item, sheet_price: Number(e.target.value) || 0 } : item
+                              )
+                            )
+                          }
+                          className="w-full bg-card-bg border border-panel-border rounded-lg px-2 py-1 font-mono font-bold"
+                        />
+                      </div>
+                    </div>
+                  </div>
                 ))}
               </div>
             </div>

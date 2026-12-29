@@ -3,6 +3,8 @@ import crypto from "crypto";
 import bcrypt from "bcryptjs";
 import { supabase } from "@/lib/supabase";
 import { FALLBACK_TARGET_LIBRARY, DEFAULT_LIBRARY_SLUG, DEFAULT_SHIFTS } from "@/lib/tenant";
+import { sortShiftsChronologically } from "@/lib/shifts";
+import { SectionConfig, ShiftConfig } from "@/lib/types";
 import { requireSuperAdmin, createSessionToken } from "@/lib/serverAuth";
 import { getClientIp, checkRateLimit } from "@/lib/rateLimit";
 import { verifyVerifiedEmailToken } from "@/lib/otpAuth";
@@ -135,6 +137,8 @@ export async function POST(req: Request) {
       address,
       monthly_fee,
       total_seats = 50,
+      shifts_config,
+      sections_config,
       upi_id,
       upi_name,
       owner_email,
@@ -336,14 +340,40 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: libErr?.message || "Failed to create library" }, { status: 400 });
     }
 
-    // 2. Insert into library_settings
-    await supabase.from("library_settings").insert({
+    // 2. Insert into library_settings (with optional custom shifts & hall partitions)
+    const effectiveShifts: ShiftConfig[] =
+      Array.isArray(shifts_config) && shifts_config.length > 0
+        ? sortShiftsChronologically(shifts_config)
+        : DEFAULT_SHIFTS;
+
+    const effectiveSections: SectionConfig[] | undefined =
+      Array.isArray(sections_config) && sections_config.length > 0
+        ? sections_config
+        : undefined;
+
+    const maxSectionSeat = effectiveSections
+      ? Math.max(...effectiveSections.map((s) => Number(s.to_seat) || 0))
+      : 0;
+    const finalTotalSeats = Math.max(Number(total_seats) || 50, maxSectionSeat);
+
+    const settingsPayload: Record<string, any> = {
       library_id: newLib.id,
-      total_seats: Number(total_seats) || 50,
-      shifts_config: DEFAULT_SHIFTS,
+      total_seats: finalTotalSeats,
+      shifts_config: effectiveShifts,
       has_sheet_enabled: true,
       sheet_price_monthly: 300,
-    });
+    };
+    if (effectiveSections) {
+      settingsPayload.sections_config = effectiveSections;
+    }
+
+    const { error: setErr } = await supabase.from("library_settings").insert(settingsPayload);
+    if (setErr && (setErr.code === "42703" || setErr.message?.includes("sections_config"))) {
+      delete settingsPayload.sections_config;
+      await supabase.from("library_settings").insert(settingsPayload);
+    }
+
+    // 4. Pre-seed seats uses finalTotalSeats
 
     // 3. Create default Owner and Staff accounts with bcrypt hash
     const [hashedOwner, hashedStaff] = await Promise.all([
@@ -388,7 +418,7 @@ export async function POST(req: Request) {
     }
 
     // 4. Pre-seed seats for this library
-    const seatCount = Number(total_seats) || 50;
+    const seatCount = finalTotalSeats;
     const seatRows = Array.from({ length: seatCount }, (_, i) => ({
       library_id: newLib.id,
       seat_number: i + 1,
