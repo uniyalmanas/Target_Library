@@ -164,9 +164,14 @@ export default function PrintableStudioPage({
     activeQrPayload
   )}`;
 
-  // Wi-Fi QR Code Payload (WIFI:T:WPA;S:ssid;P:password;;)
-  const wifiQrPayload = `WIFI:T:WPA;S:${wifiSsid || "StudyLibrary"};P:${wifiPassword || "Focus2026"};;`;
-  const wifiQrImageSrc = `https://api.qrserver.com/v1/create-qr-code/?size=600x600&data=${encodeURIComponent(
+  // Wi-Fi QR Code Payload (WIFI:T:WPA;S:ssid;P:password;;) with RFC/ZXing escaping
+  const effectiveWifiSsid = wifiSsid.trim() || "StudyLibrary";
+  const effectiveWifiPassword = wifiPassword.trim() || "focus@2026";
+  const escapeWifiField = (val: string) => val.replace(/([\\;,":])/g, "\\$1");
+  const wifiQrPayload = effectiveWifiPassword
+    ? `WIFI:T:WPA;S:${escapeWifiField(effectiveWifiSsid)};P:${escapeWifiField(effectiveWifiPassword)};;`
+    : `WIFI:T:nopass;S:${escapeWifiField(effectiveWifiSsid)};;`;
+  const wifiQrImageSrc = `https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=16&ecc=M&data=${encodeURIComponent(
     wifiQrPayload
   )}`;
 
@@ -848,8 +853,8 @@ export default function PrintableStudioPage({
                         <span>📶</span> 4. Wi-Fi Access
                       </div>
                       <div className="text-[11px] font-mono text-neutral-700 leading-tight">
-                        SSID: <strong>{wifiSsid || "StudyLibrary"}</strong><br />
-                        Pass: <strong>{wifiPassword || "focus2026"}</strong>
+                        SSID: <strong>{effectiveWifiSsid}</strong><br />
+                        Pass: <strong>{effectiveWifiPassword}</strong>
                       </div>
                     </div>
                   </div>
@@ -879,8 +884,8 @@ export default function PrintableStudioPage({
                       </div>
                     </div>
 
-                    <div className="p-4 rounded-3xl bg-white border-4 border-neutral-900 shadow-xl">
-                      <img src={wifiQrImageSrc} alt="Wi-Fi QR Code" className="w-64 h-64 object-contain rounded-xl" />
+                    <div className="p-5 rounded-3xl bg-white border-4 border-neutral-900 shadow-xl">
+                      <img src={wifiQrImageSrc} alt="Wi-Fi QR Code" className="w-64 h-64 object-contain bg-white" />
                       <div className="mt-2 text-xs font-black uppercase tracking-wider text-neutral-900">
                         Scan with Phone Camera to Connect Instantly
                       </div>
@@ -889,11 +894,11 @@ export default function PrintableStudioPage({
                     <div className="w-full max-w-md p-4 rounded-2xl bg-neutral-100 border-2 border-neutral-300 font-mono text-left space-y-2">
                       <div className="flex justify-between items-center text-sm">
                         <span className="text-neutral-500 font-bold">Network (SSID):</span>
-                        <span className="font-black text-neutral-900 text-base">{wifiSsid || "StudyLibrary_5G"}</span>
+                        <span className="font-black text-neutral-900 text-base">{effectiveWifiSsid}</span>
                       </div>
                       <div className="flex justify-between items-center text-sm border-t border-neutral-300 pt-2">
                         <span className="text-neutral-500 font-bold">Password:</span>
-                        <span className="font-black text-neutral-900 text-base">{wifiPassword || "focus@2026"}</span>
+                        <span className="font-black text-neutral-900 text-base">{effectiveWifiPassword}</span>
                       </div>
                     </div>
 
@@ -920,13 +925,13 @@ export default function PrintableStudioPage({
                         </div>
 
                         <div className="my-2 flex flex-col items-center">
-                          <img src={wifiQrImageSrc} alt="Wi-Fi QR" className="w-28 h-28 object-contain rounded-lg border border-neutral-300 p-1" />
+                          <img src={wifiQrImageSrc} alt="Wi-Fi QR" className="w-28 h-28 object-contain bg-white border border-neutral-300 p-1" />
                           <span className="text-[9px] font-bold text-neutral-600 mt-1">Scan camera to auto-connect</span>
                         </div>
 
                         <div className="p-2 rounded-xl bg-neutral-100 font-mono text-[10px] text-left space-y-0.5 border border-neutral-200">
-                          <div><strong>SSID:</strong> {wifiSsid || "StudyLibrary"}</div>
-                          <div><strong>Pass:</strong> {wifiPassword || "focus@2026"}</div>
+                          <div><strong>SSID:</strong> {effectiveWifiSsid}</div>
+                          <div><strong>Pass:</strong> {effectiveWifiPassword}</div>
                         </div>
 
                         <div className="text-[8px] text-neutral-400 mt-1 font-mono">
