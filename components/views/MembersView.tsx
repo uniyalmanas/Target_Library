@@ -11,6 +11,7 @@ import { ShiftConfig } from "@/lib/types";
 import { getShiftDisplayLabel, sortShiftsChronologically } from "@/lib/shifts";
 import { DEFAULT_SHIFTS } from "@/lib/tenant";
 import { fetchLibrarySettingsCached } from "@/lib/clientTenantCache";
+import StudentActivationModal, { StudentActivationModalData } from "@/lib/StudentActivationModal";
 
 interface MemberResult {
   student_id: number;
@@ -76,6 +77,42 @@ export function MembersContent({ tenantSlug }: { tenantSlug?: string }) {
   const [leftLoaded, setLeftLoaded] = useState(false);
 
   const [shiftsConfig, setShiftsConfig] = useState<ShiftConfig[]>(DEFAULT_SHIFTS);
+  const [activationModal, setActivationModal] = useState<StudentActivationModalData | null>(null);
+  const [activationLoadingId, setActivationLoadingId] = useState<number | null>(null);
+  const [activationError, setActivationError] = useState<string | null>(null);
+
+  const handleOpenActivationLink = async (studentId: number) => {
+    setActivationLoadingId(studentId);
+    setActivationError(null);
+    try {
+      const s = getStoredSession();
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (s?.token) headers["Authorization"] = `Bearer ${s.token}`;
+      const res = await fetch(`/api/libraries/${encodeURIComponent(slug)}/student/claim-link`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ student_id: studentId }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.claimUrl) {
+        setActivationError(json.error || "Could not generate activation link.");
+        return;
+      }
+      setActivationModal({
+        studentId: json.studentId || studentId,
+        studentName: json.studentName || "Student",
+        phone: json.phone ?? null,
+        claimUrl: json.claimUrl,
+        whatsappUrl: json.whatsappUrl ?? null,
+        hasEmail: json.hasEmail,
+        hasPin: json.hasPin,
+      });
+    } catch {
+      setActivationError("Network error while creating activation link.");
+    } finally {
+      setActivationLoadingId(null);
+    }
+  };
 
   // Current month label (e.g. "October 2026")
   const todayStr = getTodayIST();
@@ -490,12 +527,14 @@ export function MembersContent({ tenantSlug }: { tenantSlug?: string }) {
                   const activeSeatNumber = activeReceipt?.seats?.seat_number;
 
                   return (
-                    <Link
+                    <div
                       key={m.student_id}
-                      href={`/l/${encodeURIComponent(slug)}/members/${m.student_id}`}
-                      className="group flex justify-between items-center bg-card-bg border border-card-border hover:border-rose-500/40 rounded-2xl p-4 transition-all duration-200 hover:-translate-y-0.5 shadow-xs cursor-pointer"
+                      className="group flex justify-between items-center bg-card-bg border border-card-border hover:border-rose-500/40 rounded-2xl p-4 transition-all duration-200 hover:-translate-y-0.5 shadow-xs gap-3"
                     >
-                      <div className="flex-1 min-w-0 pr-4">
+                      <Link
+                        href={`/l/${encodeURIComponent(slug)}/members/${m.student_id}`}
+                        className="flex-1 min-w-0"
+                      >
                         <div className="flex items-center gap-2 flex-wrap">
                           <p className="font-bold text-foreground group-hover:text-rose-600 dark:group-hover:text-rose-400 transition-colors truncate text-sm">
                             {m.name}
@@ -544,11 +583,25 @@ export function MembersContent({ tenantSlug }: { tenantSlug?: string }) {
                             </>
                           )}
                         </p>
+                      </Link>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenActivationLink(m.student_id)}
+                          disabled={activationLoadingId === m.student_id}
+                          className="px-2.5 py-1.5 rounded-xl bg-emerald-600/10 hover:bg-emerald-600 hover:text-white text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 text-[11px] font-bold transition cursor-pointer disabled:opacity-50"
+                          title="Generate Student Activation Link"
+                        >
+                          {activationLoadingId === m.student_id ? "..." : "🔗 Activation Link"}
+                        </button>
+                        <Link
+                          href={`/l/${encodeURIComponent(slug)}/members/${m.student_id}`}
+                          className="text-text-muted group-hover:text-rose-600 dark:group-hover:text-rose-400 text-xs font-bold tracking-wider transition-colors uppercase"
+                        >
+                          View &rarr;
+                        </Link>
                       </div>
-                      <span className="text-text-muted group-hover:text-rose-600 dark:group-hover:text-rose-400 text-xs font-bold tracking-wider transition-colors uppercase shrink-0">
-                        View &rarr;
-                      </span>
-                    </Link>
+                    </div>
                   );
                 })}
               </div>
@@ -667,21 +720,29 @@ export function MembersContent({ tenantSlug }: { tenantSlug?: string }) {
                       </div>
                     </div>
 
-                    <div className="mt-4 pt-3 border-t border-panel-border flex items-center justify-between gap-2">
-                      {m.phone ? (
-                        <a
-                          href={`https://wa.me/91${m.phone.replace(/\D/g, "")}?text=${encodeURIComponent(
-                            `Welcome ${m.name}! Your library seat is active (ID #${m.student_id}). Let us know if you need anything.`
-                          )}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="px-2.5 py-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 text-xs font-bold transition flex items-center gap-1"
+                    <div className="mt-4 pt-3 border-t border-panel-border flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenActivationLink(m.student_id)}
+                          disabled={activationLoadingId === m.student_id}
+                          className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50 flex items-center gap-1"
                         >
-                          <span>💬</span> WhatsApp
-                        </a>
-                      ) : (
-                        <span />
-                      )}
+                          <span>🔗</span> {activationLoadingId === m.student_id ? "..." : "Activation Link"}
+                        </button>
+                        {m.phone && (
+                          <a
+                            href={`https://wa.me/91${m.phone.replace(/\D/g, "")}?text=${encodeURIComponent(
+                              `Welcome ${m.name}! Your library seat is active (ID #${m.student_id}). Let us know if you need anything.`
+                            )}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="px-2.5 py-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 text-xs font-bold transition flex items-center gap-1"
+                          >
+                            <span>💬</span> WhatsApp
+                          </a>
+                        )}
+                      </div>
 
                       <Link
                         href={`/l/${encodeURIComponent(slug)}/members/${m.student_id}`}
@@ -843,6 +904,30 @@ export function MembersContent({ tenantSlug }: { tenantSlug?: string }) {
           )}
         </div>
       )}
+
+      {activationError && (
+        <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-semibold flex items-center justify-between">
+          <span>⚠️ {activationError}</span>
+          <button
+            type="button"
+            onClick={() => setActivationError(null)}
+            className="text-xs font-bold cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      <StudentActivationModal
+        data={activationModal}
+        onClose={() => setActivationModal(null)}
+        onRegenerate={
+          activationModal ? () => handleOpenActivationLink(activationModal.studentId) : undefined
+        }
+        regenerating={
+          activationModal !== null && activationLoadingId === activationModal.studentId
+        }
+      />
     </div>
   );
 }
