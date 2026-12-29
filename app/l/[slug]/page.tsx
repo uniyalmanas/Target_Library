@@ -205,6 +205,8 @@ export default function TenantDeskPage({
   const [onboardPaymentMode, setOnboardPaymentMode] = useState<"cash" | "online">("cash");
   const [onboardingFloating, setOnboardingFloating] = useState<boolean>(false);
   const [onboardError, setOnboardError] = useState<string | null>(null);
+  const [showFeeAnalyticsModal, setShowFeeAnalyticsModal] = useState<boolean>(false);
+  const [feeAnalyticsTab, setFeeAnalyticsTab] = useState<"all" | "pending" | "advance" | "overdue">("all");
 
   // User Authentication & Role Detection
   const [isOwner, setIsOwner] = useState<boolean>(false);
@@ -1092,7 +1094,7 @@ export default function TenantDeskPage({
         )}
 
         {/* Stats Metrics Bar */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2.5 sm:gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5 sm:gap-3">
           <button
             onClick={() => setFilterStatus("all")}
             className={`p-3 rounded-2xl border text-left transition cursor-pointer ${
@@ -1177,6 +1179,33 @@ export default function TenantDeskPage({
               {floatingStudents.length}
             </div>
           </button>
+
+          {(() => {
+            const feeItemsCount = seats.reduce((acc, s) => {
+              const recs = s.receipts || [];
+              return acc + recs.filter((r) => {
+                const v = computeFeeVariance(r.amount_paid, r.expected_amount);
+                return v.type === "less" || v.type === "more";
+              }).length;
+            }, 0) + floatingStudents.filter((st: any) => {
+              const v = computeFeeVariance(st.amount_paid, st.expected_amount);
+              return v.type === "less" || v.type === "more";
+            }).length;
+            return (
+              <button
+                onClick={() => setShowFeeAnalyticsModal(true)}
+                className="p-3 rounded-2xl border text-left transition cursor-pointer bg-amber-50/80 dark:bg-card-bg border-amber-200 dark:border-panel-border hover:border-amber-400 dark:hover:border-neutral-700 shadow-2xs group"
+              >
+                <div className="text-[10px] uppercase font-bold text-amber-800 dark:text-amber-400 tracking-wider flex items-center justify-between">
+                  <span>🟡 Fee Status</span>
+                  <span className="text-[9px] text-amber-700 dark:text-amber-400 font-extrabold opacity-75 group-hover:opacity-100 transition">Analytics →</span>
+                </div>
+                <div className="text-xl font-black font-mono text-amber-950 dark:text-amber-300 mt-0.5">
+                  {feeItemsCount}
+                </div>
+              </button>
+            );
+          })()}
         </div>
 
         {/* Cinema Seats Matrix */}
@@ -2296,6 +2325,272 @@ export default function TenantDeskPage({
           </div>
         </div>
       )}
+      {/* Student Fee Analytics (Pending / Advance / Overdue) Modal */}
+      {showFeeAnalyticsModal && (() => {
+        type FeeAnalyticsRow = {
+          key: string;
+          receipt_no: number;
+          student_id?: number;
+          name: string;
+          phone?: string | null;
+          seatLabel: string;
+          amount_paid: number;
+          expected_amount: number;
+          fee_note?: string | null;
+          end_date: string;
+          kind: "pending" | "advance" | "overdue";
+          diffAmount: number;
+          daysOverdue?: number;
+        };
+
+        const rows: FeeAnalyticsRow[] = [];
+
+        for (const s of seats) {
+          const hall = sections.find((sec) => s.seat_number >= sec.from_seat && s.seat_number <= sec.to_seat);
+          const dispNum = hall?.restart_numbering ? s.seat_number - hall.from_seat + 1 : s.seat_number;
+          const seatLabel = hall ? `${hall.name} • Seat #${dispNum}` : `Seat #${dispNum}`;
+
+          for (const r of s.receipts || []) {
+            const variance = computeFeeVariance(r.amount_paid, r.expected_amount);
+            if (variance.type === "less") {
+              rows.push({
+                key: `p-${r.receipt_no}`,
+                receipt_no: r.receipt_no,
+                student_id: r.member?.student_id,
+                name: r.member?.name || "Student",
+                phone: r.member?.phone,
+                seatLabel,
+                amount_paid: Number(r.amount_paid) || 0,
+                expected_amount: Number(r.expected_amount) || Number(r.amount_paid) || 0,
+                fee_note: r.fee_note,
+                end_date: r.end_date,
+                kind: "pending",
+                diffAmount: variance.absDiff,
+              });
+            } else if (variance.type === "more") {
+              rows.push({
+                key: `a-${r.receipt_no}`,
+                receipt_no: r.receipt_no,
+                student_id: r.member?.student_id,
+                name: r.member?.name || "Student",
+                phone: r.member?.phone,
+                seatLabel,
+                amount_paid: Number(r.amount_paid) || 0,
+                expected_amount: Number(r.expected_amount) || Number(r.amount_paid) || 0,
+                fee_note: r.fee_note,
+                end_date: r.end_date,
+                kind: "advance",
+                diffAmount: variance.absDiff,
+              });
+            }
+            if (r.is_overdue) {
+              rows.push({
+                key: `o-${r.receipt_no}`,
+                receipt_no: r.receipt_no,
+                student_id: r.member?.student_id,
+                name: r.member?.name || "Student",
+                phone: r.member?.phone,
+                seatLabel,
+                amount_paid: Number(r.amount_paid) || 0,
+                expected_amount: Number(r.expected_amount) || Number(r.amount_paid) || 0,
+                fee_note: r.fee_note,
+                end_date: r.end_date,
+                kind: "overdue",
+                diffAmount: Number(r.amount_paid) || 0,
+                daysOverdue: r.days_overdue,
+              });
+            }
+          }
+        }
+
+        for (const st of floatingStudents) {
+          const variance = computeFeeVariance(st.amount_paid, st.expected_amount);
+          if (variance.type === "less" || variance.type === "more") {
+            rows.push({
+              key: `f-${st.receipt_no}`,
+              receipt_no: st.receipt_no,
+              student_id: st.student_id,
+              name: st.members?.name || "Student",
+              phone: st.members?.phone,
+              seatLabel: "Floating Pass",
+              amount_paid: Number(st.amount_paid) || 0,
+              expected_amount: Number(st.expected_amount) || Number(st.amount_paid) || 0,
+              fee_note: st.fee_note,
+              end_date: st.end_date,
+              kind: variance.type === "less" ? "pending" : "advance",
+              diffAmount: variance.absDiff,
+            });
+          }
+        }
+
+        const pendingRows = rows.filter((r) => r.kind === "pending");
+        const advanceRows = rows.filter((r) => r.kind === "advance");
+        const overdueRows = rows.filter((r) => r.kind === "overdue");
+
+        const totalPendingAmt = pendingRows.reduce((s, r) => s + r.diffAmount, 0);
+        const totalAdvanceAmt = advanceRows.reduce((s, r) => s + r.diffAmount, 0);
+        const totalOverdueAmt = overdueRows.reduce((s, r) => s + r.diffAmount, 0);
+
+        const visibleRows =
+          feeAnalyticsTab === "pending"
+            ? pendingRows
+            : feeAnalyticsTab === "advance"
+            ? advanceRows
+            : feeAnalyticsTab === "overdue"
+            ? overdueRows
+            : rows;
+
+        return (
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-card-bg border border-panel-border rounded-3xl p-6 max-w-3xl w-full shadow-2xl space-y-4 max-h-[85vh] flex flex-col">
+              <div className="flex items-start justify-between border-b border-panel-border pb-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="p-2 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 text-lg">
+                    🟡
+                  </span>
+                  <div>
+                    <h2 className="text-base font-black text-foreground">
+                      Student Fee Status &amp; Analytics
+                    </h2>
+                    <p className="text-xs text-text-muted">
+                      Live breakdown of students with pending balances, advance payments, and overdue renewals
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setShowFeeAnalyticsModal(false)}
+                  className="p-1.5 rounded-xl text-text-muted hover:text-foreground hover:bg-neutral-500/10 transition cursor-pointer text-sm"
+                >
+                  ✕
+                </button>
+              </div>
+
+              {/* Analytics Summary Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30">
+                  <div className="text-[10px] font-extrabold uppercase text-amber-700 dark:text-amber-400">
+                    Pending Balance ({pendingRows.length})
+                  </div>
+                  <div className="text-lg font-black font-mono text-amber-900 dark:text-amber-300 mt-0.5">
+                    ₹{totalPendingAmt.toLocaleString("en-IN")}
+                  </div>
+                </div>
+                <div className="p-3 rounded-2xl bg-teal-500/10 border border-teal-500/30">
+                  <div className="text-[10px] font-extrabold uppercase text-teal-700 dark:text-teal-400">
+                    Advance / Extra Paid ({advanceRows.length})
+                  </div>
+                  <div className="text-lg font-black font-mono text-teal-900 dark:text-teal-300 mt-0.5">
+                    +₹{totalAdvanceAmt.toLocaleString("en-IN")}
+                  </div>
+                </div>
+                <div className="p-3 rounded-2xl bg-blue-500/10 border border-blue-500/30">
+                  <div className="text-[10px] font-extrabold uppercase text-blue-700 dark:text-blue-400">
+                    Overdue Renewals ({overdueRows.length})
+                  </div>
+                  <div className="text-lg font-black font-mono text-blue-900 dark:text-blue-300 mt-0.5">
+                    ₹{totalOverdueAmt.toLocaleString("en-IN")}
+                  </div>
+                </div>
+              </div>
+
+              {/* Filter Tabs */}
+              <div className="flex flex-wrap gap-1.5 text-xs">
+                {[
+                  { id: "all", label: `All (${rows.length})` },
+                  { id: "pending", label: `Pending (${pendingRows.length})` },
+                  { id: "advance", label: `Advance (${advanceRows.length})` },
+                  { id: "overdue", label: `Overdue (${overdueRows.length})` },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setFeeAnalyticsTab(tab.id as any)}
+                    className={`px-3 py-1.5 rounded-xl font-bold border transition cursor-pointer ${
+                      feeAnalyticsTab === tab.id
+                        ? "bg-amber-600 text-white border-amber-600"
+                        : "bg-background border-panel-border text-text-muted hover:text-foreground"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* List */}
+              <div className="flex-1 overflow-y-auto space-y-2 pr-1">
+                {visibleRows.length === 0 ? (
+                  <div className="p-8 text-center text-xs text-text-muted">
+                    No students in this category right now. All fees are settled!
+                  </div>
+                ) : (
+                  visibleRows.map((item) => (
+                    <div
+                      key={item.key}
+                      className="p-3 rounded-2xl bg-background border border-panel-border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-black text-foreground text-sm">{item.name}</span>
+                          {item.student_id && (
+                            <span className="font-mono text-[10px] bg-neutral-500/10 px-1.5 py-0.5 rounded text-text-muted">
+                              #{item.student_id}
+                            </span>
+                          )}
+                          <span className="text-[11px] font-semibold text-text-muted">{item.seatLabel}</span>
+                        </div>
+                        <div className="text-[11px] text-text-muted flex items-center gap-3 flex-wrap mt-0.5">
+                          <span>Paid: <strong className="text-foreground font-mono">₹{item.amount_paid}</strong> / Expected: <strong className="font-mono">₹{item.expected_amount}</strong></span>
+                          {item.phone && (
+                            <a href={`tel:${item.phone}`} className="hover:underline hover:text-rose-500">
+                              📞 {item.phone}
+                            </a>
+                          )}
+                          {item.fee_note && <span className="italic">Note: {item.fee_note}</span>}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span
+                          className={`px-2.5 py-1 rounded-lg font-extrabold text-[11px] font-mono ${
+                            item.kind === "pending"
+                              ? "bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30"
+                              : item.kind === "advance"
+                              ? "bg-teal-500/15 text-teal-700 dark:text-teal-300 border border-teal-500/30"
+                              : "bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30"
+                          }`}
+                        >
+                          {item.kind === "pending"
+                            ? `₹${item.diffAmount} Pending`
+                            : item.kind === "advance"
+                            ? `+₹${item.diffAmount} Advance`
+                            : `${item.daysOverdue || 1}d Overdue`}
+                        </span>
+                        <Link
+                          href={`/receipts/${item.receipt_no}`}
+                          target="_blank"
+                          className="px-2.5 py-1 rounded-lg border border-panel-border hover:bg-neutral-500/10 font-bold text-[11px] text-text-main"
+                        >
+                          Pass →
+                        </Link>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="pt-3 border-t border-panel-border flex justify-end">
+                <button
+                  onClick={() => setShowFeeAnalyticsModal(false)}
+                  className="px-4 py-2 rounded-xl border border-panel-border text-text-muted hover:text-foreground font-semibold text-xs transition cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Vacate Final Warning Confirmation Modal */}
       <VacateConfirmModal
         isOpen={!!vacateModalTarget}
