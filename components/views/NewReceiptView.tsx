@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { ShiftConfig } from "@/lib/types";
+import { ShiftConfig, SectionConfig } from "@/lib/types";
 import { DEFAULT_SHIFTS } from "@/lib/tenant";
 import { fetchLibrarySettingsCached } from "@/lib/clientTenantCache";
 import { computeFeeVariance } from "@/lib/feeVariance";
@@ -34,6 +34,8 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
   const [allowFamilyPhone, setAllowFamilyPhone] = useState(false);
   const [aadharNo, setAadharNo] = useState("");
   const [seatNumber, setSeatNumber] = useState(presetSeat);
+  const [sectionsConfig, setSectionsConfig] = useState<SectionConfig[]>([]);
+  const [selectedHallId, setSelectedHallId] = useState<string>("");
   const [shiftsConfig, setShiftsConfig] = useState<ShiftConfig[]>(DEFAULT_SHIFTS);
   const [subscriptionType, setSubscriptionType] = useState<"full_day" | "half_day">(
     presetSubscriptionType || "full_day"
@@ -70,9 +72,35 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
             setShiftType((prev) => (halfShifts.some((s: ShiftConfig) => s.id === prev) ? prev : halfShifts[0].id));
           }
         }
+        let loadedSections: SectionConfig[] =
+          Array.isArray(data?.settings?.sections_config) && data.settings.sections_config.length > 0
+            ? data.settings.sections_config
+            : [];
+        if (loadedSections.length === 0 && typeof window !== "undefined") {
+          try {
+            const localSec = JSON.parse(localStorage.getItem(`libraryos_sections_config_${slug}`) || "[]");
+            if (Array.isArray(localSec) && localSec.length > 0) loadedSections = localSec;
+          } catch {}
+        }
+        if (loadedSections.length > 0) {
+          setSectionsConfig(loadedSections);
+          const presetNum = Number(presetSeat);
+          const matchedHall =
+            Number.isFinite(presetNum) && presetNum > 0
+              ? loadedSections.find((s) => presetNum >= s.from_seat && presetNum <= s.to_seat)
+              : null;
+          if (matchedHall) {
+            setSelectedHallId(matchedHall.id);
+            if (matchedHall.restart_numbering) {
+              setSeatNumber(String(presetNum - matchedHall.from_seat + 1));
+            }
+          } else {
+            setSelectedHallId((prev) => prev || loadedSections[0].id);
+          }
+        }
       })
       .catch(() => {});
-  }, [slug, presetShiftType]);
+  }, [slug, presetShiftType, presetSeat]);
   const [startDate, setStartDate] = useState(
     presetStartDate || getTodayIST()
   );
@@ -257,7 +285,33 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
     setWhatsappLink(null);
 
     const isFloating = allocationMode === "floating";
-    const seat_id = isFloating ? null : getCachedSeatId(seatNumber);
+    const selectedHall = sectionsConfig.find((s) => s.id === selectedHallId) || null;
+    const rawSeatNum = Number(seatNumber);
+    let actualSeatNum = rawSeatNum;
+
+    if (!isFloating && selectedHall) {
+      if (selectedHall.restart_numbering) {
+        const maxHallSeat = selectedHall.to_seat - selectedHall.from_seat + 1;
+        if (!Number.isInteger(rawSeatNum) || rawSeatNum < 1 || rawSeatNum > maxHallSeat) {
+          setResult({
+            ok: false,
+            message: `Seat number for ${selectedHall.name} must be between 1 and ${maxHallSeat}.`,
+          });
+          setSubmitting(false);
+          return;
+        }
+        actualSeatNum = selectedHall.from_seat + rawSeatNum - 1;
+      } else if (!Number.isInteger(rawSeatNum) || rawSeatNum < selectedHall.from_seat || rawSeatNum > selectedHall.to_seat) {
+        setResult({
+          ok: false,
+          message: `Seat number for ${selectedHall.name} must be between ${selectedHall.from_seat} and ${selectedHall.to_seat}.`,
+        });
+        setSubmitting(false);
+        return;
+      }
+    }
+
+    const seat_id = isFloating ? null : getCachedSeatId(String(actualSeatNum));
 
     const trimmedName = (name || memberPreview?.name || "").trim();
     if (!trimmedName) {
@@ -295,7 +349,7 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
 
     if (!isFloating) {
       if (seat_id) payload.seat_id = seat_id;
-      payload.seat_number = Number(seatNumber);
+      payload.seat_number = actualSeatNum;
     }
 
     if (existingStudentId && existingStudentId.trim()) {
@@ -356,6 +410,8 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
 
     const seatDisplayMsg = isFloating
       ? "Floating / Daily Vacancy Access (No Fixed Desk)"
+      : selectedHall?.restart_numbering
+      ? `${selectedHall.name} - Seat ${seatNumber}`
       : `seat ${seatNumber}`;
 
     setCreatedReceiptNo(data.receipt.receipt_no);
@@ -669,16 +725,53 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
 
           {allocationMode === "fixed" ? (
             <>
-              <div>
-                <label className="block text-xs font-semibold text-text-muted mb-1.5">Assigned Seat Number *</label>
-                <input
-                  required
-                  type="number"
-                  placeholder="e.g. 42"
-                  value={seatNumber}
-                  onChange={(e) => setSeatNumber(e.target.value)}
-                  className="w-full bg-input-bg border border-input-border focus:border-rose-500/80 focus:ring-1 focus:ring-rose-500/30 rounded-lg px-3.5 py-2.5 text-sm text-foreground placeholder-text-muted transition-all duration-200 outline-none font-mono"
-                />
+              <div className={sectionsConfig.length > 0 ? "grid grid-cols-1 sm:grid-cols-2 gap-4" : ""}>
+                {sectionsConfig.length > 0 && (
+                  <div>
+                    <label className="block text-xs font-semibold text-text-muted mb-1.5">
+                      Classroom / Hall *
+                    </label>
+                    <select
+                      value={selectedHallId}
+                      onChange={(e) => setSelectedHallId(e.target.value)}
+                      className="w-full bg-input-bg border border-input-border focus:border-rose-500/80 focus:ring-1 focus:ring-rose-500/30 rounded-lg px-3.5 py-2.5 text-sm text-foreground transition-all duration-200 outline-none font-semibold"
+                    >
+                      {sectionsConfig.map((sec) => {
+                        const count = Math.max(1, sec.to_seat - sec.from_seat + 1);
+                        return (
+                          <option key={sec.id} value={sec.id}>
+                            {sec.name} ({sec.restart_numbering ? `Seats 1–${count}` : `Seats ${sec.from_seat}–${sec.to_seat}`})
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+                )}
+                <div>
+                  <label className="block text-xs font-semibold text-text-muted mb-1.5">Assigned Seat Number *</label>
+                  <input
+                    required
+                    type="number"
+                    min={1}
+                    placeholder="e.g. 24"
+                    value={seatNumber}
+                    onChange={(e) => setSeatNumber(e.target.value)}
+                    className="w-full bg-input-bg border border-input-border focus:border-rose-500/80 focus:ring-1 focus:ring-rose-500/30 rounded-lg px-3.5 py-2.5 text-sm text-foreground placeholder-text-muted transition-all duration-200 outline-none font-mono"
+                  />
+                  {(() => {
+                    const hall = sectionsConfig.find((s) => s.id === selectedHallId);
+                    if (!hall || !seatNumber) return null;
+                    const maxInHall = hall.to_seat - hall.from_seat + 1;
+                    const num = Number(seatNumber);
+                    const actual = hall.restart_numbering ? hall.from_seat + num - 1 : num;
+                    return (
+                      <p className="text-[11px] text-text-muted mt-1">
+                        {hall.name} • Seat #{seatNumber}
+                        {hall.restart_numbering && num >= 1 && num <= maxInHall ? ` (Desk #${actual})` : ""}
+                      </p>
+                    );
+                  })()}
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
