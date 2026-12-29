@@ -26,6 +26,9 @@ export default function StudentEntranceQRJoinPage({
   const [selectedShiftId, setSelectedShiftId] = useState<string>("shift_1");
   const [hasSheet, setHasSheet] = useState(false);
   const [utrNumber, setUtrNumber] = useState("");
+  const [freeSeats, setFreeSeats] = useState<number[]>([]);
+  const [loadingSeats, setLoadingSeats] = useState(false);
+  const [selectedSeatNumber, setSelectedSeatNumber] = useState<number | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [submittedSuccess, setSubmittedSuccess] = useState(false);
@@ -56,6 +59,37 @@ export default function StudentEntranceQRJoinPage({
     }
     loadData();
   }, [slug]);
+
+  // Fetch currently free seat numbers whenever plan or shift changes
+  useEffect(() => {
+    let active = true;
+    async function loadFreeSeats() {
+      setLoadingSeats(true);
+      try {
+        const params = new URLSearchParams({
+          subscription_type: selectedPlanType,
+        });
+        if (selectedPlanType === "half_day" && selectedShiftId) {
+          params.set("shift_type", selectedShiftId);
+        }
+        const res = await fetch(`/api/libraries/${encodeURIComponent(slug)}/available-seats?${params.toString()}`);
+        if (res.ok && active) {
+          const data = await res.json();
+          const seatsList: number[] = Array.isArray(data.free_seats) ? data.free_seats : [];
+          setFreeSeats(seatsList);
+          setSelectedSeatNumber((prev) => (prev && seatsList.includes(prev) ? prev : null));
+        }
+      } catch {
+        // ignore
+      } finally {
+        if (active) setLoadingSeats(false);
+      }
+    }
+    loadFreeSeats();
+    return () => {
+      active = false;
+    };
+  }, [slug, selectedPlanType, selectedShiftId]);
 
   // Compute Active Amount
   const shifts: ShiftConfig[] = sortShiftsChronologically(settings.shifts_config || FALLBACK_SETTINGS.shifts_config);
@@ -105,6 +139,7 @@ export default function StudentEntranceQRJoinPage({
           amount_paid: calculatedAmount,
           payment_mode: "online",
           utr_number: utrNumber,
+          preferred_seat_id: selectedSeatNumber,
         }),
       });
 
@@ -177,6 +212,12 @@ export default function StudentEntranceQRJoinPage({
               <span className="text-text-muted">Selected Plan:</span>
               <span className="font-semibold text-text-main">{currentShift.name}</span>
             </div>
+            {selectedSeatNumber && (
+              <div className="flex justify-between">
+                <span className="text-text-muted">Preferred Seat:</span>
+                <span className="font-bold text-emerald-600 dark:text-emerald-400">Seat #{selectedSeatNumber}</span>
+              </div>
+            )}
             <div className="flex justify-between">
               <span className="text-text-muted">Status:</span>
               <span className="font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1">
@@ -393,6 +434,63 @@ export default function StudentEntranceQRJoinPage({
                   +₹{settings.sheet_price_monthly}
                 </span>
               </label>
+            )}
+          </div>
+
+          {/* Section 2B: Select Free Seat Number */}
+          <div className="bg-card-bg border border-panel-border rounded-2xl p-4.5 shadow-sm space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-extrabold text-sm flex items-center gap-2 text-text-main">
+                <span>💺</span> Select Free Seat (Optional)
+              </h3>
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                {loadingSeats ? "Checking..." : `${freeSeats.length} Free`}
+              </span>
+            </div>
+
+            <p className="text-[11px] text-text-muted">
+              Green seats are currently available for your selected shift. Tap a seat number to request it.
+            </p>
+
+            {loadingSeats ? (
+              <div className="py-4 text-center text-xs text-text-muted">Loading available seat numbers...</div>
+            ) : freeSeats.length === 0 ? (
+              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700 dark:text-amber-300 font-medium">
+                No free seats found for this shift right now. You can try another shift or contact the front desk.
+              </div>
+            ) : (
+              <div className="grid grid-cols-6 sm:grid-cols-8 gap-1.5 max-h-48 overflow-y-auto pr-1">
+                {freeSeats.map((seatNum) => {
+                  const isSelected = selectedSeatNumber === seatNum;
+                  return (
+                    <button
+                      key={seatNum}
+                      type="button"
+                      onClick={() => setSelectedSeatNumber(isSelected ? null : seatNum)}
+                      className={`py-1.5 rounded-lg text-xs font-extrabold border transition cursor-pointer ${
+                        isSelected
+                          ? "bg-emerald-600 text-white border-emerald-600 ring-2 ring-emerald-500/40 shadow-sm"
+                          : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/25"
+                      }`}
+                    >
+                      {seatNum}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {selectedSeatNumber && (
+              <div className="text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-3 py-2 flex items-center justify-between">
+                <span>Selected Preferred Seat: #{selectedSeatNumber}</span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedSeatNumber(null)}
+                  className="text-[11px] underline cursor-pointer"
+                >
+                  Clear
+                </button>
+              </div>
             )}
           </div>
 

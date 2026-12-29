@@ -89,6 +89,7 @@ export async function POST(req: Request) {
       amount_paid,
       payment_mode = "online",
       utr_number,
+      preferred_seat_id,
     } = body;
 
     if (!student_name || !student_phone || !subscription_type || !amount_paid) {
@@ -114,6 +115,14 @@ export async function POST(req: Request) {
     }
 
     const library = await getLibraryBySlug(slug);
+    const parsedPreferredSeat =
+      preferred_seat_id !== undefined && preferred_seat_id !== null && preferred_seat_id !== ""
+        ? Number(preferred_seat_id)
+        : null;
+    const validPreferredSeat =
+      parsedPreferredSeat !== null && Number.isInteger(parsedPreferredSeat) && parsedPreferredSeat > 0
+        ? parsedPreferredSeat
+        : null;
 
     const { data, error } = await supabase
       .from("admission_requests")
@@ -128,6 +137,7 @@ export async function POST(req: Request) {
         amount_paid: Number(amount_paid),
         payment_mode,
         utr_number: utr_number?.trim() || null,
+        assigned_seat_id: validPreferredSeat,
         status: "pending",
       })
       .select()

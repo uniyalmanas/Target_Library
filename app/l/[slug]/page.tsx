@@ -434,6 +434,15 @@ export default function TenantDeskPage({
       if (res.ok) {
         const data = await res.json();
         const incoming: AdmissionRequest[] = data.requests || [];
+        setSelectedSeatForApproval((prev) => {
+          const next = { ...prev };
+          for (const item of incoming) {
+            if (item.assigned_seat_id && !next[item.id]) {
+              next[item.id] = item.assigned_seat_id;
+            }
+          }
+          return next;
+        });
         setAdmissionRequests((prev) => {
           if (incoming.length > prev.length && prev.length > 0) {
             playAdmissionChime();
