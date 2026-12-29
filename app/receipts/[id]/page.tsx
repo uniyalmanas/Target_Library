@@ -158,7 +158,7 @@ function ReceiptDetails() {
   );
 
   return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8">
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8">
       {limitedPass && (
         <div className="no-print text-xs text-amber-700 dark:text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-lg px-4 py-2">
           This is a public pass link. For payment details and full invoice access, ask your library for a secure pass link.
@@ -269,31 +269,31 @@ function ReceiptDetails() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-5 gap-6 items-start">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
         {/* Left Side: Membership Pass */}
-        <div className="md:col-span-2 space-y-4 print-block">
+        <div className="md:col-span-5 space-y-4 print-block">
           <h2 className="text-xs font-bold uppercase tracking-wider text-text-muted no-print">Membership Card</h2>
           
-          <div className="w-full aspect-[1.586/1] bg-gradient-to-tr from-neutral-900 to-neutral-950 border border-neutral-800 rounded-2xl p-5 sm:p-6 relative overflow-hidden shadow-xl text-neutral-100 flex flex-col justify-between font-sans">
+          <div className="w-full min-h-[210px] bg-gradient-to-tr from-neutral-900 to-neutral-950 border border-neutral-800 rounded-2xl p-4 sm:p-5 relative overflow-hidden shadow-xl text-neutral-100 flex flex-col justify-between gap-3 font-sans">
             {/* Hologram Design Element */}
             <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-bl from-rose-500/10 to-transparent pointer-events-none" />
             <div className="absolute -bottom-10 -left-10 w-28 h-28 rounded-full bg-rose-600/5 blur-xl pointer-events-none" />
 
-            <div className="flex justify-between items-start">
-              <div className="flex items-center gap-2">
+            <div className="flex justify-between items-start gap-2">
+              <div className="flex items-center gap-2 min-w-0 flex-1">
                 <LibraryLogo 
                   slug={libSlug}
                   logoUrl={library?.logo_url}
                   name={libName}
                   size="sm"
-                  className="w-6 h-6 object-contain" 
+                  className="w-6 h-6 object-contain shrink-0" 
                 />
-                <div>
-                  <p className="text-[7px] tracking-widest text-rose-500 font-extrabold uppercase">{libName}</p>
+                <div className="min-w-0">
+                  <p className="text-[7px] tracking-widest text-rose-500 font-extrabold uppercase truncate">{libName}</p>
                   <h3 className="text-[10px] font-extrabold text-neutral-200 mt-0.5">STUDENT PASS</h3>
                 </div>
               </div>
-              <span className={`text-[9px] px-2 py-0.5 rounded-full border font-semibold uppercase tracking-wider max-w-[155px] truncate ${
+              <span className={`shrink-0 text-[9px] px-2 py-0.5 rounded-full border font-semibold uppercase tracking-wider max-w-[140px] truncate ${
                 isFloating
                   ? "bg-indigo-500/15 border-indigo-500/30 text-indigo-400"
                   : "bg-rose-500/10 border border-rose-500/20 text-rose-400"
@@ -338,7 +338,7 @@ function ReceiptDetails() {
         </div>
 
         {/* Right Side: Professional Invoice */}
-        <div className="md:col-span-3 bg-card-bg border border-card-border rounded-2xl p-6 sm:p-7 shadow-xl space-y-6 print-full">
+        <div className="md:col-span-7 bg-card-bg border border-card-border rounded-2xl p-6 sm:p-7 shadow-xl space-y-6 print-full">
           <div className="flex justify-between items-start border-b border-panel-border pb-4">
             <div>
               <h1 className="text-lg font-bold text-foreground">INVOICE / RECEIPT</h1>
