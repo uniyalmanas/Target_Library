@@ -1266,7 +1266,9 @@ export default function TenantDeskPage({
                         {sec.name}
                       </span>
                       <span className="text-[11px] font-mono text-text-muted/70">
-                        (Seats {sec.from_seat}–{sec.to_seat})
+                        {sec.restart_numbering
+                          ? `(Seats 1–${sec.to_seat - sec.from_seat + 1})`
+                          : `(Seats ${sec.from_seat}–${sec.to_seat})`}
                       </span>
                       <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-neutral-500/10 text-text-muted">
                         {occCount} of {secSeats.length} occupied
@@ -1297,6 +1299,9 @@ export default function TenantDeskPage({
                         const isSmall = tileSize >= 34 && tileSize < 46;
                         const isMedium = tileSize >= 46 && tileSize < 62;
                         const animDelay = isAppStarting ? `${Math.min(180, idx * 3)}ms` : undefined;
+                        const displayNumber = sec.restart_numbering
+                          ? seat.seat_number - sec.from_seat + 1
+                          : seat.seat_number;
 
                         return (
                           <button
@@ -1307,7 +1312,9 @@ export default function TenantDeskPage({
                               minHeight: sizePreset !== "fit" ? `${tileSize}px` : undefined,
                               animationDelay: animDelay,
                             }}
-                            title={`Seat #${seat.seat_number} • ${
+                            title={`${sec.name} Seat #${displayNumber}${
+                              sec.restart_numbering ? ` (Desk #${seat.seat_number})` : ""
+                            } • ${
                               !seat.occupied
                                 ? "Free (Available)"
                                 : seat.is_overdue
@@ -1347,7 +1354,7 @@ export default function TenantDeskPage({
                                   : "text-sm"
                               }`}
                             >
-                              {seat.seat_number}
+                              {displayNumber}
                             </span>
                             {!isTiny && isSeatDoubleShift(seat) && seatUiStyle !== "minimal" && (
                               <span

@@ -104,6 +104,7 @@ export interface SectionConfig {
   from_seat: number;
   to_seat: number;
   color?: string; // "emerald" | "blue" | "purple" | "rose" | "amber" | "indigo"
+  restart_numbering?: boolean; // When true, displays seats as 1..N within this hall
 }
 
 export type WebsiteTemplateId =

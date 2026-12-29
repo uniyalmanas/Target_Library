@@ -96,6 +96,14 @@ export default function StudentEntranceQRJoinPage({
   const currentShift = shifts.find((s) => s.id === (selectedPlanType === "full_day" ? "full_day" : selectedShiftId)) || shifts[0];
   const calculatedAmount = hasSheet ? currentShift.sheet_price : currentShift.base_price;
 
+  const configuredHalls = Array.isArray(settings.sections_config) ? settings.sections_config : [];
+  const formatSelectedSeatLabel = (seatNum: number) => {
+    const hall = configuredHalls.find((sec) => seatNum >= sec.from_seat && seatNum <= sec.to_seat);
+    if (!hall) return `Seat #${seatNum}`;
+    const displayNum = hall.restart_numbering ? seatNum - hall.from_seat + 1 : seatNum;
+    return `${hall.name} — Seat #${displayNum}`;
+  };
+
   // Dynamic UPI URL
   const upiId = library.upi_id || "";
   const upiName = encodeURIComponent(library.upi_name || library.name);
@@ -215,7 +223,9 @@ export default function StudentEntranceQRJoinPage({
             {selectedSeatNumber && (
               <div className="flex justify-between">
                 <span className="text-text-muted">Preferred Seat:</span>
-                <span className="font-bold text-emerald-600 dark:text-emerald-400">Seat #{selectedSeatNumber}</span>
+                <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                  {formatSelectedSeatLabel(selectedSeatNumber)}
+                </span>
               </div>
             )}
             <div className="flex justify-between">
@@ -458,6 +468,51 @@ export default function StudentEntranceQRJoinPage({
               <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700 dark:text-amber-300 font-medium">
                 No free seats found for this shift right now. You can try another shift or contact the front desk.
               </div>
+            ) : configuredHalls.length > 0 ? (
+              <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
+                {configuredHalls.map((hall) => {
+                  const hallFreeSeats = freeSeats.filter(
+                    (seatNum) => seatNum >= hall.from_seat && seatNum <= hall.to_seat
+                  );
+                  return (
+                    <div key={hall.id} className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs font-extrabold text-text-main">
+                        <span className="flex items-center gap-1.5">
+                          <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
+                          {hall.name}
+                        </span>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                          {hallFreeSeats.length} Free
+                        </span>
+                      </div>
+                      {hallFreeSeats.length === 0 ? (
+                        <p className="text-[11px] text-text-muted italic pl-3.5">No free seats in this hall</p>
+                      ) : (
+                        <div className="grid grid-cols-6 sm:grid-cols-8 gap-1.5">
+                          {hallFreeSeats.map((seatNum) => {
+                            const displayNum = hall.restart_numbering ? seatNum - hall.from_seat + 1 : seatNum;
+                            const isSelected = selectedSeatNumber === seatNum;
+                            return (
+                              <button
+                                key={seatNum}
+                                type="button"
+                                onClick={() => setSelectedSeatNumber(isSelected ? null : seatNum)}
+                                className={`py-1.5 rounded-lg text-xs font-extrabold border transition cursor-pointer ${
+                                  isSelected
+                                    ? "bg-emerald-600 text-white border-emerald-600 ring-2 ring-emerald-500/40 shadow-sm"
+                                    : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/25"
+                                }`}
+                              >
+                                {displayNum}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             ) : (
               <div className="grid grid-cols-6 sm:grid-cols-8 gap-1.5 max-h-48 overflow-y-auto pr-1">
                 {freeSeats.map((seatNum) => {
@@ -482,7 +537,7 @@ export default function StudentEntranceQRJoinPage({
 
             {selectedSeatNumber && (
               <div className="text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-3 py-2 flex items-center justify-between">
-                <span>Selected Preferred Seat: #{selectedSeatNumber}</span>
+                <span>Selected: {formatSelectedSeatLabel(selectedSeatNumber)}</span>
                 <button
                   type="button"
                   onClick={() => setSelectedSeatNumber(null)}

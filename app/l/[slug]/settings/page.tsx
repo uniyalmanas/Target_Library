@@ -355,6 +355,18 @@ export default function LibraryOwnerSettingsPage({
         return;
       }
     }
+    // Prevent overlapping seat ranges across halls (which causes a seat to appear in multiple halls)
+    const sortedSections = [...sections].sort((a, b) => a.from_seat - b.from_seat);
+    for (let i = 1; i < sortedSections.length; i++) {
+      const prev = sortedSections[i - 1];
+      const curr = sortedSections[i];
+      if (curr.from_seat <= prev.to_seat) {
+        setSectionsError(
+          `Seat ranges for "${prev.name}" (${prev.from_seat}–${prev.to_seat}) and "${curr.name}" (${curr.from_seat}–${curr.to_seat}) overlap. Use non-overlapping ranges (e.g. 1–50, 51–100) and enable "1–N" to restart numbering per hall.`
+        );
+        return;
+      }
+    }
     setSectionsError(null);
     setSavingSections(true);
     setSectionsSaveSuccess(false);
@@ -2365,6 +2377,21 @@ export default function LibraryOwnerSettingsPage({
                   </button>
                   <button
                     type="button"
+                    onClick={() => {
+                      const allRestarted = sections.length > 0 && sections.every((s) => Boolean(s.restart_numbering));
+                      setSections((prev) => prev.map((s) => ({ ...s, restart_numbering: !allRestarted })));
+                    }}
+                    className={`px-3 py-1.5 rounded-xl border text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                      sections.length > 0 && sections.every((s) => Boolean(s.restart_numbering))
+                        ? "border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                        : "border-panel-border bg-background hover:bg-neutral-500/10 text-text-main"
+                    }`}
+                    title="Display each hall's seats starting from 1 to N on the Front Desk"
+                  >
+                    <span>🔁</span> Restart 1–N Per Hall
+                  </button>
+                  <button
+                    type="button"
                     onClick={handleAddSection}
                     className="px-3 py-1.5 rounded-xl border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ml-auto"
                   >
@@ -2396,9 +2423,9 @@ export default function LibraryOwnerSettingsPage({
                           sec.color === "indigo" ? "bg-indigo-600" :
                           "bg-emerald-600"
                         }`}
-                        title={`${sec.name}: Seats ${sec.from_seat} to ${sec.to_seat} (${count} seats)`}
+                        title={`${sec.name}: Seats ${sec.from_seat} to ${sec.to_seat} (${count} seats${sec.restart_numbering ? `, shown as 1–${count}` : ""})`}
                       >
-                        {sec.name} ({sec.from_seat}–{sec.to_seat})
+                        {sec.name} ({sec.restart_numbering ? `1–${count}` : `${sec.from_seat}–${sec.to_seat}`})
                       </div>
                     );
                   })}
@@ -2463,6 +2490,19 @@ export default function LibraryOwnerSettingsPage({
                         <option value="rose">🔴 Ruby</option>
                         <option value="indigo">🔷 Indigo</option>
                       </select>
+                    </div>
+
+                    {/* Per-Hall 1-N Numbering Toggle */}
+                    <div className="sm:mt-4">
+                      <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-panel-border bg-input-bg text-[11px] font-bold cursor-pointer hover:border-emerald-500/50">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(sec.restart_numbering)}
+                          onChange={(e) => handleUpdateSection(sec.id, "restart_numbering", e.target.checked)}
+                          className="rounded text-emerald-600 focus:ring-emerald-500"
+                        />
+                        <span>1–N</span>
+                      </label>
                     </div>
 
                     {/* Delete button */}
