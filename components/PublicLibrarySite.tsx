@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import SocialIconsRow from "@/lib/SocialIconsRow";
 import { ShiftConfig, WebsiteConfig, WebsiteTemplateId } from "@/lib/types";
 import { formatShiftTiming } from "@/lib/shifts";
 import { triggerPWAInstall } from "@/lib/PWAInstallPrompt";
@@ -1578,6 +1579,13 @@ export default function PublicLibrarySite({
               KaroPadhai
             </a>
           </div>
+          <SocialIconsRow
+            links={{
+              ...(config.social_links || {}),
+              whatsapp: waHref,
+            }}
+            size="sm"
+          />
           <div className="flex items-center gap-4">
             <Link href={studentHref} className="hover:underline">
               Student Portal

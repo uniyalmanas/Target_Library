@@ -145,6 +145,14 @@ export interface WebsiteConfig {
   google_maps_url?: string;
   whatsapp_number?: string;
   landline_number?: string;
+  social_links?: {
+    instagram?: string;
+    youtube?: string;
+    facebook?: string;
+    x?: string;
+    linkedin?: string;
+    telegram?: string;
+  };
   latitude?: number | null;
   longitude?: number | null;
   show_shift_pricing?: boolean;

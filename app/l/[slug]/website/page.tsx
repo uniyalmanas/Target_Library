@@ -142,6 +142,12 @@ export default function LibraryWebsiteBuilderPage({
   const [googleMapsUrl, setGoogleMapsUrl] = useState("");
   const [whatsappNumber, setWhatsappNumber] = useState("");
   const [landlineNumber, setLandlineNumber] = useState("");
+  const [socialInstagram, setSocialInstagram] = useState("");
+  const [socialYoutube, setSocialYoutube] = useState("");
+  const [socialFacebook, setSocialFacebook] = useState("");
+  const [socialX, setSocialX] = useState("");
+  const [socialLinkedin, setSocialLinkedin] = useState("");
+  const [socialTelegram, setSocialTelegram] = useState("");
   const [latitude, setLatitude] = useState<number | null>(null);
   const [longitude, setLongitude] = useState<number | null>(null);
   const [pinningGps, setPinningGps] = useState(false);
@@ -186,6 +192,14 @@ export default function LibraryWebsiteBuilderPage({
           if (wc.google_maps_url) setGoogleMapsUrl(wc.google_maps_url);
           if (wc.whatsapp_number) setWhatsappNumber(wc.whatsapp_number);
           if (wc.landline_number) setLandlineNumber(wc.landline_number);
+          if (wc.social_links) {
+            if (wc.social_links.instagram) setSocialInstagram(wc.social_links.instagram);
+            if (wc.social_links.youtube) setSocialYoutube(wc.social_links.youtube);
+            if (wc.social_links.facebook) setSocialFacebook(wc.social_links.facebook);
+            if (wc.social_links.x) setSocialX(wc.social_links.x);
+            if (wc.social_links.linkedin) setSocialLinkedin(wc.social_links.linkedin);
+            if (wc.social_links.telegram) setSocialTelegram(wc.social_links.telegram);
+          }
           if (typeof wc.latitude === "number") setLatitude(wc.latitude);
           if (typeof wc.longitude === "number") setLongitude(wc.longitude);
           if (typeof wc.show_shift_pricing === "boolean") setShowShiftPricing(wc.show_shift_pricing);
@@ -307,6 +321,14 @@ export default function LibraryWebsiteBuilderPage({
     google_maps_url: googleMapsUrl.trim(),
     whatsapp_number: whatsappNumber.trim(),
     landline_number: landlineNumber.trim(),
+    social_links: {
+      instagram: socialInstagram.trim() || undefined,
+      youtube: socialYoutube.trim() || undefined,
+      facebook: socialFacebook.trim() || undefined,
+      x: socialX.trim() || undefined,
+      linkedin: socialLinkedin.trim() || undefined,
+      telegram: socialTelegram.trim() || undefined,
+    },
     latitude,
     longitude,
     show_shift_pricing: showShiftPricing,
@@ -859,6 +881,54 @@ export default function LibraryWebsiteBuilderPage({
                   value={landlineNumber}
                   onChange={(e) => setLandlineNumber(e.target.value)}
                   placeholder="e.g. 0135-4158646"
+                  className="w-full px-3 py-2 rounded-xl bg-background border border-panel-border text-xs text-text-main"
+                />
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-panel-border space-y-2.5">
+              <div className="text-xs font-bold text-text-main">Social Media Links (Optional)</div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <input
+                  type="text"
+                  value={socialInstagram}
+                  onChange={(e) => setSocialInstagram(e.target.value)}
+                  placeholder="Instagram URL (e.g. instagram.com/...)"
+                  className="w-full px-3 py-2 rounded-xl bg-background border border-panel-border text-xs text-text-main"
+                />
+                <input
+                  type="text"
+                  value={socialYoutube}
+                  onChange={(e) => setSocialYoutube(e.target.value)}
+                  placeholder="YouTube URL (e.g. youtube.com/@...)"
+                  className="w-full px-3 py-2 rounded-xl bg-background border border-panel-border text-xs text-text-main"
+                />
+                <input
+                  type="text"
+                  value={socialFacebook}
+                  onChange={(e) => setSocialFacebook(e.target.value)}
+                  placeholder="Facebook URL"
+                  className="w-full px-3 py-2 rounded-xl bg-background border border-panel-border text-xs text-text-main"
+                />
+                <input
+                  type="text"
+                  value={socialX}
+                  onChange={(e) => setSocialX(e.target.value)}
+                  placeholder="X (Twitter) URL"
+                  className="w-full px-3 py-2 rounded-xl bg-background border border-panel-border text-xs text-text-main"
+                />
+                <input
+                  type="text"
+                  value={socialLinkedin}
+                  onChange={(e) => setSocialLinkedin(e.target.value)}
+                  placeholder="LinkedIn URL"
+                  className="w-full px-3 py-2 rounded-xl bg-background border border-panel-border text-xs text-text-main"
+                />
+                <input
+                  type="text"
+                  value={socialTelegram}
+                  onChange={(e) => setSocialTelegram(e.target.value)}
+                  placeholder="Telegram Channel / Group URL"
                   className="w-full px-3 py-2 rounded-xl bg-background border border-panel-border text-xs text-text-main"
                 />
               </div>

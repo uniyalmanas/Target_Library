@@ -5,7 +5,8 @@ import Link from "next/link";
 import { Volume2, VolumeX } from "lucide-react";
 import { triggerPWAInstall } from "@/lib/PWAInstallPrompt";
 import ThemeToggle from "@/lib/ThemeToggle";
-import { SUPPORT_EMAIL, whatsappLink } from "@/lib/site";
+import { SUPPORT_EMAIL, HOME_SOCIAL_LINKS, whatsappLink } from "@/lib/site";
+import SocialIconsRow from "@/lib/SocialIconsRow";
 import LibraryDirectorySection from "@/components/LibraryDirectorySection";
 import { ProductShowcaseSection, SavingsCalculatorSection, FaqSection } from "@/components/LandingShowcase";
 import HomeFloatingAiGuide, { useHinglishVoiceover } from "@/components/HomeFloatingAiGuide";
@@ -1169,6 +1170,15 @@ export default function SaaSMarketingLandingPage() {
                 >
                   Install App
                 </button>
+              </div>
+              <div className="pt-2">
+                <SocialIconsRow
+                  links={{
+                    ...HOME_SOCIAL_LINKS,
+                    whatsapp: demoWaUrl,
+                  }}
+                  size="sm"
+                />
               </div>
             </div>
 
