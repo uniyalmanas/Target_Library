@@ -212,8 +212,8 @@ export async function POST(req: Request) {
       return false;
     };
 
-    // 1. Check Owner user in database (grants Owner role regardless of frontend toggle)
-    if (ownerUser && (await checkPassword(ownerUser, "owner"))) {
+    // 1. Check Owner user in database when role === "owner"
+    if (role === "owner" && ownerUser && (await checkPassword(ownerUser, "owner"))) {
       return await completeLoginOrChallenge(req, library, {
         role: "owner",
         username: ownerUser.username,
@@ -224,8 +224,8 @@ export async function POST(req: Request) {
       }, rateLimitKey);
     }
 
-    // 2. Check Staff user in database
-    if (staffUser && (await checkPassword(staffUser, "staff"))) {
+    // 2. Check Staff user in database when role === "staff"
+    if (role === "staff" && staffUser && (await checkPassword(staffUser, "staff"))) {
       return respondWithSession({
         role: "staff",
         username: staffUser.username,
@@ -242,7 +242,7 @@ export async function POST(req: Request) {
       const defaultOwnerPass = process.env.OWNER_PASSWORD;
       const defaultStaffPass = process.env.ADMIN_PASSWORD;
 
-      if (defaultOwnerPass && cleanPassword === defaultOwnerPass) {
+      if (role === "owner" && defaultOwnerPass && cleanPassword === defaultOwnerPass) {
         // DEPRECATED: env password fallback retained for live compatibility.
         console.warn("[auth] Deprecated OWNER_PASSWORD env fallback used; configure a bcrypt password hash instead.");
         if (ownerUser) {
@@ -260,7 +260,7 @@ export async function POST(req: Request) {
         }, rateLimitKey);
       }
 
-      if (defaultStaffPass && cleanPassword === defaultStaffPass) {
+      if (role === "staff" && defaultStaffPass && cleanPassword === defaultStaffPass) {
         // DEPRECATED: env password fallback retained for live compatibility.
         console.warn("[auth] Deprecated ADMIN_PASSWORD env fallback used; configure a bcrypt password hash instead.");
         if (staffUser) {

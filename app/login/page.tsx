@@ -701,6 +701,7 @@ function LoginContent() {
           )}
 
           {/* Google OAuth Sign-In for Library Owners & Founder */}
+          {role === "owner" && (
           <div className="space-y-3">
             <div className="relative flex items-center justify-center">
               <div className="border-t border-panel-border w-full"></div>
@@ -728,6 +729,7 @@ function LoginContent() {
               Library owners can sign in 1-click using their linked Gmail ID.
             </p>
           </div>
+          )}
 
           {/* New to KaroPadhai CTA */}
           <div className="pt-3 border-t border-panel-border text-center text-xs text-text-muted">

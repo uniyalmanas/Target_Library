@@ -124,6 +124,10 @@ export function isOwnerAuthorizedForSlug(slug?: string): boolean {
   if (typeof window === "undefined") return false;
   try {
     const session = getStoredSession();
+    // If active session is explicitly staff, never grant owner authority from leftover storage flags
+    if (session?.role === "staff" && !session?.isMaster) {
+      return false;
+    }
     if (isSuperAdminAuthenticated() || session?.isMaster) return true;
 
     // If owner passcode has been verified on this browser/session, grant owner authority!

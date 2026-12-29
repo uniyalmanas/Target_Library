@@ -202,6 +202,11 @@ export default function TenantDeskPage({
   const [showPayEarlyModal, setShowPayEarlyModal] = useState<boolean>(false);
 
   useEffect(() => {
+    const session = getStoredSession();
+    if (session?.role === "staff" && !session?.isMaster) {
+      setIsOwner(false);
+      return;
+    }
     const isSuper = isSuperAdminAuthenticated();
     const isOwnerAuth = isOwnerAuthorizedForSlug(slug);
     const ownerAuth =
@@ -209,7 +214,6 @@ export default function TenantDeskPage({
       (sessionStorage.getItem("target_lib_owner_auth") === "true" ||
         localStorage.getItem("target_lib_owner_auth") === "true");
     const isDemo = isDemoSlug(slug);
-    const session = getStoredSession();
     const hasOwner =
       isSuper ||
       session?.isMaster ||

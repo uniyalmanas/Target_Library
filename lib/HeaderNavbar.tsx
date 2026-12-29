@@ -90,6 +90,10 @@ function HeaderNavbarContent() {
     setActiveSlug(effective);
 
     const isDemo = isDemoSlug(effective);
+    if (session?.role === "staff" && !session?.isMaster) {
+      setIsOwner(false);
+      return;
+    }
     const isOwnerAuth =
       isSuperAdminAuthenticated() ||
       session?.isMaster ||
