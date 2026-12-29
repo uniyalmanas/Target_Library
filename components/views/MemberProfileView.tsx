@@ -397,6 +397,19 @@ export function MemberProfileContent({
                 <span>Aadhaar: <span className="text-text-details font-mono">{member.aadhar_no}</span></span>
               </>
             )}
+            {member.aadhar_image && (
+              <>
+                <span>&bull;</span>
+                <a
+                  href={member.aadhar_image}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-rose-500 hover:underline font-semibold"
+                >
+                  🪪 View Aadhaar Image
+                </a>
+              </>
+            )}
           </div>
           {isOwner && editingId && (
             <div className="mt-3 p-3 rounded-xl bg-input-bg border border-panel-border max-w-md space-y-2">

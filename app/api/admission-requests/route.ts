@@ -83,6 +83,7 @@ export async function POST(req: Request) {
       student_name,
       student_phone,
       aadhar_no,
+      aadhar_image,
       subscription_type,
       shift_type,
       has_sheet = false,
@@ -124,24 +125,40 @@ export async function POST(req: Request) {
         ? parsedPreferredSeat
         : null;
 
-    const { data, error } = await supabase
+    const insertPayload: Record<string, any> = {
+      library_id: library.id,
+      student_name: student_name.trim(),
+      student_phone: normalizedPhone,
+      aadhar_no: aadhar_no?.trim() || null,
+      subscription_type,
+      shift_type: subscription_type === "half_day" ? shift_type : null,
+      has_sheet: Boolean(has_sheet),
+      amount_paid: Number(amount_paid),
+      payment_mode,
+      utr_number: utr_number?.trim() || null,
+      assigned_seat_id: validPreferredSeat,
+      status: "pending",
+    };
+    if (aadhar_image && typeof aadhar_image === "string") {
+      insertPayload.aadhar_image = aadhar_image;
+    }
+
+    let { data, error } = await supabase
       .from("admission_requests")
-      .insert({
-        library_id: library.id,
-        student_name: student_name.trim(),
-        student_phone: normalizedPhone,
-        aadhar_no: aadhar_no?.trim() || null,
-        subscription_type,
-        shift_type: subscription_type === "half_day" ? shift_type : null,
-        has_sheet: Boolean(has_sheet),
-        amount_paid: Number(amount_paid),
-        payment_mode,
-        utr_number: utr_number?.trim() || null,
-        assigned_seat_id: validPreferredSeat,
-        status: "pending",
-      })
+      .insert(insertPayload)
       .select()
       .single();
+
+    if (error && (error.code === "42703" || error.message?.includes("aadhar_image"))) {
+      delete insertPayload.aadhar_image;
+      const retry = await supabase
+        .from("admission_requests")
+        .insert(insertPayload)
+        .select()
+        .single();
+      data = retry.data;
+      error = retry.error;
+    }
 
     if (error) {
       console.error("POST /api/admission-requests db error:", error);
@@ -241,18 +258,32 @@ export async function PUT(req: Request) {
       if (existingMember && namesMatch(existingMember.name, request.student_name)) {
         studentId = existingMember.student_id;
       } else {
-        const { data: newMem, error: memErr } = await insertWithSequenceRecovery<{ student_id: number }>(
+        const newMemberPayload: Record<string, any> = {
+          name: request.student_name,
+          phone: normalizedReqPhone,
+          aadhar_no: request.aadhar_no,
+          date_of_joining: getTodayIST(),
+          library_id: request.library_id,
+        };
+        if (request.aadhar_image) newMemberPayload.aadhar_image = request.aadhar_image;
+
+        let { data: newMem, error: memErr } = await insertWithSequenceRecovery<{ student_id: number }>(
           "members",
           "student_id",
-          {
-            name: request.student_name,
-            phone: normalizedReqPhone,
-            aadhar_no: request.aadhar_no,
-            date_of_joining: getTodayIST(),
-            library_id: request.library_id,
-          },
+          newMemberPayload,
           "student_id"
         );
+        if (memErr && (memErr.code === "42703" || memErr.message?.includes("aadhar_image"))) {
+          delete newMemberPayload.aadhar_image;
+          const retry = await insertWithSequenceRecovery<{ student_id: number }>(
+            "members",
+            "student_id",
+            newMemberPayload,
+            "student_id"
+          );
+          newMem = retry.data;
+          memErr = retry.error;
+        }
 
         if (memErr || !newMem) throw memErr || new Error("Failed to create member");
         studentId = newMem.student_id;

@@ -6,6 +6,7 @@ import { Library, LibrarySettings, ShiftConfig } from "@/lib/types";
 import { FALLBACK_TARGET_LIBRARY, FALLBACK_SETTINGS } from "@/lib/tenant";
 import LibraryLogo from "@/lib/LibraryLogo";
 import { sortShiftsChronologically } from "@/lib/shifts";
+import { compressImageToDataUrl } from "@/lib/imageCompress";
 
 export default function StudentEntranceQRJoinPage({
   params,
@@ -22,6 +23,7 @@ export default function StudentEntranceQRJoinPage({
   const [studentName, setStudentName] = useState("");
   const [studentPhone, setStudentPhone] = useState("");
   const [aadharNo, setAadharNo] = useState("");
+  const [aadharImage, setAadharImage] = useState<string | null>(null);
   const [selectedPlanType, setSelectedPlanType] = useState<"full_day" | "half_day">("half_day");
   const [selectedShiftId, setSelectedShiftId] = useState<string>("shift_1");
   const [hasSheet, setHasSheet] = useState(false);
@@ -141,6 +143,7 @@ export default function StudentEntranceQRJoinPage({
           student_name: studentName,
           student_phone: cleanPhone,
           aadhar_no: aadharNo,
+          aadhar_image: aadharImage || null,
           subscription_type: selectedPlanType,
           shift_type: selectedPlanType === "half_day" ? selectedShiftId : null,
           has_sheet: hasSheet,
@@ -347,6 +350,45 @@ export default function StudentEntranceQRJoinPage({
                 }}
                 className="w-full bg-background border border-panel-border rounded-xl px-3 py-2 text-sm font-mono text-text-main focus:outline-none focus:ring-2 focus:ring-rose-500"
               />
+            </div>
+
+            <div>
+              <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider block mb-1">
+                Aadhaar Card Image (Optional)
+              </label>
+              {aadharImage ? (
+                <div className="flex items-center gap-3 p-2 rounded-xl bg-background border border-emerald-500/40">
+                  <img src={aadharImage} alt="Aadhaar preview" className="w-12 h-8 object-cover rounded border border-panel-border shrink-0" />
+                  <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 truncate flex-1">Aadhaar attached</span>
+                  <button
+                    type="button"
+                    onClick={() => setAadharImage(null)}
+                    className="text-xs font-bold text-rose-500 hover:underline cursor-pointer shrink-0"
+                  >
+                    Remove
+                  </button>
+                </div>
+              ) : (
+                <label className="w-full flex items-center justify-center gap-2 bg-background border border-dashed border-panel-border hover:border-rose-500/60 rounded-xl px-3 py-2.5 text-xs font-semibold text-text-muted hover:text-text-main cursor-pointer transition">
+                  <span>🪪 Upload Aadhaar Photo</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      try {
+                        const dataUrl = await compressImageToDataUrl(file);
+                        setAadharImage(dataUrl);
+                      } catch (err: unknown) {
+                        setErrorMessage(err instanceof Error ? err.message : "Failed to load Aadhaar image");
+                      }
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+              )}
             </div>
 
           </div>

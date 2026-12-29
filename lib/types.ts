@@ -6,6 +6,7 @@ export interface Member {
   name: string;
   phone: string | null;
   aadhar_no?: string | null;
+  aadhar_image?: string | null;
   date_of_joining: string;
   created_at: string;
 }
@@ -181,6 +182,7 @@ export interface AdmissionRequest {
   student_name: string;
   student_phone: string;
   aadhar_no?: string | null;
+  aadhar_image?: string | null;
   subscription_type: "full_day" | "half_day";
   shift_type: string | null;
   has_sheet: boolean;

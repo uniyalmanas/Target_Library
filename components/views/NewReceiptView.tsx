@@ -11,6 +11,7 @@ import { getStoredSession } from "@/lib/auth";
 import { getShiftDisplayLabel, sortShiftsChronologically, getShiftNameWithTiming } from "@/lib/shifts";
 import { computeEndDate, computeDaysBetween, getTodayIST, computeCalendarMonthEnd, computeCustomDaysEnd } from "@/lib/dates";
 import { receiptAbsoluteUrl } from "@/lib/publicReceiptUrl";
+import { compressImageToDataUrl } from "@/lib/imageCompress";
 
 export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
   const params = useSearchParams();
@@ -33,6 +34,7 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
   const [phoneMatches, setPhoneMatches] = useState<{ student_id: number; name: string; phone?: string | null }[]>([]);
   const [allowFamilyPhone, setAllowFamilyPhone] = useState(false);
   const [aadharNo, setAadharNo] = useState("");
+  const [aadharImage, setAadharImage] = useState<string | null>(null);
   const [seatNumber, setSeatNumber] = useState(presetSeat);
   const [sectionsConfig, setSectionsConfig] = useState<SectionConfig[]>([]);
   const [selectedHallId, setSelectedHallId] = useState<string>("");
@@ -342,6 +344,7 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
       name: trimmedName,
       phone: cleanPhone || null,
       aadhar_no: (aadharNo || memberPreview?.aadhar_no || "").trim() || null,
+      aadhar_image: aadharImage || null,
       allow_family_phone: allowFamilyPhone,
       vacate_previous_seat: Boolean(opts?.vacatePreviousSeat),
       keep_previous_seat: Boolean(opts?.keepPreviousSeat),
@@ -467,6 +470,7 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
     setName("");
     setPhone("");
     setAadharNo("");
+    setAadharImage(null);
     setExistingStudentId("");
     setSeatNumber("");
     setMemberPreview(null);
@@ -671,24 +675,63 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
               )}
             </div>
 
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-text-muted mb-1.5">Aadhaar Card Number (Optional)</label>
-              <input
-                type="text"
-                name="aadhar"
-                id="student_aadhar"
-                autoComplete="off"
-                inputMode="numeric"
-                maxLength={14}
-                placeholder="e.g. 1234 5678 9012"
-                value={aadharNo}
-                onChange={(e) => {
-                  const raw = e.target.value.replace(/\D/g, "").slice(0, 12);
-                  const formatted = raw.replace(/(\d{4})(?=\d)/g, "$1 ");
-                  setAadharNo(formatted);
-                }}
-                className="w-full bg-input-bg border border-input-border focus:border-rose-500/80 focus:ring-1 focus:ring-rose-500/30 rounded-lg px-3.5 py-2.5 text-sm font-mono text-foreground placeholder-text-muted transition-all duration-200 outline-none"
-              />
+            <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-text-muted mb-1.5">Aadhaar Card Number (Optional)</label>
+                <input
+                  type="text"
+                  name="aadhar"
+                  id="student_aadhar"
+                  autoComplete="off"
+                  inputMode="numeric"
+                  maxLength={14}
+                  placeholder="e.g. 1234 5678 9012"
+                  value={aadharNo}
+                  onChange={(e) => {
+                    const raw = e.target.value.replace(/\D/g, "").slice(0, 12);
+                    const formatted = raw.replace(/(\d{4})(?=\d)/g, "$1 ");
+                    setAadharNo(formatted);
+                  }}
+                  className="w-full bg-input-bg border border-input-border focus:border-rose-500/80 focus:ring-1 focus:ring-rose-500/30 rounded-lg px-3.5 py-2.5 text-sm font-mono text-foreground placeholder-text-muted transition-all duration-200 outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-text-muted mb-1.5">Aadhaar Card Image (Optional)</label>
+                {aadharImage ? (
+                  <div className="flex items-center gap-3 p-2 rounded-lg bg-input-bg border border-emerald-500/40">
+                    <img src={aadharImage} alt="Aadhaar preview" className="w-12 h-8 object-cover rounded border border-panel-border shrink-0" />
+                    <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 truncate flex-1">Aadhaar attached</span>
+                    <button
+                      type="button"
+                      onClick={() => setAadharImage(null)}
+                      className="text-xs font-bold text-rose-500 hover:underline cursor-pointer shrink-0"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ) : (
+                  <label className="w-full flex items-center justify-center gap-2 bg-input-bg border border-dashed border-input-border hover:border-rose-500/60 rounded-lg px-3.5 py-2.5 text-xs font-semibold text-text-muted hover:text-foreground cursor-pointer transition">
+                    <span>🪪 Upload Aadhaar Photo</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        try {
+                          const dataUrl = await compressImageToDataUrl(file);
+                          setAadharImage(dataUrl);
+                        } catch (err: unknown) {
+                          setResult({ ok: false, message: err instanceof Error ? err.message : "Failed to load Aadhaar image" });
+                        }
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                )}
+              </div>
             </div>
           </div>
 

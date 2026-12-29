@@ -102,6 +102,7 @@ export async function POST(req: Request) {
     name,
     phone,
     aadhar_no,
+    aadhar_image,
     seat_id,
     seat_number,
     subscription_type,
@@ -347,6 +348,7 @@ export async function POST(req: Request) {
           library_id: libraryId,
         };
         if (aadhar_no) memberData.aadhar_no = aadhar_no.trim();
+        if (aadhar_image && typeof aadhar_image === "string") memberData.aadhar_image = aadhar_image;
 
         let { error: memberError } = await supabase
           .from("members")
@@ -355,9 +357,16 @@ export async function POST(req: Request) {
           .single();
 
         // Safe fallback if column does not exist yet on DB
-        if (memberError && (memberError.code === "42703" || memberError.message?.includes("library_id") || memberError.message?.includes("aadhar_no"))) {
+        if (
+          memberError &&
+          (memberError.code === "42703" ||
+            memberError.message?.includes("library_id") ||
+            memberError.message?.includes("aadhar_no") ||
+            memberError.message?.includes("aadhar_image"))
+        ) {
           delete memberData.library_id;
           delete memberData.aadhar_no;
+          delete memberData.aadhar_image;
           const retry = await supabase.from("members").insert(memberData).select().single();
           memberError = retry.error;
         }
@@ -406,6 +415,9 @@ export async function POST(req: Request) {
       if (aadhar_no && typeof aadhar_no === "string" && aadhar_no.trim()) {
         updateData.aadhar_no = aadhar_no.trim();
       }
+      if (aadhar_image && typeof aadhar_image === "string" && aadhar_image.trim()) {
+        updateData.aadhar_image = aadhar_image;
+      }
       if (normalizedPhone && !existingPhone10) {
         const phoneMatches = await findMembersByPhone(supabase, libraryId, normalizedPhone, resolvedStudentId);
         const targetName = existingMember.name;
@@ -436,8 +448,9 @@ export async function POST(req: Request) {
             .update(updateData)
             .eq("student_id", resolvedStudentId)
             .eq("library_id", libraryId);
-          if (updErr && (updErr.code === "42703" || updErr.message?.includes("aadhar_no"))) {
+          if (updErr && (updErr.code === "42703" || updErr.message?.includes("aadhar_no") || updErr.message?.includes("aadhar_image"))) {
             delete updateData.aadhar_no;
+            delete updateData.aadhar_image;
             if (Object.keys(updateData).length > 0) {
               await supabase
                 .from("members")
@@ -483,6 +496,7 @@ export async function POST(req: Request) {
         library_id: libraryId,
       };
       if (aadhar_no) memberData.aadhar_no = aadhar_no.trim();
+      if (aadhar_image && typeof aadhar_image === "string") memberData.aadhar_image = aadhar_image;
 
       let { data: newMember, error: memberError } = await insertWithSequenceRecovery(
         "members",
@@ -491,8 +505,9 @@ export async function POST(req: Request) {
       );
 
       // Safe fallback if column does not exist yet on DB
-      if (memberError && (memberError.code === "42703" || memberError.message?.includes("aadhar_no"))) {
+      if (memberError && (memberError.code === "42703" || memberError.message?.includes("aadhar_no") || memberError.message?.includes("aadhar_image"))) {
         delete memberData.aadhar_no;
+        delete memberData.aadhar_image;
         const retry = await insertWithSequenceRecovery("members", "student_id", memberData);
         newMember = retry.data;
         memberError = retry.error;
