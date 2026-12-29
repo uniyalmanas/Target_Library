@@ -196,6 +196,15 @@ export default function TenantDeskPage({
     return [];
   });
   const [showFloatingModal, setShowFloatingModal] = useState<boolean>(false);
+  const [onboardFloatingTarget, setOnboardFloatingTarget] = useState<any | null>(null);
+  const [onboardHallId, setOnboardHallId] = useState<string>("");
+  const [onboardSeatNumber, setOnboardSeatNumber] = useState<string>("");
+  const [onboardSubType, setOnboardSubType] = useState<"full_day" | "half_day">("full_day");
+  const [onboardShiftId, setOnboardShiftId] = useState<string>("shift_1");
+  const [onboardAmount, setOnboardAmount] = useState<string>("0");
+  const [onboardPaymentMode, setOnboardPaymentMode] = useState<"cash" | "online">("cash");
+  const [onboardingFloating, setOnboardingFloating] = useState<boolean>(false);
+  const [onboardError, setOnboardError] = useState<string | null>(null);
 
   // User Authentication & Role Detection
   const [isOwner, setIsOwner] = useState<boolean>(false);
@@ -2006,45 +2015,267 @@ export default function TenantDeskPage({
               </p>
             </div>
 
-            <div className="flex-1 overflow-y-auto space-y-2 pr-1 divide-y divide-panel-border">
-              {floatingStudents.length === 0 ? (
+            <div className="flex-1 overflow-y-auto pr-1">
+              {onboardFloatingTarget ? (
+                <div className="bg-background border border-panel-border rounded-2xl p-4 space-y-4">
+                  <div className="flex items-center justify-between border-b border-panel-border pb-2.5">
+                    <div>
+                      <div className="text-xs font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">
+                        Move to Permanent Seat
+                      </div>
+                      <div className="text-sm font-black text-foreground mt-0.5">
+                        {onboardFloatingTarget.members?.name || "Student"}{" "}
+                        <span className="font-mono text-xs text-text-muted">#{onboardFloatingTarget.student_id}</span>
+                      </div>
+                      <div className="text-[11px] text-text-muted">
+                        Floating Pass #{onboardFloatingTarget.receipt_no} • Valid until {onboardFloatingTarget.end_date}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOnboardFloatingTarget(null);
+                        setOnboardError(null);
+                      }}
+                      className="text-xs font-bold text-text-muted hover:text-foreground px-2.5 py-1 rounded-lg border border-panel-border cursor-pointer"
+                    >
+                      ← Back
+                    </button>
+                  </div>
+
+                  {onboardError && (
+                    <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-600 dark:text-rose-400 font-medium">
+                      ⚠️ {onboardError}
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    {sections.length > 0 && (
+                      <div>
+                        <label className="block font-bold text-text-muted mb-1">Classroom / Hall *</label>
+                        <select
+                          value={onboardHallId || sections[0]?.id || ""}
+                          onChange={(e) => {
+                            setOnboardHallId(e.target.value);
+                            setOnboardSeatNumber("");
+                          }}
+                          className="w-full bg-input-bg border border-panel-border rounded-xl px-3 py-2 font-semibold text-foreground outline-none focus:border-indigo-500"
+                        >
+                          {sections.map((sec) => {
+                            const count = Math.max(1, sec.to_seat - sec.from_seat + 1);
+                            return (
+                              <option key={sec.id} value={sec.id}>
+                                {sec.name} ({sec.restart_numbering ? `1–${count}` : `${sec.from_seat}–${sec.to_seat}`})
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </div>
+                    )}
+
+                    <div>
+                      <label className="block font-bold text-text-muted mb-1">Permanent Seat (Free) *</label>
+                      <select
+                        value={onboardSeatNumber}
+                        onChange={(e) => setOnboardSeatNumber(e.target.value)}
+                        className="w-full bg-input-bg border border-panel-border rounded-xl px-3 py-2 font-mono font-bold text-foreground outline-none focus:border-indigo-500"
+                      >
+                        <option value="">-- Select Free Seat --</option>
+                        {(() => {
+                          const activeHall = sections.find((s) => s.id === (onboardHallId || sections[0]?.id));
+                          const hallSeats = seats
+                            .filter((s) => !s.occupied)
+                            .filter((s) =>
+                              activeHall ? s.seat_number >= activeHall.from_seat && s.seat_number <= activeHall.to_seat : true
+                            );
+                          return hallSeats.map((s) => {
+                            const disp = activeHall?.restart_numbering
+                              ? s.seat_number - activeHall.from_seat + 1
+                              : s.seat_number;
+                            return (
+                              <option key={s.seat_id} value={String(s.seat_number)}>
+                                Seat #{disp}{activeHall?.restart_numbering ? ` (Desk #${s.seat_number})` : ""}
+                              </option>
+                            );
+                          });
+                        })()}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-text-muted mb-1">Subscription Plan</label>
+                      <select
+                        value={onboardSubType}
+                        onChange={(e) => setOnboardSubType(e.target.value as "full_day" | "half_day")}
+                        className="w-full bg-input-bg border border-panel-border rounded-xl px-3 py-2 font-semibold text-foreground outline-none focus:border-indigo-500"
+                      >
+                        <option value="full_day">Full Day</option>
+                        <option value="half_day">Half Day / Shift</option>
+                      </select>
+                    </div>
+
+                    {onboardSubType === "half_day" && (
+                      <div>
+                        <label className="block font-bold text-text-muted mb-1">Shift Window</label>
+                        <select
+                          value={onboardShiftId}
+                          onChange={(e) => setOnboardShiftId(e.target.value)}
+                          className="w-full bg-input-bg border border-panel-border rounded-xl px-3 py-2 font-semibold text-foreground outline-none focus:border-indigo-500"
+                        >
+                          {(settings.shifts_config || [])
+                            .filter((s) => s.id !== "full_day")
+                            .map((s) => (
+                              <option key={s.id} value={s.id}>
+                                {s.name} ({s.start_time}–{s.end_time})
+                              </option>
+                            ))}
+                        </select>
+                      </div>
+                    )}
+
+                    <div>
+                      <label className="block font-bold text-text-muted mb-1">Extra Fee Collected (₹)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={onboardAmount}
+                        onChange={(e) => setOnboardAmount(e.target.value)}
+                        className="w-full bg-input-bg border border-panel-border rounded-xl px-3 py-2 font-mono font-bold text-foreground outline-none focus:border-indigo-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-text-muted mb-1">Payment Mode</label>
+                      <select
+                        value={onboardPaymentMode}
+                        onChange={(e) => setOnboardPaymentMode(e.target.value as "cash" | "online")}
+                        className="w-full bg-input-bg border border-panel-border rounded-xl px-3 py-2 font-semibold text-foreground outline-none focus:border-indigo-500"
+                      >
+                        <option value="cash">Cash</option>
+                        <option value="online">Online / UPI</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!onboardSeatNumber) {
+                          setOnboardError("Please select a permanent seat number.");
+                          return;
+                        }
+                        setOnboardingFloating(true);
+                        setOnboardError(null);
+                        try {
+                          const matchedSeat = seats.find((s) => String(s.seat_number) === onboardSeatNumber);
+                          const res = await fetch("/api/receipts", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              slug,
+                              student_id: onboardFloatingTarget.student_id,
+                              seat_id: matchedSeat?.seat_id,
+                              seat_number: Number(onboardSeatNumber),
+                              subscription_type: onboardSubType,
+                              shift_type: onboardSubType === "half_day" ? onboardShiftId : null,
+                              has_sheet: false,
+                              amount_paid: Number(onboardAmount) || 0,
+                              payment_mode: onboardPaymentMode,
+                              start_date: getTodayIST(),
+                              end_date: onboardFloatingTarget.end_date,
+                              vacate_floating_receipt_no: onboardFloatingTarget.receipt_no,
+                            }),
+                          });
+                          const data = await res.json();
+                          if (!res.ok) throw new Error(data.error || "Failed to onboard student permanently");
+                          setOnboardFloatingTarget(null);
+                          setOnboardSeatNumber("");
+                          await Promise.all([fetchSeats(), fetchFloatingStudents()]);
+                        } catch (err: unknown) {
+                          setOnboardError(err instanceof Error ? err.message : "Failed to move student");
+                        } finally {
+                          setOnboardingFloating(false);
+                        }
+                      }}
+                      disabled={onboardingFloating}
+                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-sm transition cursor-pointer disabled:opacity-50"
+                    >
+                      {onboardingFloating ? "Moving to Main Desk..." : "✓ Confirm & Move to Main Desk"}
+                    </button>
+                  </div>
+                </div>
+              ) : floatingStudents.length === 0 ? (
                 <div className="p-8 text-center text-xs text-text-muted">
                   No active floating students registered right now.
                 </div>
               ) : (
-                floatingStudents.map((st: any) => (
-                  <div key={st.receipt_no} className="pt-2.5 first:pt-0 flex items-center justify-between gap-3 text-xs">
-                    <div>
-                      <div className="font-bold text-foreground text-sm flex items-center gap-2">
-                        <span>{st.members?.name || "Student"}</span>
-                        <span className="font-mono text-[10px] bg-neutral-500/10 px-1.5 py-0.5 rounded text-text-muted">
-                          #{st.student_id}
-                        </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {floatingStudents.map((st: any, idx: number) => (
+                    <div
+                      key={st.receipt_no}
+                      className="rounded-t-xs rounded-b-xl border border-indigo-500/30 border-t-[3.5px] border-t-indigo-500 bg-indigo-500/5 p-3.5 flex flex-col justify-between gap-2.5 shadow-2xs"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 font-mono text-[10px] font-black">
+                              DESK F-{idx + 1}
+                            </span>
+                            <span className="font-mono text-[10px] text-text-muted">
+                              #{st.student_id}
+                            </span>
+                          </div>
+                          <div className="font-black text-foreground text-sm mt-1">
+                            {st.members?.name || "Student"}
+                          </div>
+                        </div>
+                        <div className="text-right font-mono shrink-0">
+                          <span className="font-black text-emerald-600 dark:text-emerald-400 text-xs">
+                            ₹{st.amount_paid}
+                          </span>
+                          <span className="block text-[9px] text-text-muted uppercase font-bold">
+                            {st.payment_mode}
+                          </span>
+                        </div>
                       </div>
-                      <div className="text-[11px] text-text-muted flex items-center gap-3 mt-0.5">
+
+                      <div className="text-[11px] text-text-muted space-y-0.5">
                         {st.members?.phone && (
-                          <a href={`tel:${st.members.phone}`} className="hover:underline hover:text-rose-500">
-                            📞 {st.members.phone}
-                          </a>
+                          <div>
+                            <a href={`tel:${st.members.phone}`} className="hover:underline hover:text-rose-500">
+                              📞 {st.members.phone}
+                            </a>
+                          </div>
                         )}
-                        <span>Valid: {st.start_date} &rarr; {st.end_date}</span>
+                        <div>Valid: {st.start_date} &rarr; {st.end_date}</div>
+                      </div>
+
+                      <div className="flex items-center gap-2 pt-1 border-t border-indigo-500/15">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOnboardFloatingTarget(st);
+                            setOnboardHallId(sections[0]?.id || "");
+                            setOnboardSeatNumber("");
+                            setOnboardAmount("0");
+                            setOnboardError(null);
+                          }}
+                          className="flex-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] transition cursor-pointer text-center"
+                        >
+                          Onboard Permanently →
+                        </button>
+                        <Link
+                          href={`/receipts/${st.receipt_no}`}
+                          target="_blank"
+                          className="px-2.5 py-1.5 rounded-lg border border-panel-border hover:bg-neutral-500/10 font-bold text-[11px] transition text-text-main shrink-0"
+                        >
+                          Pass
+                        </Link>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <div className="text-right font-mono">
-                        <span className="font-bold text-emerald-600 dark:text-emerald-400">₹{st.amount_paid}</span>
-                        <span className="block text-[10px] text-text-muted uppercase font-bold">{st.payment_mode}</span>
-                      </div>
-                      <Link
-                        href={`/receipts/${st.receipt_no}`}
-                        target="_blank"
-                        className="px-2.5 py-1.5 rounded-lg border border-panel-border hover:bg-neutral-500/10 font-bold text-[11px] transition text-text-main"
-                      >
-                        Pass →
-                      </Link>
-                    </div>
-                  </div>
-                ))
+                  ))}
+                </div>
               )}
             </div>
 

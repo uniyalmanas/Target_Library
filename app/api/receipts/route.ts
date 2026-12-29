@@ -120,6 +120,7 @@ export async function POST(req: Request) {
     allow_family_phone = false,
     vacate_previous_seat = false,
     keep_previous_seat = false,
+    vacate_floating_receipt_no = null,
   } = body;
 
   const isFloating = Boolean(
@@ -584,6 +585,15 @@ export async function POST(req: Request) {
         .update({ is_vacated: true })
         .eq("library_id", libraryId)
         .in("receipt_no", toVacate);
+    }
+
+    if (vacate_floating_receipt_no) {
+      await supabase
+        .from("receipts")
+        .update({ is_vacated: true })
+        .eq("library_id", libraryId)
+        .eq("receipt_no", Number(vacate_floating_receipt_no))
+        .eq("shift_type", "floating");
     }
   }
 
