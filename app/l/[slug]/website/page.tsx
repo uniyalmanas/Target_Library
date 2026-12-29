@@ -141,6 +141,7 @@ export default function LibraryWebsiteBuilderPage({
   const [faqs, setFaqs] = useState<WebsiteFaqItem[]>([]);
   const [googleMapsUrl, setGoogleMapsUrl] = useState("");
   const [whatsappNumber, setWhatsappNumber] = useState("");
+  const [landlineNumber, setLandlineNumber] = useState("");
   const [latitude, setLatitude] = useState<number | null>(null);
   const [longitude, setLongitude] = useState<number | null>(null);
   const [pinningGps, setPinningGps] = useState(false);
@@ -184,6 +185,7 @@ export default function LibraryWebsiteBuilderPage({
           if (Array.isArray(wc.faqs)) setFaqs(wc.faqs);
           if (wc.google_maps_url) setGoogleMapsUrl(wc.google_maps_url);
           if (wc.whatsapp_number) setWhatsappNumber(wc.whatsapp_number);
+          if (wc.landline_number) setLandlineNumber(wc.landline_number);
           if (typeof wc.latitude === "number") setLatitude(wc.latitude);
           if (typeof wc.longitude === "number") setLongitude(wc.longitude);
           if (typeof wc.show_shift_pricing === "boolean") setShowShiftPricing(wc.show_shift_pricing);
@@ -304,6 +306,7 @@ export default function LibraryWebsiteBuilderPage({
     faqs: faqs.filter((f) => f.q.trim() && f.a.trim()),
     google_maps_url: googleMapsUrl.trim(),
     whatsapp_number: whatsappNumber.trim(),
+    landline_number: landlineNumber.trim(),
     latitude,
     longitude,
     show_shift_pricing: showShiftPricing,
@@ -845,6 +848,17 @@ export default function LibraryWebsiteBuilderPage({
                   type="text"
                   value={whatsappNumber}
                   onChange={(e) => setWhatsappNumber(e.target.value)}
+                  placeholder="e.g. 9876543210"
+                  className="w-full px-3 py-2 rounded-xl bg-background border border-panel-border text-xs text-text-main"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-text-muted mb-1">Landline Number (Optional)</label>
+                <input
+                  type="text"
+                  value={landlineNumber}
+                  onChange={(e) => setLandlineNumber(e.target.value)}
+                  placeholder="e.g. 0135-4158646"
                   className="w-full px-3 py-2 rounded-xl bg-background border border-panel-border text-xs text-text-main"
                 />
               </div>

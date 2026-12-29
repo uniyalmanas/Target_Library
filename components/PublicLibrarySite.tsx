@@ -471,7 +471,10 @@ export default function PublicLibrarySite({
         `Hi ${library.name}, I saw your website and want to inquire about seat availability.`
       )}`
     : null;
-  const telHref = library.phone ? `tel:${library.phone.replace(/\s+/g, "")}` : null;
+  const landlineDisplay = config.landline_number?.trim() || "";
+  const landlineHref = landlineDisplay ? `tel:${landlineDisplay.replace(/[^\d+]/g, "")}` : null;
+  const primaryPhoneDisplay = library.phone?.trim() || landlineDisplay;
+  const telHref = primaryPhoneDisplay ? `tel:${primaryPhoneDisplay.replace(/[^\d+]/g, "")}` : null;
 
   const defaultFaqItems = [
     {
@@ -1259,7 +1262,17 @@ export default function PublicLibrarySite({
                 {library.phone && (
                   <p className={`text-sm font-bold flex items-center gap-2 ${theme.heading}`}>
                     <span>📞</span>
-                    <span>{library.phone}</span>
+                    <a href={`tel:${library.phone.replace(/[^\d+]/g, "")}`} className="hover:underline">
+                      {library.phone}
+                    </a>
+                  </p>
+                )}
+                {landlineDisplay && landlineDisplay !== library.phone && (
+                  <p className={`text-sm font-bold flex items-center gap-2 ${theme.heading}`}>
+                    <span>☎️</span>
+                    <a href={landlineHref || "#"} className="hover:underline">
+                      Landline: {landlineDisplay}
+                    </a>
                   </p>
                 )}
                 {distanceKm !== null && (
@@ -1534,6 +1547,15 @@ export default function PublicLibrarySite({
                     >
                       <IconPhone className="w-4 h-4 shrink-0" />
                       <span>Call Desk</span>
+                    </a>
+                  )}
+                  {landlineHref && library.phone && landlineDisplay !== library.phone && (
+                    <a
+                      href={landlineHref}
+                      className="px-6 py-3.5 rounded-full text-sm font-bold bg-white/10 hover:bg-white/15 text-white border border-white/25 transition inline-flex items-center justify-center gap-1.5"
+                    >
+                      <span>☎️</span>
+                      <span>Call Landline</span>
                     </a>
                   )}
                 </div>

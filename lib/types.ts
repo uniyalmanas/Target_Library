@@ -142,6 +142,7 @@ export interface WebsiteConfig {
   faqs?: WebsiteFaqItem[];
   google_maps_url?: string;
   whatsapp_number?: string;
+  landline_number?: string;
   latitude?: number | null;
   longitude?: number | null;
   show_shift_pricing?: boolean;
