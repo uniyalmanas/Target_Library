@@ -50,6 +50,8 @@ export default function StudentEntranceQRJoinPage({
             const halfShifts = sorted.filter((s) => s.id !== "full_day");
             if (halfShifts.length > 0) {
               setSelectedShiftId((prev) => halfShifts.some((s) => s.id === prev) ? prev : halfShifts[0].id);
+            } else {
+              setSelectedPlanType("full_day");
             }
           }
         }
@@ -95,7 +97,10 @@ export default function StudentEntranceQRJoinPage({
 
   // Compute Active Amount
   const shifts: ShiftConfig[] = sortShiftsChronologically(settings.shifts_config || FALLBACK_SETTINGS.shifts_config);
-  const currentShift = shifts.find((s) => s.id === (selectedPlanType === "full_day" ? "full_day" : selectedShiftId)) || shifts[0];
+  const halfDayShifts = shifts.filter((s) => s.id !== "full_day");
+  const hasHalfDayShifts = halfDayShifts.length > 0;
+  const effectivePlanType = hasHalfDayShifts ? selectedPlanType : "full_day";
+  const currentShift = shifts.find((s) => s.id === (effectivePlanType === "full_day" ? "full_day" : selectedShiftId)) || shifts[0];
   const calculatedAmount = hasSheet ? currentShift.sheet_price : currentShift.base_price;
 
   const configuredHalls = Array.isArray(settings.sections_config) ? settings.sections_config : [];
@@ -400,38 +405,41 @@ export default function StudentEntranceQRJoinPage({
             </h3>
 
             {/* Plan Type Pills */}
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setSelectedPlanType("half_day")}
-                className={`py-2 px-3 rounded-xl border text-xs font-bold transition cursor-pointer ${
-                  selectedPlanType === "half_day"
-                    ? "bg-rose-500/15 border-rose-500 text-rose-600 dark:text-rose-400"
-                    : "border-panel-border bg-background text-text-muted"
-                }`}
-              >
-                Half Day Shift
-              </button>
+            <div className={hasHalfDayShifts ? "grid grid-cols-2 gap-2" : "grid grid-cols-1"}>
+              {hasHalfDayShifts && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedPlanType("half_day")}
+                  className={`py-2 px-3 rounded-xl border text-xs font-bold transition cursor-pointer ${
+                    effectivePlanType === "half_day"
+                      ? "bg-rose-500/15 border-rose-500 text-rose-600 dark:text-rose-400"
+                      : "border-panel-border bg-background text-text-muted"
+                  }`}
+                >
+                  Half Day Shift
+                </button>
+              )}
 
               <button
                 type="button"
                 onClick={() => setSelectedPlanType("full_day")}
-                className={`py-2 px-3 rounded-xl border text-xs font-bold transition cursor-pointer ${
-                  selectedPlanType === "full_day"
+                className={`py-2 px-3 rounded-xl border text-xs font-bold transition cursor-pointer flex items-center justify-center gap-2 ${
+                  effectivePlanType === "full_day"
                     ? "bg-rose-500/15 border-rose-500 text-rose-600 dark:text-rose-400"
                     : "border-panel-border bg-background text-text-muted"
                 }`}
               >
-                {shifts.find((s) => s.id === "full_day")?.name || "Full Day Pass"}
+                <span>Full Day</span>
+                {!hasHalfDayShifts && (
+                  <span className="font-black text-text-main">• ₹{calculatedAmount}</span>
+                )}
               </button>
             </div>
 
             {/* Shifts Selection (if half day) */}
-            {selectedPlanType === "half_day" && (
+            {hasHalfDayShifts && effectivePlanType === "half_day" && (
               <div className="space-y-2 pt-1">
-                {shifts
-                  .filter((s) => s.id !== "full_day")
-                  .map((shift) => (
+                {halfDayShifts.map((shift) => (
                     <label
                       key={shift.id}
                       className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition ${
