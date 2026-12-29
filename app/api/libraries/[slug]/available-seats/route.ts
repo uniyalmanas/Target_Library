@@ -69,6 +69,14 @@ export async function GET(
     );
 
     const seatNumbers = Array.from({ length: totalSeats }, (_, i) => i + 1);
+    const seatIdToNumber = new Map<number, number>();
+    for (const s of seatsRes.data || []) {
+      const sId = Number((s as any).seat_id);
+      const sNum = Number((s as any).seat_number);
+      if (Number.isFinite(sId) && Number.isFinite(sNum)) {
+        seatIdToNumber.set(sId, sNum);
+      }
+    }
 
     let activeReceipts: any[] = receiptsRes.data || [];
     if (receiptsRes.error) {
@@ -88,7 +96,7 @@ export async function GET(
       if (r.shift_type === "floating") continue;
       if (r.start_date && r.start_date > today) continue;
 
-      const seatNum = Number(r.seat_id);
+      const seatNum = seatIdToNumber.get(Number(r.seat_id)) ?? Number(r.seat_id);
       if (!Number.isFinite(seatNum) || seatNum <= 0) continue;
 
       if (subscriptionType === "full_day" || r.subscription_type === "full_day") {
