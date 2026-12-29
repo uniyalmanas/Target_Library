@@ -7,7 +7,7 @@ import Link from "next/link";
 import EditReceiptModal from "@/lib/EditReceiptModal";
 import LibraryLogo from "@/lib/LibraryLogo";
 import { generateUpiIntentUrl, generateUpiQrCodeUrl } from "@/lib/upi";
-import { ShiftConfig } from "@/lib/types";
+import { ShiftConfig, SectionConfig } from "@/lib/types";
 import { DEFAULT_SHIFTS } from "@/lib/tenant";
 import { getShiftDisplayLabel, sortShiftsChronologically } from "@/lib/shifts";
 import { computeFeeVariance } from "@/lib/feeVariance";
@@ -30,6 +30,7 @@ function ReceiptDetails() {
     upi_name?: string | null;
   } | null>(null);
   const [shiftsConfig, setShiftsConfig] = useState<ShiftConfig[]>(DEFAULT_SHIFTS);
+  const [sectionsConfig, setSectionsConfig] = useState<SectionConfig[]>([]);
   const [copiedUpi, setCopiedUpi] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
 
@@ -59,6 +60,9 @@ function ReceiptDetails() {
         }
         if (Array.isArray(json.shiftsConfig)) {
           setShiftsConfig(sortShiftsChronologically(json.shiftsConfig));
+        }
+        if (Array.isArray(json.sectionsConfig)) {
+          setSectionsConfig(json.sectionsConfig);
         }
         setLimitedPass(json.limited === true);
       } catch (err) {
@@ -104,9 +108,20 @@ function ReceiptDetails() {
   const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(shareUrl)}`;
 
   const isFloating = data?.shift_type === "floating" || data?.seats?.seat_number === 9999;
+  const rawSeatNum = Number(data?.seats?.seat_number || data?.seat_id);
+  const matchedHall =
+    !isFloating && Number.isFinite(rawSeatNum)
+      ? sectionsConfig.find((s) => rawSeatNum >= s.from_seat && rawSeatNum <= s.to_seat) || null
+      : null;
+  const displaySeatNum =
+    matchedHall?.restart_numbering && Number.isFinite(rawSeatNum)
+      ? rawSeatNum - matchedHall.from_seat + 1
+      : rawSeatNum;
   const seatDisplay = isFloating
     ? "Floating / Flexible (Daily Seating on Vacant Desks)"
-    : `Seat #${data?.seats?.seat_number || data?.seat_id}`;
+    : matchedHall
+    ? `${matchedHall.name} • Seat #${displaySeatNum}`
+    : `Seat #${displaySeatNum}`;
   const effectiveShiftLabel = isFloating
     ? "Floating Pass (Daily Vacancy Access)"
     : shiftLabel;
@@ -143,7 +158,7 @@ function ReceiptDetails() {
   );
 
   return (
-    <div className="max-w-3xl mx-auto space-y-8">
+    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8">
       {limitedPass && (
         <div className="no-print text-xs text-amber-700 dark:text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-lg px-4 py-2">
           This is a public pass link. For payment details and full invoice access, ask your library for a secure pass link.
@@ -259,7 +274,7 @@ function ReceiptDetails() {
         <div className="md:col-span-2 space-y-4 print-block">
           <h2 className="text-xs font-bold uppercase tracking-wider text-text-muted no-print">Membership Card</h2>
           
-          <div className="w-full aspect-[1.586/1] bg-gradient-to-tr from-neutral-900 to-neutral-950 border border-neutral-800 rounded-2xl p-5 relative overflow-hidden shadow-xl text-neutral-100 flex flex-col justify-between font-sans">
+          <div className="w-full aspect-[1.586/1] bg-gradient-to-tr from-neutral-900 to-neutral-950 border border-neutral-800 rounded-2xl p-5 sm:p-6 relative overflow-hidden shadow-xl text-neutral-100 flex flex-col justify-between font-sans">
             {/* Hologram Design Element */}
             <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-bl from-rose-500/10 to-transparent pointer-events-none" />
             <div className="absolute -bottom-10 -left-10 w-28 h-28 rounded-full bg-rose-600/5 blur-xl pointer-events-none" />
@@ -278,12 +293,16 @@ function ReceiptDetails() {
                   <h3 className="text-[10px] font-extrabold text-neutral-200 mt-0.5">STUDENT PASS</h3>
                 </div>
               </div>
-              <span className={`text-[9px] px-2 py-0.5 rounded-full border font-semibold uppercase tracking-wider ${
+              <span className={`text-[9px] px-2 py-0.5 rounded-full border font-semibold uppercase tracking-wider max-w-[155px] truncate ${
                 isFloating
                   ? "bg-indigo-500/15 border-indigo-500/30 text-indigo-400"
                   : "bg-rose-500/10 border border-rose-500/20 text-rose-400"
               }`}>
-                {isFloating ? "🌐 Floating Pass" : `Seat ${data.seats?.seat_number}`}
+                {isFloating
+                  ? "🌐 Floating Pass"
+                  : matchedHall
+                  ? `${matchedHall.name} • Seat ${displaySeatNum}`
+                  : `Seat ${displaySeatNum}`}
               </span>
             </div>
 
@@ -319,7 +338,7 @@ function ReceiptDetails() {
         </div>
 
         {/* Right Side: Professional Invoice */}
-        <div className="md:col-span-3 bg-card-bg border border-card-border rounded-2xl p-6 shadow-xl space-y-6 print-full">
+        <div className="md:col-span-3 bg-card-bg border border-card-border rounded-2xl p-6 sm:p-7 shadow-xl space-y-6 print-full">
           <div className="flex justify-between items-start border-b border-panel-border pb-4">
             <div>
               <h1 className="text-lg font-bold text-foreground">INVOICE / RECEIPT</h1>
@@ -356,7 +375,16 @@ function ReceiptDetails() {
             </div>
             <div className="text-right">
               <p className="font-semibold text-text-muted mb-1.5">Reservation details:</p>
-              <p className="font-bold text-foreground">Seat Number: {data.seats?.seat_number}</p>
+              {matchedHall && (
+                <p className="font-bold text-rose-600 dark:text-rose-400">
+                  Hall: {matchedHall.name}
+                </p>
+              )}
+              <p className="font-bold text-foreground">
+                {isFloating
+                  ? "Seat: Floating Pass"
+                  : `Seat Number: ${displaySeatNum}`}
+              </p>
               <p className="text-text-details mt-0.5">{shiftLabel}</p>
               <p className="text-text-details">Sheets Desk: {data.has_sheet ? "Included" : "None"}</p>
               <p className="text-text-details font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">
