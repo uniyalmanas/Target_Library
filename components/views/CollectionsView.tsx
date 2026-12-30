@@ -28,7 +28,9 @@ interface DailyPayment {
   amount_paid: number;
   expected_amount?: number | null;
   fee_note?: string | null;
-  payment_mode?: "cash" | "online";
+  payment_mode?: "cash" | "online" | "split";
+  cash_amount?: number | null;
+  online_amount?: number | null;
   verification_status?: "pending" | "verified" | "flagged";
   verified_at?: string | null;
   verified_by?: string | null;
@@ -912,12 +914,18 @@ export function CollectionsContent({ tenantSlug }: { tenantSlug?: string }) {
                           <td className="py-3 px-4">
                             <span
                               className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                p.payment_mode === "online"
+                                p.payment_mode === "split"
+                                  ? "bg-purple-500/15 text-purple-600 dark:text-purple-400"
+                                  : p.payment_mode === "online"
                                   ? "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400"
                                   : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
                               }`}
                             >
-                              {p.payment_mode === "online" ? "📱 Online" : "💵 Cash"}
+                              {p.payment_mode === "split"
+                                ? `🔀 Split (₹${p.cash_amount ?? 0} + ₹${p.online_amount ?? 0})`
+                                : p.payment_mode === "online"
+                                ? "📱 Online"
+                                : "💵 Cash"}
                             </span>
                           </td>
                           <td className="py-3 px-4 font-extrabold text-text-main">
@@ -1349,7 +1357,11 @@ export function CollectionsContent({ tenantSlug }: { tenantSlug?: string }) {
 
                       {/* Payment Mode */}
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        {p.payment_mode === "online" ? (
+                        {p.payment_mode === "split" ? (
+                          <span className="inline-flex items-center gap-1 bg-purple-500/15 text-purple-700 dark:text-purple-400 border border-purple-500/20 text-[11px] font-semibold px-2 py-0.5 rounded-full">
+                            🔀 ₹{p.cash_amount ?? 0} Cash + ₹{p.online_amount ?? 0} UPI
+                          </span>
+                        ) : p.payment_mode === "online" ? (
                           <span className="inline-flex items-center gap-1 bg-indigo-500/15 text-indigo-700 dark:text-indigo-400 border border-indigo-500/20 text-[11px] font-semibold px-2 py-0.5 rounded-full">
                             📱 Online
                           </span>
@@ -1417,7 +1429,7 @@ export function CollectionsContent({ tenantSlug }: { tenantSlug?: string }) {
                                 amount_paid: p.amount_paid,
                                 expected_amount: p.expected_amount ?? null,
                                 fee_note: p.fee_note ?? null,
-                                payment_mode: p.payment_mode || "cash",
+                                payment_mode: p.payment_mode === "online" ? "online" : "cash",
                                 start_date: p.start_date,
                                 end_date: p.end_date,
                               })

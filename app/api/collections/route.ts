@@ -57,6 +57,8 @@ export async function GET(req: Request) {
         expected_amount,
         fee_note,
         payment_mode,
+        cash_amount,
+        online_amount,
         verification_status,
         verified_at,
         verified_by,
@@ -86,6 +88,8 @@ export async function GET(req: Request) {
       receiptsError &&
       (receiptsError.code === "42703" ||
         receiptsError.message?.includes("payment_mode") ||
+        receiptsError.message?.includes("cash_amount") ||
+        receiptsError.message?.includes("online_amount") ||
         receiptsError.message?.includes("expected_amount") ||
         receiptsError.message?.includes("fee_note") ||
         receiptsError.message?.includes("is_cancelled") ||
@@ -177,7 +181,8 @@ export async function GET(req: Request) {
       const amount = Number(r.amount_paid) || 0;
       totalCollected += amount;
 
-      const mode = (r as any).payment_mode === "online" ? "online" : "cash";
+      const rawMode = (r as any).payment_mode;
+      const mode = rawMode === "online" ? "online" : rawMode === "split" ? "split" : "cash";
       const rawStatus = (r as any).verification_status;
       const verificationStatus: "pending" | "verified" | "flagged" =
         rawStatus === "verified" || rawStatus === "flagged" ? rawStatus : "pending";
@@ -192,15 +197,18 @@ export async function GET(req: Request) {
         pendingVerificationCollected += amount;
         pendingVerificationCount++;
       }
-      if (mode === "online") {
+      if (mode === "split") {
+        const cAmt = Number((r as any).cash_amount) || 0;
+        const oAmt = Number((r as any).online_amount) || 0;
+        cashCollected += cAmt;
+        onlineCollected += oAmt;
+        if (cAmt > 0) cashCount++;
+        if (oAmt > 0) onlineCount++;
+      } else if (mode === "online") {
         onlineCollected += amount;
         onlineCount++;
       } else {
         cashCollected += amount;
-      }
-      if (mode === "online") {
-        // onlineCount handled above
-      } else {
         cashCount++;
       }
 
@@ -256,6 +264,8 @@ export async function GET(req: Request) {
         expected_amount: (r as any).expected_amount ?? null,
         fee_note: (r as any).fee_note ?? null,
         payment_mode: mode,
+        cash_amount: (r as any).cash_amount ?? null,
+        online_amount: (r as any).online_amount ?? null,
         verification_status: verificationStatus,
         verified_at: (r as any).verified_at ?? null,
         verified_by: (r as any).verified_by ?? null,

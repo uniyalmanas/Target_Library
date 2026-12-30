@@ -112,6 +112,8 @@ export async function POST(req: Request) {
     expected_amount,
     fee_note,
     payment_mode = "cash",
+    cash_amount,
+    online_amount,
     utr_number,
     start_date,
     end_date: customEndDate,
@@ -597,6 +599,13 @@ export async function POST(req: Request) {
     }
   }
 
+  const normalizedMode =
+    payment_mode === "online" ? "online" : payment_mode === "split" ? "split" : "cash";
+  const splitCashNum =
+    normalizedMode === "split" ? Math.max(0, Number(cash_amount) || 0) : null;
+  const splitOnlineNum =
+    normalizedMode === "split" ? Math.max(0, Number(online_amount) || 0) : null;
+
   const receiptInsertData: Record<string, unknown> = {
     student_id: resolvedStudentId,
     seat_id: resolvedSeatId,
@@ -604,11 +613,13 @@ export async function POST(req: Request) {
     shift_type: effectiveSubType === "half_day" ? effectiveShiftType : null,
     has_sheet: !!has_sheet,
     amount_paid,
-    payment_mode: payment_mode === "online" ? "online" : "cash",
+    payment_mode: normalizedMode,
     start_date,
     end_date: resolvedEndDate,
     library_id: libraryId,
   };
+  if (splitCashNum !== null) receiptInsertData.cash_amount = splitCashNum;
+  if (splitOnlineNum !== null) receiptInsertData.online_amount = splitOnlineNum;
   if (utr_number) receiptInsertData.utr_number = utr_number.trim();
   if (expected_amount !== undefined && expected_amount !== null && expected_amount !== "") {
     receiptInsertData.expected_amount = Number(expected_amount);
@@ -645,6 +656,17 @@ export async function POST(req: Request) {
 
     if (!rpcRes.error && rpcRes.data) {
       receipt = rpcRes.data as Record<string, unknown>;
+      if (normalizedMode === "split" && receipt.receipt_no) {
+        await supabase
+          .from("receipts")
+          .update({
+            payment_mode: "split",
+            cash_amount: splitCashNum,
+            online_amount: splitOnlineNum,
+          })
+          .eq("receipt_no", Number(receipt.receipt_no))
+          .eq("library_id", libraryId);
+      }
     } else if (rpcRes.error) {
       const msg = rpcRes.error.message || "";
       const code = rpcRes.error.code || "";
@@ -682,6 +704,8 @@ export async function POST(req: Request) {
     receiptError &&
     (receiptError.code === "42703" ||
       receiptError.message?.includes("payment_mode") ||
+      receiptError.message?.includes("cash_amount") ||
+      receiptError.message?.includes("online_amount") ||
       receiptError.message?.includes("library_id") ||
       receiptError.message?.includes("utr_number") ||
       receiptError.message?.includes("expected_amount") ||
@@ -689,6 +713,8 @@ export async function POST(req: Request) {
   ) {
     delete receiptInsertData.expected_amount;
     delete receiptInsertData.fee_note;
+    delete receiptInsertData.cash_amount;
+    delete receiptInsertData.online_amount;
     let retry = await insertWithSequenceRecovery("receipts", "receipt_no", receiptInsertData);
     if (
       retry.error &&

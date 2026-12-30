@@ -116,7 +116,9 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
     const s = presetStartDate || getTodayIST();
     return computeCalendarMonthEnd(s, 1);
   });
-  const [paymentMode, setPaymentMode] = useState<"cash" | "online">("cash");
+  const [paymentMode, setPaymentMode] = useState<"cash" | "online" | "split">("cash");
+  const [cashSplit, setCashSplit] = useState<string>("0");
+  const [onlineSplit, setOnlineSplit] = useState<string>("0");
   const [expectedAmount, setExpectedAmount] = useState<number>(600);
   const [feeNote, setFeeNote] = useState<string>("");
   
@@ -329,6 +331,19 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
       return;
     }
 
+    if (paymentMode === "split") {
+      const cAmt = Number(cashSplit) || 0;
+      const oAmt = Number(onlineSplit) || 0;
+      if (cAmt < 0 || oAmt < 0 || Math.round(cAmt + oAmt) !== Math.round(Number(amount))) {
+        setResult({
+          ok: false,
+          message: `Split payment Cash (₹${cAmt}) + UPI (₹${oAmt}) must equal Total Fee (₹${amount}).`,
+        });
+        setSubmitting(false);
+        return;
+      }
+    }
+
     const payload: any = {
       is_floating: isFloating,
       subscription_type: isFloating ? "half_day" : subscriptionType,
@@ -338,6 +353,9 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
       expected_amount: !isFloating && expectedAmount > 0 ? Number(expectedAmount) : Number(amount),
       fee_note: feeNote.trim() || null,
       payment_mode: paymentMode,
+      ...(paymentMode === "split"
+        ? { cash_amount: Number(cashSplit) || 0, online_amount: Number(onlineSplit) || 0 }
+        : {}),
       start_date: startDate,
       end_date: endDate,
       slug,
@@ -1094,10 +1112,10 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
               <span className="text-[10px] text-text-muted font-medium">Record payment method</span>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-2.5">
               <label
                 onClick={() => setPaymentMode("cash")}
-                className={`flex items-center justify-center gap-2 p-3 rounded-xl border text-xs font-bold cursor-pointer transition-all select-none ${
+                className={`flex items-center justify-center gap-1.5 p-3 rounded-xl border text-xs font-bold cursor-pointer transition-all select-none ${
                   paymentMode === "cash"
                     ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40 shadow-xs ring-1 ring-emerald-500/30"
                     : "bg-input-bg border-input-border text-text-muted hover:text-foreground hover:bg-neutral-500/5"
@@ -1112,12 +1130,12 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
                   className="hidden"
                 />
                 <span className="text-base">💵</span>
-                <span>Cash Mode</span>
+                <span>Cash</span>
               </label>
 
               <label
                 onClick={() => setPaymentMode("online")}
-                className={`flex items-center justify-center gap-2 p-3 rounded-xl border text-xs font-bold cursor-pointer transition-all select-none ${
+                className={`flex items-center justify-center gap-1.5 p-3 rounded-xl border text-xs font-bold cursor-pointer transition-all select-none ${
                   paymentMode === "online"
                     ? "bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/40 shadow-xs ring-1 ring-blue-500/30"
                     : "bg-input-bg border-input-border text-text-muted hover:text-foreground hover:bg-neutral-500/5"
@@ -1134,7 +1152,74 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
                 <span className="text-base">📱</span>
                 <span>Online / UPI</span>
               </label>
+
+              <label
+                onClick={() => {
+                  setPaymentMode("split");
+                  const total = Number(amount) || 0;
+                  const half = Math.floor(total / 2);
+                  setCashSplit(String(half));
+                  setOnlineSplit(String(Math.max(0, total - half)));
+                }}
+                className={`flex items-center justify-center gap-1.5 p-3 rounded-xl border text-xs font-bold cursor-pointer transition-all select-none ${
+                  paymentMode === "split"
+                    ? "bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/40 shadow-xs ring-1 ring-purple-500/30"
+                    : "bg-input-bg border-input-border text-text-muted hover:text-foreground hover:bg-neutral-500/5"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="payment_mode"
+                  value="split"
+                  checked={paymentMode === "split"}
+                  onChange={() => setPaymentMode("split")}
+                  className="hidden"
+                />
+                <span className="text-base">🔀</span>
+                <span>Split</span>
+              </label>
             </div>
+
+            {paymentMode === "split" && (
+              <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-purple-500/5 border border-purple-500/25 animate-in fade-in">
+                <div>
+                  <label className="block text-[11px] font-bold text-emerald-700 dark:text-emerald-300 mb-1">
+                    💵 Cash Paid (₹)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={amount}
+                    value={cashSplit}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setCashSplit(val);
+                      const num = Math.max(0, Number(val) || 0);
+                      setOnlineSplit(String(Math.max(0, (Number(amount) || 0) - num)));
+                    }}
+                    className="w-full bg-input-bg border border-input-border focus:border-purple-500 rounded-lg px-3 py-2 text-xs font-mono font-bold text-foreground outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-blue-700 dark:text-blue-300 mb-1">
+                    📱 UPI / Online Paid (₹)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={amount}
+                    value={onlineSplit}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setOnlineSplit(val);
+                      const num = Math.max(0, Number(val) || 0);
+                      setCashSplit(String(Math.max(0, (Number(amount) || 0) - num)));
+                    }}
+                    className="w-full bg-input-bg border border-input-border focus:border-purple-500 rounded-lg px-3 py-2 text-xs font-mono font-bold text-foreground outline-none"
+                  />
+                </div>
+              </div>
+            )}
 
             <p className="text-[10px] text-text-muted flex items-center gap-1.5">
               <span>ℹ️</span> Tracked for daily cash drawer reconciliation and printed student invoices.
