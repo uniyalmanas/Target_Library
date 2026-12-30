@@ -1576,9 +1576,9 @@ export default function TenantDeskPage({
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header: shrink-0 pinned at top so it never scrolls or gets cut off */}
-            <div className="px-5 py-3.5 border-b border-panel-border bg-card-bg shrink-0 flex justify-between items-center gap-3">
+            <div className="px-4 sm:px-5 py-3 border-b border-panel-border bg-card-bg shrink-0 flex justify-between items-start sm:items-center gap-2.5">
               <div className="min-w-0 flex-1">
-                <h2 className="text-xl font-black text-text-main flex items-center gap-2 truncate">
+                <h2 className="text-sm sm:text-base font-extrabold text-text-main leading-snug break-words">
                   {(() => {
                     const hall = sections.find(
                       (sec) => selected.seat_number >= sec.from_seat && selected.seat_number <= sec.to_seat
@@ -1593,9 +1593,9 @@ export default function TenantDeskPage({
                   Workspace details &middot; {library.name}
                 </p>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 <span
-                  className={`px-2.5 sm:px-3 py-1 rounded-full text-[10px] uppercase font-black tracking-wider border text-center ${
+                  className={`px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[9px] sm:text-[10px] uppercase font-black tracking-wider border text-center whitespace-nowrap ${
                     !selected.occupied
                       ? "bg-emerald-100 text-emerald-950 border-emerald-400 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/30"
                       : selected.is_overdue || selected.status === "due"
