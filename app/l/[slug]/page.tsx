@@ -1049,11 +1049,19 @@ export default function TenantDeskPage({
                       className="flex-1 bg-card-bg border border-panel-border text-xs rounded-xl px-2.5 py-2 font-semibold text-text-main focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
                     >
                       <option value="">-- Assign Free Seat --</option>
-                      {freeSeats.map((fs) => (
-                        <option key={fs.seat_id} value={fs.seat_number}>
-                          Seat #{fs.seat_number} (Free)
-                        </option>
-                      ))}
+                      {freeSeats.map((fs) => {
+                        const hall = sections.find(
+                          (sec) => fs.seat_number >= sec.from_seat && fs.seat_number <= sec.to_seat
+                        );
+                        const dispNum = hall?.restart_numbering
+                          ? fs.seat_number - hall.from_seat + 1
+                          : fs.seat_number;
+                        return (
+                          <option key={fs.seat_id} value={fs.seat_number}>
+                            {hall ? `${hall.name} • Seat #${dispNum}` : `Seat #${dispNum}`} (Free)
+                          </option>
+                        );
+                      })}
                     </select>
 
                     <button
@@ -1550,7 +1558,15 @@ export default function TenantDeskPage({
             <div className="px-5 py-3.5 border-b border-panel-border bg-card-bg shrink-0 flex justify-between items-center gap-3">
               <div className="min-w-0 flex-1">
                 <h2 className="text-xl font-black text-text-main flex items-center gap-2 truncate">
-                  Seat #{selected.seat_number}
+                  {(() => {
+                    const hall = sections.find(
+                      (sec) => selected.seat_number >= sec.from_seat && selected.seat_number <= sec.to_seat
+                    );
+                    const dispNum = hall?.restart_numbering
+                      ? selected.seat_number - hall.from_seat + 1
+                      : selected.seat_number;
+                    return hall ? `${hall.name} • Seat #${dispNum}` : `Seat #${dispNum}`;
+                  })()}
                 </h2>
                 <p className="text-[11px] text-text-muted mt-0.5 truncate">
                   Workspace details &middot; {library.name}

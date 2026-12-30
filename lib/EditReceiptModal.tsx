@@ -3,7 +3,7 @@ import { computeEndDate, computeDaysBetween, getTodayIST, computeCustomDaysEnd, 
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { getStoredSession, setStoredSession, isSuperAdminAuthenticated } from "@/lib/auth";
-import { ShiftConfig } from "@/lib/types";
+import { ShiftConfig, SectionConfig } from "@/lib/types";
 import { DEFAULT_SHIFTS } from "@/lib/tenant";
 import { fetchLibrarySettingsCached } from "@/lib/clientTenantCache";
 import { computeFeeVariance } from "@/lib/feeVariance";
@@ -63,26 +63,55 @@ export default function EditReceiptModal({
   const [showPasscode, setShowPasscode] = useState(false);
   const [passcodeError, setPasscodeError] = useState("");
 
-  // Dynamic Shift Configurations
+  // Dynamic Shift, Capacity & Hall Configurations
   const [effectiveShifts, setEffectiveShifts] = useState<ShiftConfig[]>(() => {
     return sortShiftsChronologically(shiftsConfig && shiftsConfig.length > 0 ? shiftsConfig : DEFAULT_SHIFTS);
   });
+  const [totalSeats, setTotalSeats] = useState<number>(297);
+  const [sectionsConfig, setSectionsConfig] = useState<SectionConfig[]>([]);
+  const [selectedHallId, setSelectedHallId] = useState<string>("");
 
   useEffect(() => {
     if (shiftsConfig && shiftsConfig.length > 0) {
       setEffectiveShifts(sortShiftsChronologically(shiftsConfig));
-    } else {
-      const session = getStoredSession();
-      const targetSlug = slug || session?.librarySlug || "target-library";
-      fetchLibrarySettingsCached(targetSlug)
-        .then((data) => {
-          if (data?.settings?.shifts_config && data.settings.shifts_config.length > 0) {
-            setEffectiveShifts(sortShiftsChronologically(data.settings.shifts_config));
-          }
-        })
-        .catch(() => {});
     }
-  }, [shiftsConfig, slug]);
+    const session = getStoredSession();
+    const targetSlug = slug || session?.librarySlug || "target-library";
+    fetchLibrarySettingsCached(targetSlug)
+      .then((data) => {
+        if ((!shiftsConfig || shiftsConfig.length === 0) && data?.settings?.shifts_config && data.settings.shifts_config.length > 0) {
+          setEffectiveShifts(sortShiftsChronologically(data.settings.shifts_config));
+        }
+        if (data?.settings?.total_seats) {
+          setTotalSeats(Number(data.settings.total_seats));
+        }
+        let loadedSections: SectionConfig[] =
+          Array.isArray(data?.settings?.sections_config) && data.settings.sections_config.length > 0
+            ? data.settings.sections_config
+            : [];
+        if (loadedSections.length === 0 && typeof window !== "undefined") {
+          try {
+            const localSec = JSON.parse(localStorage.getItem(`libraryos_sections_config_${targetSlug}`) || "[]");
+            if (Array.isArray(localSec) && localSec.length > 0) loadedSections = localSec;
+          } catch {}
+        }
+        if (loadedSections.length > 0) {
+          setSectionsConfig(loadedSections);
+          const matchedHall = loadedSections.find(
+            (s) => receipt.seat_number >= s.from_seat && receipt.seat_number <= s.to_seat
+          );
+          if (matchedHall) {
+            setSelectedHallId(matchedHall.id);
+            if (matchedHall.restart_numbering) {
+              setSeatNumber(String(receipt.seat_number - matchedHall.from_seat + 1));
+            }
+          } else {
+            setSelectedHallId(loadedSections[0].id);
+          }
+        }
+      })
+      .catch(() => {});
+  }, [shiftsConfig, slug, receipt.seat_number]);
 
   // Edit form state
   const [studentIdInput, setStudentIdInput] = useState(String(receipt.student_id));
@@ -271,6 +300,21 @@ export default function EditReceiptModal({
         }
       }
 
+      const selectedHall = sectionsConfig.find((s) => s.id === selectedHallId) || null;
+      const rawSeatNum = Number(seatNumber);
+      let actualSeatNum = rawSeatNum;
+      if (selectedHall) {
+        if (selectedHall.restart_numbering) {
+          const maxInHall = selectedHall.to_seat - selectedHall.from_seat + 1;
+          if (!Number.isInteger(rawSeatNum) || rawSeatNum < 1 || rawSeatNum > maxInHall) {
+            throw new Error(`Seat number for ${selectedHall.name} must be between 1 and ${maxInHall}.`);
+          }
+          actualSeatNum = selectedHall.from_seat + rawSeatNum - 1;
+        } else if (!Number.isInteger(rawSeatNum) || rawSeatNum < selectedHall.from_seat || rawSeatNum > selectedHall.to_seat) {
+          throw new Error(`Seat number for ${selectedHall.name} must be between ${selectedHall.from_seat} and ${selectedHall.to_seat}.`);
+        }
+      }
+
       const session = getStoredSession();
       const putHeaders: Record<string, string> = {
         "Content-Type": "application/json",
@@ -283,7 +327,7 @@ export default function EditReceiptModal({
         headers: putHeaders,
         body: JSON.stringify({
           receipt_no: receipt.receipt_no,
-          seat_number: Number(seatNumber),
+          seat_number: actualSeatNum,
           subscription_type: subscriptionType,
           shift_type: subscriptionType === "half_day" ? shiftType : null,
           has_sheet: hasSheet,
@@ -614,21 +658,59 @@ export default function EditReceiptModal({
               />
             </div>
 
-            {/* Seat Number */}
-            <div>
-              <label className="block text-[11px] font-semibold text-text-muted mb-1">
-                Allocated Seat (1 – 297)
-              </label>
-              <input
-                type="number"
-                min={1}
-                max={297}
-                value={seatNumber}
-                onChange={(e) => setSeatNumber(e.target.value)}
-                className="w-full px-3 py-2 bg-background border border-panel-border rounded-xl text-xs font-bold text-text-main focus:outline-none focus:ring-2 focus:ring-rose-500 font-mono"
-                required
-              />
-            </div>
+            {/* Classroom / Hall & Seat Number */}
+            {(() => {
+              const selectedHall = sectionsConfig.find((s) => s.id === selectedHallId) || null;
+              const minSeat = selectedHall
+                ? selectedHall.restart_numbering
+                  ? 1
+                  : selectedHall.from_seat
+                : 1;
+              const maxSeat = selectedHall
+                ? selectedHall.restart_numbering
+                  ? selectedHall.to_seat - selectedHall.from_seat + 1
+                  : selectedHall.to_seat
+                : totalSeats;
+              return (
+                <div className={sectionsConfig.length > 0 ? "grid grid-cols-1 sm:grid-cols-2 gap-3" : ""}>
+                  {sectionsConfig.length > 0 && (
+                    <div>
+                      <label className="block text-[11px] font-semibold text-text-muted mb-1">
+                        Classroom / Hall
+                      </label>
+                      <select
+                        value={selectedHallId}
+                        onChange={(e) => setSelectedHallId(e.target.value)}
+                        className="w-full px-3 py-2 bg-background border border-panel-border rounded-xl text-xs font-bold text-text-main focus:outline-none focus:ring-2 focus:ring-rose-500"
+                      >
+                        {sectionsConfig.map((sec) => {
+                          const count = Math.max(1, sec.to_seat - sec.from_seat + 1);
+                          return (
+                            <option key={sec.id} value={sec.id}>
+                              {sec.name} ({sec.restart_numbering ? `1–${count}` : `${sec.from_seat}–${sec.to_seat}`})
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
+                  )}
+                  <div>
+                    <label className="block text-[11px] font-semibold text-text-muted mb-1">
+                      Allocated Seat ({minSeat} – {maxSeat})
+                    </label>
+                    <input
+                      type="number"
+                      min={minSeat}
+                      max={maxSeat}
+                      value={seatNumber}
+                      onChange={(e) => setSeatNumber(e.target.value)}
+                      className="w-full px-3 py-2 bg-background border border-panel-border rounded-xl text-xs font-bold text-text-main focus:outline-none focus:ring-2 focus:ring-rose-500 font-mono"
+                      required
+                    />
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Subscription & Shift */}
             <div className="bg-background border border-panel-border rounded-xl p-3 space-y-2.5">
