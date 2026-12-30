@@ -25,7 +25,8 @@ import UpcomingCoursesSection from "@/components/UpcomingCoursesSection";
 import { AiMentorSvg, ExamTargetSvg, LearningHeroSvg, QuizCardSvg } from "@/components/LearningIllustrations";
 import { getShiftDisplayLabel } from "@/lib/shifts";
 import { DEFAULT_SHIFTS } from "@/lib/tenant";
-import type { ShiftConfig } from "@/lib/types";
+import { generateUpiIntentUrl, generateUpiQrCodeUrl } from "@/lib/upi";
+import type { ShiftConfig, SectionConfig } from "@/lib/types";
 
 interface StudentReceiptItem {
   id: string;
@@ -83,9 +84,12 @@ interface StudentAccountData {
     phone: string | null;
     address: string | null;
     logo_url?: string | null;
+    upi_id?: string | null;
+    upi_name?: string | null;
   };
   settings?: {
     shifts_config?: ShiftConfig[];
+    sections_config?: SectionConfig[];
     website_config?: {
       timings?: string;
       amenities?: string[];
@@ -136,6 +140,11 @@ function StudentPortalContent({ slug }: { slug: string }) {
   const [checking, setChecking] = useState(true);
   const [data, setData] = useState<StudentAccountData | null>(null);
   const [publicLib, setPublicLib] = useState<PublicLibrarySummary | null>(null);
+  const [showRenewModal, setShowRenewModal] = useState(false);
+  const [renewUtr, setRenewUtr] = useState("");
+  const [renewSubmitting, setRenewSubmitting] = useState(false);
+  const [renewError, setRenewError] = useState<string | null>(null);
+  const [renewSuccess, setRenewSuccess] = useState(false);
   const [authTab, setAuthTab] = useState<"pin" | "google">("pin");
   const [navSection, setNavSection] = useState<
     "ai_hub" | "courses" | "library_pass" | "review" | "security"
@@ -1084,7 +1093,15 @@ function StudentPortalContent({ slug }: { slug: string }) {
                     </span>
                   </div>
                   <div className="text-2xl font-black text-white tabular-nums">
-                    {data.activeSeat ? `Seat #${data.activeSeat.seat_number}` : "Unallocated"}
+                    {(() => {
+                      if (!data.activeSeat) return "Unallocated";
+                      const num = data.activeSeat.seat_number;
+                      const hall = (data.settings?.sections_config || []).find(
+                        (s) => num >= s.from_seat && num <= s.to_seat
+                      );
+                      const disp = hall?.restart_numbering ? num - hall.from_seat + 1 : num;
+                      return hall ? `${hall.name} • #${disp}` : `Seat #${disp}`;
+                    })()}
                   </div>
                   <button
                     type="button"
@@ -1279,7 +1296,15 @@ function StudentPortalContent({ slug }: { slug: string }) {
                         <div>
                           <div className="text-[10px] uppercase font-bold text-slate-400">Allocated Seat</div>
                           <div className="text-lg font-black text-blue-400 mt-0.5 tabular-nums">
-                            {data.activeSeat ? `Seat #${data.activeSeat.seat_number}` : "Unallocated"}
+                            {(() => {
+                              if (!data.activeSeat) return "Unallocated";
+                              const num = data.activeSeat.seat_number;
+                              const hall = (data.settings?.sections_config || []).find(
+                                (s) => num >= s.from_seat && num <= s.to_seat
+                              );
+                              const disp = hall?.restart_numbering ? num - hall.from_seat + 1 : num;
+                              return hall ? `${hall.name} • Seat #${disp}` : `Seat #${disp}`;
+                            })()}
                           </div>
                         </div>
                         <div>
@@ -1331,14 +1356,27 @@ function StudentPortalContent({ slug }: { slug: string }) {
                           Latest Receipt ↗
                         </Link>
                       )}
-                      <Link
-                        href={joinHref}
-                        className={`py-3 px-4 rounded-2xl bg-[#1a73e8] hover:bg-[#1557b0] text-white text-xs font-bold text-center transition ${
-                          data.latestReceipt ? "" : "col-span-2"
-                        }`}
-                      >
-                        Renew / Book Seat →
-                      </Link>
+                      {data.latestReceipt ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRenewUtr("");
+                            setRenewError(null);
+                            setRenewSuccess(false);
+                            setShowRenewModal(true);
+                          }}
+                          className="py-3 px-4 rounded-2xl bg-[#1a73e8] hover:bg-[#1557b0] text-white text-xs font-bold text-center transition cursor-pointer"
+                        >
+                          Renew My Seat →
+                        </button>
+                      ) : (
+                        <Link
+                          href={joinHref}
+                          className="col-span-2 py-3 px-4 rounded-2xl bg-[#1a73e8] hover:bg-[#1557b0] text-white text-xs font-bold text-center transition"
+                        >
+                          Book a Seat →
+                        </Link>
+                      )}
                     </div>
                   </div>
 
@@ -1630,6 +1668,200 @@ function StudentPortalContent({ slug }: { slug: string }) {
           </div>
         )}
       </main>
+
+      {/* In-Portal Seat Renewal Modal (Strictly Renews Current Seat) */}
+      {showRenewModal && data?.latestReceipt && (() => {
+        const latest = data.latestReceipt;
+        const seatNum = data.activeSeat?.seat_number || latest.seat_number || 1;
+        const hall = (data.settings?.sections_config || []).find(
+          (s) => seatNum >= s.from_seat && seatNum <= s.to_seat
+        );
+        const dispSeat = hall?.restart_numbering ? seatNum - hall.from_seat + 1 : seatNum;
+        const seatLabel = hall ? `${hall.name} • Seat #${dispSeat}` : `Seat #${dispSeat}`;
+        const subType =
+          latest.subscription_type === "half_day" ? "half_day" : "full_day";
+        const planLabel = getShiftDisplayLabel(
+          latest.shift_type,
+          subType,
+          data.settings?.shifts_config || DEFAULT_SHIFTS
+        );
+        const renewalAmount = Number(latest.amount_paid) || 700;
+        const upiId = data.library.upi_id || "";
+        const upiName = data.library.upi_name || data.library.name;
+        const upiIntentUrl = upiId
+          ? generateUpiIntentUrl({
+              upiId,
+              payeeName: upiName,
+              amount: renewalAmount,
+              note: `Renew ${seatLabel} - ${data.member.name}`,
+              transactionRef: `RNW_${data.member.student_id}`,
+            })
+          : null;
+        const upiQrUrl = upiId
+          ? generateUpiQrCodeUrl(
+              {
+                upiId,
+                payeeName: upiName,
+                amount: renewalAmount,
+                note: `Renew ${seatLabel} - ${data.member.name}`,
+                transactionRef: `RNW_${data.member.student_id}`,
+              },
+              200
+            )
+          : null;
+
+        const handleRenewSubmit = async (e: React.FormEvent) => {
+          e.preventDefault();
+          if (!renewUtr.trim()) {
+            setRenewError("Please enter your 12-digit UPI UTR / Reference number after paying.");
+            return;
+          }
+          if (!data.member.phone) {
+            setRenewError("No mobile number on file. Please ask the library desk to renew.");
+            return;
+          }
+          setRenewSubmitting(true);
+          setRenewError(null);
+          try {
+            const res = await fetch("/api/admission-requests", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                slug: data.library.slug,
+                student_name: data.member.name,
+                student_phone: data.member.phone,
+                subscription_type: subType,
+                shift_type: subType === "half_day" ? latest.shift_type : null,
+                has_sheet: Boolean(latest.has_sheet),
+                amount_paid: renewalAmount,
+                payment_mode: "online",
+                utr_number: renewUtr.trim(),
+                preferred_seat_id: seatNum,
+              }),
+            });
+            const json = await res.json();
+            if (!res.ok) throw new Error(json.error || "Failed to submit seat renewal");
+            setRenewSuccess(true);
+            await loadAccount();
+          } catch (err: unknown) {
+            setRenewError(err instanceof Error ? err.message : "Failed to submit renewal");
+          } finally {
+            setRenewSubmitting(false);
+          }
+        };
+
+        return (
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-card-bg border border-panel-border rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4">
+              <div className="flex items-start justify-between border-b border-panel-border pb-3">
+                <div>
+                  <h2 className="text-base font-black text-foreground">Renew Your Seat</h2>
+                  <p className="text-xs text-text-muted mt-0.5">
+                    {seatLabel} • {planLabel}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowRenewModal(false)}
+                  className="p-1.5 rounded-xl text-text-muted hover:text-foreground hover:bg-neutral-500/10 cursor-pointer text-sm"
+                >
+                  ✕
+                </button>
+              </div>
+
+              {renewSuccess ? (
+                <div className="space-y-4 text-center py-3">
+                  <div className="w-12 h-12 rounded-full bg-emerald-500/15 text-emerald-500 text-2xl flex items-center justify-center mx-auto">
+                    ✓
+                  </div>
+                  <div>
+                    <div className="font-black text-foreground text-base">Renewal Submitted!</div>
+                    <p className="text-xs text-text-muted mt-1">
+                      Your renewal of <strong>₹{renewalAmount}</strong> (UTR: <span className="font-mono">{renewUtr}</span>) for <strong>{seatLabel}</strong> has been sent to the desk for verification.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowRenewModal(false)}
+                    className="w-full py-2.5 rounded-xl bg-[#1a73e8] hover:bg-[#1557b0] text-white text-xs font-bold cursor-pointer"
+                  >
+                    Done
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleRenewSubmit} className="space-y-4">
+                  <div className="p-3.5 rounded-2xl bg-background border border-panel-border flex items-center justify-between text-xs">
+                    <div>
+                      <div className="text-text-muted">Renewal Fee</div>
+                      <div className="text-xl font-black text-emerald-600 dark:text-emerald-400 font-mono">
+                        ₹{renewalAmount}
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-text-muted">Seat</div>
+                      <div className="font-bold text-foreground">{seatLabel}</div>
+                    </div>
+                  </div>
+
+                  {upiQrUrl && (
+                    <div className="bg-white rounded-2xl p-4 border border-neutral-200 text-center space-y-2">
+                      <img src={upiQrUrl} alt="UPI Renewal QR" className="w-40 h-40 mx-auto object-contain" />
+                      <div className="text-[11px] font-mono text-neutral-700 font-bold">
+                        UPI ID: {upiId}
+                      </div>
+                      {upiIntentUrl && (
+                        <a
+                          href={upiIntentUrl}
+                          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold transition"
+                        >
+                          ⚡ Pay ₹{renewalAmount} via UPI App
+                        </a>
+                      )}
+                    </div>
+                  )}
+
+                  {renewError && (
+                    <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-600 dark:text-rose-400 font-semibold">
+                      ⚠️ {renewError}
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-text-muted uppercase tracking-wider mb-1">
+                      UPI UTR / Reference Number *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={renewUtr}
+                      onChange={(e) => setRenewUtr(e.target.value)}
+                      placeholder="Enter 12-digit UTR after payment"
+                      className="w-full bg-background border border-panel-border rounded-xl px-3.5 py-2.5 text-xs font-mono text-foreground focus:outline-none focus:ring-2 focus:ring-[#1a73e8]"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowRenewModal(false)}
+                      className="px-4 py-2 rounded-xl border border-panel-border text-xs font-semibold text-text-muted cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={renewSubmitting}
+                      className="px-5 py-2 rounded-xl bg-[#1a73e8] hover:bg-[#1557b0] text-white text-xs font-extrabold cursor-pointer disabled:opacity-60"
+                    >
+                      {renewSubmitting ? "Submitting..." : "Submit Renewal"}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

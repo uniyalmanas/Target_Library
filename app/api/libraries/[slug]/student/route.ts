@@ -9,16 +9,15 @@ import { getTodayIST } from "@/lib/dates";
 export const dynamic = "force-dynamic";
 
 interface StudentReceiptRow {
-  id: string;
   receipt_no: number;
   seat_id: number | null;
   subscription_type: string | null;
   shift_type: string | null;
   has_sheet: boolean | null;
   amount_paid: number | null;
-  expected_amount: number | null;
+  expected_amount?: number | null;
   payment_mode: string | null;
-  utr_number: string | null;
+  utr_number?: string | null;
   start_date: string;
   end_date: string;
   is_vacated: boolean | null;
@@ -70,11 +69,11 @@ export async function GET(
       return NextResponse.json({ error: "Student record not found." }, { status: 404 });
     }
 
-    const [receiptsRes, pendingRes, reviewRes, settings] = await Promise.all([
+    const [receiptsResPrimary, pendingRes, reviewRes, settings] = await Promise.all([
       supabase
         .from("receipts")
         .select(
-          "id, receipt_no, seat_id, subscription_type, shift_type, has_sheet, amount_paid, expected_amount, payment_mode, utr_number, start_date, end_date, is_vacated, created_at, seats(seat_number)"
+          "receipt_no, seat_id, subscription_type, shift_type, has_sheet, amount_paid, expected_amount, payment_mode, utr_number, start_date, end_date, is_vacated, created_at, seats(seat_number)"
         )
         .eq("library_id", library.id)
         .eq("student_id", member.student_id)
@@ -100,10 +99,27 @@ export async function GET(
       getLibrarySettings(library.id).catch(() => null),
     ]);
 
-    const receipts = ((receiptsRes.data || []) as StudentReceiptRow[]).map((r) => {
+    let receiptsRows = receiptsResPrimary.data as StudentReceiptRow[] | null;
+    if (receiptsResPrimary.error) {
+      // Fallback if optional columns (expected_amount, utr_number, payment_mode, is_vacated) are missing
+      const fallback = await supabase
+        .from("receipts")
+        .select(
+          "receipt_no, seat_id, subscription_type, shift_type, has_sheet, amount_paid, start_date, end_date, created_at, seats(seat_number)"
+        )
+        .eq("library_id", library.id)
+        .eq("student_id", member.student_id)
+        .order("start_date", { ascending: false })
+        .order("receipt_no", { ascending: false })
+        .limit(40);
+      receiptsRows = (fallback.data || []) as StudentReceiptRow[];
+    }
+
+    const receipts = (receiptsRows || []).map((r) => {
       const seatObj = Array.isArray(r.seats) ? r.seats[0] : r.seats;
       return {
         ...r,
+        id: String(r.receipt_no),
         seat_number: seatObj?.seat_number ?? r.seat_id ?? null,
       };
     });
@@ -154,10 +170,13 @@ export async function GET(
         phone: library.phone,
         address: library.address,
         logo_url: library.logo_url,
+        upi_id: library.upi_id ?? null,
+        upi_name: library.upi_name ?? null,
       },
       settings: settings
         ? {
             shifts_config: settings.shifts_config,
+            sections_config: settings.sections_config,
             website_config: settings.website_config
               ? {
                   timings: settings.website_config.timings,
