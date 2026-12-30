@@ -37,9 +37,41 @@ const KNOWN_CUSTOM_DOMAINS: Record<string, string> = {
   "demo.thetargetlibrary.in": "demo-library",
 };
 
-// Edge in-memory cache for dynamic custom domain / subdomain lookups (60s TTL)
+// Edge in-memory cache for dynamic custom domain / subdomain lookups
 const dynamicDomainCache = new Map<string, { slug: string | null; expires: number }>();
-const DOMAIN_CACHE_TTL_MS = 60 * 1000;
+const DOMAIN_CACHE_TTL_MS = 5 * 60 * 1000;
+const NEGATIVE_CACHE_TTL_MS = 15 * 1000;
+
+async function fetchTenantSlugOnce(
+  supabaseUrl: string,
+  supabaseKey: string,
+  filter: string,
+  timeoutMs: number
+): Promise<{ ok: boolean; slug: string | null }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(
+      `${supabaseUrl}/rest/v1/libraries?select=slug&${filter}&limit=1`,
+      {
+        headers: {
+          apikey: supabaseKey,
+          Authorization: `Bearer ${supabaseKey}`,
+        },
+        signal: controller.signal,
+      }
+    );
+    if (res.ok) {
+      const rows = (await res.json()) as Array<{ slug?: string }>;
+      return { ok: true, slug: rows?.[0]?.slug || null };
+    }
+    return { ok: false, slug: null };
+  } catch {
+    return { ok: false, slug: null };
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 async function resolveDynamicTenantSlug(
   host: string,
@@ -64,42 +96,29 @@ async function resolveDynamicTenantSlug(
     return null;
   }
 
-  try {
-    const safeHost = host.replace(/[^a-z0-9.-]/g, "");
-    const safeSub = candidateSub ? candidateSub.replace(/[^a-z0-9-]/g, "") : "";
-    const filter =
-      isPlatformSubdomain && safeSub
-        ? `or=(subdomain.eq.${safeSub},slug.eq.${safeSub})`
-        : safeSub
-        ? `or=(custom_domain.eq.${safeHost},subdomain.eq.${safeSub},slug.eq.${safeSub})`
-        : `custom_domain=eq.${safeHost}`;
+  const safeHost = host.replace(/[^a-z0-9.-]/g, "");
+  const safeSub = candidateSub ? candidateSub.replace(/[^a-z0-9-]/g, "") : "";
+  const filter =
+    isPlatformSubdomain && safeSub
+      ? `or=(subdomain.eq.${safeSub},slug.eq.${safeSub})`
+      : safeSub
+      ? `or=(custom_domain.eq.${safeHost},subdomain.eq.${safeSub},slug.eq.${safeSub})`
+      : `custom_domain=eq.${safeHost}`;
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 1200);
-    const res = await fetch(
-      `${supabaseUrl}/rest/v1/libraries?select=slug&${filter}&limit=1`,
-      {
-        headers: {
-          apikey: supabaseKey,
-          Authorization: `Bearer ${supabaseKey}`,
-        },
-        signal: controller.signal,
-      }
-    );
-    clearTimeout(timer);
-
-    if (res.ok) {
-      const rows = (await res.json()) as Array<{ slug?: string }>;
-      const resolved = rows?.[0]?.slug || null;
-      dynamicDomainCache.set(cacheKey, { slug: resolved, expires: now + DOMAIN_CACHE_TTL_MS });
-      return resolved;
-    }
-  } catch {
-    // Fail open to standard routing on timeout/network error
+  // Try with a 4.5s timeout; if transient network/timeout error occurs, retry once instead of poisoning cache
+  let result = await fetchTenantSlugOnce(supabaseUrl, supabaseKey, filter, 4500);
+  if (!result.ok) {
+    result = await fetchTenantSlugOnce(supabaseUrl, supabaseKey, filter, 4500);
   }
 
-  dynamicDomainCache.set(cacheKey, { slug: null, expires: now + 15000 });
-  return null;
+  if (result.ok) {
+    const ttl = result.slug ? DOMAIN_CACHE_TTL_MS : NEGATIVE_CACHE_TTL_MS;
+    dynamicDomainCache.set(cacheKey, { slug: result.slug, expires: now + ttl });
+    return result.slug;
+  }
+
+  // On transient failure, return stale cached slug if we had one, and do NOT negative-cache
+  return cached?.slug ?? null;
 }
 
 const PRIVATE_GLOBAL_PREFIXES = [
