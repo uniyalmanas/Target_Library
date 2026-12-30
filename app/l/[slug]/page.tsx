@@ -1576,9 +1576,9 @@ export default function TenantDeskPage({
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header: shrink-0 pinned at top so it never scrolls or gets cut off */}
-            <div className="px-4 sm:px-5 py-3 border-b border-panel-border bg-card-bg shrink-0 flex justify-between items-start sm:items-center gap-2.5">
+            <div className="px-5 py-3.5 border-b border-panel-border bg-card-bg shrink-0 flex justify-between items-center gap-3">
               <div className="min-w-0 flex-1">
-                <h2 className="text-sm sm:text-base font-extrabold text-text-main leading-snug break-words">
+                <h2 className="text-xl font-black text-text-main flex items-center gap-2 truncate">
                   {(() => {
                     const hall = sections.find(
                       (sec) => selected.seat_number >= sec.from_seat && selected.seat_number <= sec.to_seat
@@ -1586,7 +1586,7 @@ export default function TenantDeskPage({
                     const dispNum = hall?.restart_numbering
                       ? selected.seat_number - hall.from_seat + 1
                       : selected.seat_number;
-                    return hall ? `${hall.name} • Seat #${dispNum}` : `Seat #${dispNum}`;
+                    return `Seat #${dispNum}`;
                   })()}
                 </h2>
                 <p className="text-[11px] text-text-muted mt-0.5 truncate">
