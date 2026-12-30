@@ -128,8 +128,6 @@ export async function GET(
         continue;
       }
 
-      if (r.start_date && r.start_date > today) continue;
-
       if (subscriptionType === "full_day" || r.subscription_type === "full_day") {
         occupiedSeatNumbers.add(seatNum);
         continue;
