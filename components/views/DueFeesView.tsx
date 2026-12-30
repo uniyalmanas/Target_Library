@@ -8,10 +8,10 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import EditReceiptModal, { EditableReceipt } from "@/lib/EditReceiptModal";
 import { downloadCsv } from "@/lib/exportCsv";
-import { generateDueFeeWhatsAppMessage } from "@/lib/upi";
+import { formatSeatForWhatsApp, generateDueFeeWhatsAppMessage } from "@/lib/upi";
 import DynamicUpiModal from "@/lib/DynamicUpiModal";
 import VacateConfirmModal from "@/lib/VacateConfirmModal";
-import { ShiftConfig } from "@/lib/types";
+import { SectionConfig, ShiftConfig } from "@/lib/types";
 import { getShiftDisplayLabel, sortShiftsChronologically, getShiftNameWithTiming } from "@/lib/shifts";
 import { DEFAULT_SHIFTS } from "@/lib/tenant";
 import { fetchLibrarySettingsCached } from "@/lib/clientTenantCache";
@@ -78,6 +78,7 @@ export function DueFeesContent({ tenantSlug }: { tenantSlug?: string }) {
   const [sortBy, setSortBy] = useState<"overdue_desc" | "overdue_asc" | "seat" | "name">("overdue_desc");
 
   const [shiftsConfig, setShiftsConfig] = useState<ShiftConfig[]>([]);
+  const [sectionsConfig, setSectionsConfig] = useState<SectionConfig[]>([]);
 
   // Fetch library details for dynamic branding, shifts, and UPI configurations
   useEffect(() => {
@@ -94,6 +95,9 @@ export function DueFeesContent({ tenantSlug }: { tenantSlug?: string }) {
         }
         if (d?.settings?.shifts_config && d.settings.shifts_config.length > 0) {
           setShiftsConfig(sortShiftsChronologically(d.settings.shifts_config));
+        }
+        if (Array.isArray(d?.settings?.sections_config)) {
+          setSectionsConfig(d.settings.sections_config);
         }
       })
       .catch(() => {});
@@ -184,7 +188,7 @@ export function DueFeesContent({ tenantSlug }: { tenantSlug?: string }) {
     const message = generateDueFeeWhatsAppMessage({
       studentName: c.student_name,
       studentPhone: phone,
-      seatNumber: c.seat_number,
+      seatNumber: formatSeatForWhatsApp(c.seat_number, sectionsConfig, c.shift_type),
       shiftName: shiftLabel(c.shift_type, c.subscription_type),
       daysOverdue: c.days_overdue,
       expiryDate: c.end_date,
@@ -668,7 +672,16 @@ export function DueFeesContent({ tenantSlug }: { tenantSlug?: string }) {
         <DynamicUpiModal
           isOpen={!!selectedUpiCandidate}
           onClose={() => setSelectedUpiCandidate(null)}
-          candidate={selectedUpiCandidate}
+          candidate={{
+            ...selectedUpiCandidate,
+            seat_label: String(
+              formatSeatForWhatsApp(
+                selectedUpiCandidate.seat_number,
+                sectionsConfig,
+                selectedUpiCandidate.shift_type
+              )
+            ),
+          }}
           library={libraryInfo}
           shiftLabel={shiftLabel(selectedUpiCandidate.shift_type, selectedUpiCandidate.subscription_type)}
         />

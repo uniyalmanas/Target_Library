@@ -81,6 +81,40 @@ export interface DueFeeWhatsAppMessageParams {
  * Generates a clean, simple, and polite WhatsApp fee renewal reminder
  * with clear payment details and a direct QR code / online payment link.
  */
+export interface SeatSectionForWhatsApp {
+  name: string;
+  from_seat: number;
+  to_seat: number;
+  restart_numbering?: boolean;
+}
+
+/**
+ * Formats a seat number for WhatsApp messages.
+ * Normal libraries keep the raw seat number; 1-N (restart_numbering) libraries
+ * include the hall name and hall-local seat number (e.g. "Hall 2 • Seat #14").
+ */
+export function formatSeatForWhatsApp(
+  seatNumber: number | string | null | undefined,
+  sectionsConfig?: SeatSectionForWhatsApp[] | null,
+  shiftType?: string | null
+): number | string {
+  if (shiftType === "floating" || seatNumber === 9999 || seatNumber === 0) {
+    return "Floating Pass (Daily Vacancy Access)";
+  }
+  if (seatNumber === null || seatNumber === undefined || seatNumber === "") {
+    return "—";
+  }
+  const rawSeat = Number(seatNumber);
+  if (Number.isFinite(rawSeat) && Array.isArray(sectionsConfig) && sectionsConfig.length > 0) {
+    const hall = sectionsConfig.find((s) => rawSeat >= s.from_seat && rawSeat <= s.to_seat);
+    if (hall?.restart_numbering) {
+      const localSeat = rawSeat - hall.from_seat + 1;
+      return `${hall.name.trim()} • Seat #${localSeat}`;
+    }
+  }
+  return seatNumber;
+}
+
 export function generateDueFeeWhatsAppMessage({
   studentName,
   seatNumber,
@@ -95,22 +129,24 @@ export function generateDueFeeWhatsAppMessage({
   const cleanLibName = (libraryName || "Study Library").trim();
   const cleanAmount = Number(amountDue) > 0 ? Number(amountDue) : 0;
 
+  const seatDisplay =
+    typeof seatNumber === "string" &&
+    (seatNumber.toLowerCase().includes("seat") || seatNumber.toLowerCase().includes("floating"))
+      ? seatNumber
+      : `Seat #${seatNumber}`;
+
   // Direct QR Code fallback if no pass URL is provided
   const qrFallbackUrl = generateUpiQrCodeUrl(
     {
       upiId: cleanUpiId,
       payeeName: upiName || cleanLibName,
       amount: cleanAmount,
-      note: `Fee Seat #${seatNumber} - ${cleanLibName}`,
+      note: `Fee ${seatDisplay} - ${cleanLibName}`,
     },
     300
   );
 
   const payUrl = digitalPassUrl || qrFallbackUrl;
-  const seatDisplay =
-    typeof seatNumber === "string" && seatNumber.toLowerCase().includes("seat")
-      ? seatNumber
-      : `Seat #${seatNumber}`;
   const shiftText = shiftName ? ` (${shiftName})` : "";
 
   return `Dear *${studentName}*,

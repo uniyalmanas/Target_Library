@@ -13,7 +13,7 @@ import LibraryLogo from "@/lib/LibraryLogo";
 import TenantAccessBarrier from "@/lib/TenantAccessBarrier";
 import { getStoredSession, isSuperAdminAuthenticated, isOwnerAuthorizedForSlug } from "@/lib/auth";
 import DynamicUpiModal from "@/lib/DynamicUpiModal";
-import { generateDueFeeWhatsAppMessage } from "@/lib/upi";
+import { formatSeatForWhatsApp, generateDueFeeWhatsAppMessage } from "@/lib/upi";
 import { receiptAbsoluteUrl } from "@/lib/publicReceiptUrl";
 import { getAvailableShiftsForSeat, getShiftDisplayLabel, sortShiftsChronologically, getShiftNameWithTiming, formatShiftTiming } from "@/lib/shifts";
 import SubscriptionPaymentModal from "@/lib/SubscriptionPaymentModal";
@@ -1890,7 +1890,11 @@ export default function TenantDeskPage({
                                       generateDueFeeWhatsAppMessage({
                                         studentName: r.member.name,
                                         studentPhone: r.member.phone,
-                                        seatNumber: selected.seat_number,
+                                        seatNumber: formatSeatForWhatsApp(
+                                          selected.seat_number,
+                                          sections,
+                                          r.shift_type
+                                        ),
                                         shiftName: shiftLabel(r.shift_type, r.subscription_type),
                                         daysOverdue: daysOverdue,
                                         expiryDate: r.end_date,
@@ -2027,7 +2031,16 @@ export default function TenantDeskPage({
         <DynamicUpiModal
           isOpen={!!selectedUpiCandidate}
           onClose={() => setSelectedUpiCandidate(null)}
-          candidate={selectedUpiCandidate}
+          candidate={{
+            ...selectedUpiCandidate,
+            seat_label: String(
+              formatSeatForWhatsApp(
+                selectedUpiCandidate.seat_number,
+                sections,
+                selectedUpiCandidate.shift_type
+              )
+            ),
+          }}
           library={{
             name: library.name,
             slug: library.slug,

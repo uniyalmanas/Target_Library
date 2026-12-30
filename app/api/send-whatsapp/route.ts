@@ -1,7 +1,7 @@
 import { getTodayIST } from "@/lib/dates";
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
-import { generateDueFeeWhatsAppMessage } from "@/lib/upi";
+import { formatSeatForWhatsApp, generateDueFeeWhatsAppMessage } from "@/lib/upi";
 import { getLibraryBySlug, getLibrarySettings, resolveLibraryId, DEFAULT_LIBRARY_ID, DEFAULT_SHIFTS } from "@/lib/tenant";
 import { getShiftDisplayLabel } from "@/lib/shifts";
 import { requireStaff } from "@/lib/serverAuth";
@@ -82,6 +82,7 @@ export async function POST(req: Request) {
     let upiId = "";
     let upiName = "";
     let shiftsConfig = DEFAULT_SHIFTS;
+    let sectionsConfig: any[] = [];
 
     const targetLibId = (receipt as any).library_id;
     if (slug) {
@@ -95,6 +96,9 @@ export async function POST(req: Request) {
         const setts = await getLibrarySettings(lib.id);
         if (setts?.shifts_config && setts.shifts_config.length > 0) {
           shiftsConfig = setts.shifts_config;
+        }
+        if (Array.isArray(setts?.sections_config)) {
+          sectionsConfig = setts.sections_config;
         }
       } catch {
         // fallback
@@ -115,6 +119,9 @@ export async function POST(req: Request) {
         if (setts?.shifts_config && setts.shifts_config.length > 0) {
           shiftsConfig = setts.shifts_config;
         }
+        if (Array.isArray(setts?.sections_config)) {
+          sectionsConfig = setts.sections_config;
+        }
       } catch {
         // fallback
       }
@@ -129,9 +136,11 @@ export async function POST(req: Request) {
           shiftsConfig
         );
 
-    const seatDisplay = isFloating
-      ? "Floating / Flexible (Allotted daily from absent seats)"
-      : (seat?.seat_number || "—");
+    const seatDisplay = formatSeatForWhatsApp(
+      seat?.seat_number,
+      sectionsConfig,
+      receipt.shift_type
+    );
 
     const paymentLabel = receipt.payment_mode === "online" ? "Online (UPI)" : "Cash";
 

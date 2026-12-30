@@ -13,6 +13,7 @@ interface DynamicUpiModalProps {
     student_name: string;
     student_phone: string | null;
     seat_number: number;
+    seat_label?: string;
     shift_type: string | null;
     subscription_type: "full_day" | "half_day";
     amount_paid: number;
@@ -83,7 +84,7 @@ export default function DynamicUpiModal({
   const whatsappMessage = generateDueFeeWhatsAppMessage({
     studentName: candidate.student_name,
     studentPhone: cleanPhone,
-    seatNumber: candidate.seat_number,
+    seatNumber: candidate.seat_label || candidate.seat_number,
     shiftName: shiftLabel,
     daysOverdue: candidate.days_overdue,
     expiryDate: candidate.end_date,

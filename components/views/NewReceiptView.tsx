@@ -464,7 +464,11 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
           console.error("Auto WhatsApp failed:", waData.error);
           const digitalPassUrl = receiptAbsoluteUrl(data.receipt.receipt_no);
           const paymentModeLabel = paymentMode === "online" ? "Online (UPI)" : "Cash";
-          const seatNoText = isFloating ? "Floating / Flexible (Daily Seating on Vacant Desks)" : seatNumber;
+          const seatNoText = isFloating
+            ? "Floating / Flexible (Daily Seating on Vacant Desks)"
+            : selectedHall?.restart_numbering
+            ? `${selectedHall.name.trim()} • Seat #${seatNumber}`
+            : seatNumber;
           const text = `${library?.name || "Library Workspace"}\nReceipt No: ${data.receipt.receipt_no}\nName: ${activeName}\nSeat No: ${seatNoText}\nType: ${shiftLabel}\nSheet: ${hasSheet && !isFloating ? "Yes" : "No"}\nAmount: Rs ${amount}\nPayment Mode: ${paymentModeLabel}\nDate: ${startDate}\nValid till: ${actualEndDate}\nDigital Pass & Invoice: ${digitalPassUrl}`;
           const digits = activePhone.replace(/\D/g, "");
           const withCountryCode = digits.length === 10 ? `91${digits}` : digits;
