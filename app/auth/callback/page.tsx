@@ -143,7 +143,11 @@ function AuthCallbackContent() {
         if (isMounted) {
           const isSuper = data.user.role === "superadmin" || Boolean(data.user.isMaster);
           setUserRole(data.user.role);
-          const resolvedSlug = data.user.slug || targetSlug || "target-library";
+          const resolvedSlug = data.user.slug || targetSlug || "";
+
+          if (!resolvedSlug && !isSuper) {
+            throw new Error("Unable to determine your library workspace. Please sign in from your library login link.");
+          }
 
           if (isSuper) {
             setSuperAdminMasterSession(true);
@@ -168,7 +172,9 @@ function AuthCallbackContent() {
             sessionStorage.setItem("target_lib_owner_auth", "true");
             localStorage.setItem("target_lib_auth", "true");
             localStorage.setItem("target_lib_owner_auth", "true");
-            localStorage.setItem("library_last_slug", resolvedSlug);
+            if (resolvedSlug) {
+              localStorage.setItem("library_last_slug", resolvedSlug);
+            }
             localStorage.setItem("library_last_role", "owner");
             window.dispatchEvent(new Event("auth-changed"));
           }

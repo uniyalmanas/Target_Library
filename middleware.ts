@@ -211,14 +211,11 @@ export async function middleware(req: NextRequest) {
       return isPrivatePath(targetPath) ? withNoIndex(res) : res;
     }
 
-    // For multi-tenant global pages (/members, /collections, /due-fees, /expenses)
+    // For multi-tenant global pages (/members, /collections, /due-fees, /expenses, /new-receipt, /dashboard)
     const globalPages = ["/members", "/collections", "/due-fees", "/expenses", "/new-receipt", "/dashboard"];
     if (globalPages.some((p) => pathname.startsWith(p))) {
-      const newUrl = new URL(pathname, req.url);
-      if (!newUrl.searchParams.has("slug")) {
-        newUrl.searchParams.set("slug", matchedSlug);
-      }
-      return withNoIndex(NextResponse.rewrite(newUrl));
+      const targetPath = `/l/${matchedSlug}${pathname}`;
+      return withNoIndex(NextResponse.rewrite(new URL(`${targetPath}${url.search}`, req.url)));
     }
   }
 

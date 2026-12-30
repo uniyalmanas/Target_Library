@@ -9,6 +9,7 @@ import LibraryLogo from "@/lib/LibraryLogo";
 
 import { isDemoSlug, getLibraryAccessStatus } from "./tenant";
 import { fetchLibrarySettingsCached } from "./clientTenantCache";
+import { resolveClientTenantSlugSync, resolveClientTenantSlugAsync } from "./clientTenantSlug";
 
 interface LibraryHeaderInfo {
   name: string;
@@ -54,19 +55,20 @@ function HeaderNavbarContent() {
     return null;
   }, [pathname, searchParams]);
 
-  const urlSlug = getUrlSlug();
-  const initialSlug = urlSlug || "target-library";
+  const initialSlug = resolveClientTenantSlugSync(pathname, searchParams) || "";
 
   const [activeSlug, setActiveSlug] = useState<string>(initialSlug);
   const [libInfo, setLibInfo] = useState<LibraryHeaderInfo>(() => {
-    if (headerCache[initialSlug]) return headerCache[initialSlug];
+    if (initialSlug && headerCache[initialSlug]) return headerCache[initialSlug];
     return {
       name:
         initialSlug === "target-library"
           ? "The Target Library"
           : isDemoSlug(initialSlug)
           ? "KaroPadhai Demo Lounge"
-          : initialSlug.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
+          : initialSlug
+          ? initialSlug.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
+          : "Study Library",
       logoUrl: initialSlug === "target-library" ? "/lib-logo.png" : null,
       totalSeats: isDemoSlug(initialSlug) ? 200 : 297,
     };
@@ -79,43 +81,47 @@ function HeaderNavbarContent() {
 
   // Synchronize active slug and owner authentication role
   useEffect(() => {
-    const currentSlug = getUrlSlug();
-    const session = getStoredSession();
-    const effective =
-      currentSlug ||
-      (session?.librarySlug && session.librarySlug !== "target-library"
-        ? session.librarySlug
-        : "target-library");
+    let cancelled = false;
+    const syncSlugAndRole = async () => {
+      const effective = await resolveClientTenantSlugAsync(pathname, searchParams);
+      if (cancelled || !effective) return;
 
-    setActiveSlug(effective);
+      const session = getStoredSession();
+      setActiveSlug(effective);
 
-    const isDemo = isDemoSlug(effective);
-    if (session?.role === "staff" && !session?.isMaster) {
-      setIsOwner(false);
-      return;
-    }
-    const isOwnerAuth =
-      isSuperAdminAuthenticated() ||
-      session?.isMaster ||
-      isOwnerAuthorizedForSlug(effective) ||
-      (typeof window !== "undefined" && (
-        sessionStorage.getItem("target_lib_owner_auth") === "true" ||
-        localStorage.getItem("target_lib_owner_auth") === "true"
-      ));
+      const isDemo = isDemoSlug(effective);
+      if (session?.role === "staff" && !session?.isMaster) {
+        setIsOwner(false);
+        return;
+      }
+      const isOwnerAuth =
+        isSuperAdminAuthenticated() ||
+        session?.isMaster ||
+        isOwnerAuthorizedForSlug(effective) ||
+        (typeof window !== "undefined" && (
+          sessionStorage.getItem("target_lib_owner_auth") === "true" ||
+          localStorage.getItem("target_lib_owner_auth") === "true"
+        ));
 
-    let hasOwner = false;
-    if (isOwnerAuth) {
-      hasOwner = true;
-    } else if (isDemo) {
-      hasOwner = true;
-    } else if (session?.role === "owner" || session?.role === "superadmin") {
-      hasOwner = true;
-    } else {
-      hasOwner = false;
-    }
+      let hasOwner = false;
+      if (isOwnerAuth) {
+        hasOwner = true;
+      } else if (isDemo) {
+        hasOwner = true;
+      } else if (session?.role === "owner" || session?.role === "superadmin") {
+        hasOwner = true;
+      } else {
+        hasOwner = false;
+      }
 
-    setIsOwner(hasOwner);
-  }, [pathname, searchParams, getUrlSlug]);
+      setIsOwner(hasOwner);
+    };
+
+    syncSlugAndRole();
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname, searchParams]);
 
   // Fetch or load cached library settings & branding
   const loadLibraryInfo = useCallback(async (slug: string, force = false) => {
@@ -253,7 +259,7 @@ function HeaderNavbarContent() {
   }
 
   // Determine active route highlighting
-  const isDeskActive = pathname === `/l/${activeSlug}` || (pathname === "/" && activeSlug === "target-library");
+  const isDeskActive = pathname === `/l/${activeSlug}` || pathname === "/desk" || (pathname === "/" && activeSlug === "target-library");
   const isMembersActive = pathname.startsWith(`/l/${activeSlug}/members`) || pathname.startsWith("/members");
   const isCollectionsActive = pathname.startsWith(`/l/${activeSlug}/collections`) || pathname.startsWith("/collections");
   const isDueFeesActive = pathname.startsWith(`/l/${activeSlug}/due-fees`) || pathname.startsWith("/due-fees");

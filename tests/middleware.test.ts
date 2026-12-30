@@ -150,4 +150,19 @@ describe("middleware domain routing", () => {
       expect(res.headers.get("X-Robots-Tag"), url).toBeNull();
     }
   });
+
+  it("rewrites subdomain workspace routes (/members, /dashboard, /collections) directly to /l/<slug>/...", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify([{ slug: "sarswati-library" }]), { status: 200 })
+    );
+    const { middleware } = await import("@/middleware");
+    const res = await middleware(
+      makeReq("https://sarswati.karopadhai.com/members?filter=active", "sarswati.karopadhai.com")
+    );
+
+    expect(res.headers.get("x-middleware-rewrite")).toBe(
+      "https://sarswati.karopadhai.com/l/sarswati-library/members?filter=active"
+    );
+    expect(res.headers.get("X-Robots-Tag")).toBe("noindex, nofollow");
+  });
 });

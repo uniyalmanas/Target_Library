@@ -1,20 +1,30 @@
 "use client";
 
 import { useEffect, Suspense } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
-import { getStoredSession } from "@/lib/auth";
-import DueFeesView from "@/components/views/DueFeesView";
+import { usePathname, useSearchParams, useRouter } from "next/navigation";
+import { resolveClientTenantSlugAsync } from "@/lib/clientTenantSlug";
 
 function LegacyDueFeesRedirect() {
+  const pathname = usePathname() || "/due-fees";
   const searchParams = useSearchParams();
   const router = useRouter();
 
   useEffect(() => {
-    const slug = searchParams.get("slug") || getStoredSession()?.librarySlug || "target-library";
-    router.replace(`/l/${encodeURIComponent(slug)}/due-fees`);
-  }, [searchParams, router]);
+    let cancelled = false;
+    resolveClientTenantSlugAsync(pathname, searchParams).then((slug) => {
+      if (cancelled) return;
+      if (slug) {
+        router.replace(`/l/${encodeURIComponent(slug)}/due-fees`);
+      } else {
+        router.replace("/login");
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname, searchParams, router]);
 
-  return <DueFeesView />;
+  return <div className="p-12 text-center text-xs text-text-muted">Loading due fees register...</div>;
 }
 
 export default function LegacyDueFeesPage() {

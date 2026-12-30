@@ -163,10 +163,12 @@ export async function POST(req: Request) {
     if (slug === DEFAULT_LIBRARY_SLUG) {
       library = FALLBACK_TARGET_LIBRARY;
     } else {
+      const cleanLookup = slug.toLowerCase().trim().replace(/[^a-z0-9-]/g, "");
       const { data: libData, error: libErr } = await supabase
         .from("libraries")
         .select("*")
-        .eq("slug", slug)
+        .or(`slug.eq.${cleanLookup},subdomain.eq.${cleanLookup}`)
+        .limit(1)
         .maybeSingle();
 
       if (libErr || !libData) {
