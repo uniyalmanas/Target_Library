@@ -731,29 +731,51 @@ function SignupContent() {
                 </span>
               </div>
 
-              {/* Single Hall vs Multiple Halls Toggle */}
-              <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-neutral-500/10 border border-panel-border text-xs">
+              {/* 2-Section Seating Arrangement: 1. Normal vs 2. 1-N Per Hall */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <button
                   type="button"
-                  onClick={() => setPartitionMode("single")}
-                  className={`py-2 px-3 rounded-lg font-bold transition cursor-pointer ${
+                  onClick={() => {
+                    setPartitionMode("single");
+                    setRestartPerHall(false);
+                  }}
+                  className={`p-3 rounded-2xl border text-left transition cursor-pointer ${
                     partitionMode === "single"
-                      ? "bg-card-bg text-rose-600 dark:text-rose-400 shadow-2xs border border-panel-border"
-                      : "text-text-muted hover:text-text-main"
+                      ? "bg-rose-500/10 border-rose-500 ring-2 ring-rose-500/20"
+                      : "bg-background border-panel-border hover:bg-neutral-500/5"
                   }`}
                 >
-                  Single Hall (1–{totalSeats})
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black text-text-main">1. Normal Seating</span>
+                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-neutral-500/10 text-text-muted">
+                      1 – {totalSeats}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-text-muted mt-1 leading-snug">
+                    Continuous seat numbers across your library (1 to {totalSeats}).
+                  </p>
                 </button>
                 <button
                   type="button"
-                  onClick={() => setPartitionMode("multi")}
-                  className={`py-2 px-3 rounded-lg font-bold transition cursor-pointer ${
+                  onClick={() => {
+                    setPartitionMode("multi");
+                    setRestartPerHall(true);
+                  }}
+                  className={`p-3 rounded-2xl border text-left transition cursor-pointer ${
                     partitionMode === "multi"
-                      ? "bg-card-bg text-rose-600 dark:text-rose-400 shadow-2xs border border-panel-border"
-                      : "text-text-muted hover:text-text-main"
+                      ? "bg-emerald-500/10 border-emerald-500 ring-2 ring-emerald-500/20"
+                      : "bg-background border-panel-border hover:bg-neutral-500/5"
                   }`}
                 >
-                  Multiple Halls / Classrooms
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black text-text-main">2. 1–N Per Hall</span>
+                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                      1–N each
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-text-muted mt-1 leading-snug">
+                    Each hall/classroom starts from Seat 1 to N independently.
+                  </p>
                 </button>
               </div>
 

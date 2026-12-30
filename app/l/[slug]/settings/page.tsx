@@ -2350,6 +2350,65 @@ export default function LibraryOwnerSettingsPage({
                 </div>
               </div>
 
+              {/* Dedicated 2-Mode Seating Arrangement Selector */}
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-text-muted block">Seating Arrangement Mode</label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSections((prev) => prev.map((s) => ({ ...s, restart_numbering: false })))
+                    }
+                    className={`p-3.5 rounded-2xl border text-left transition cursor-pointer ${
+                      sections.length === 0 || !sections.every((s) => Boolean(s.restart_numbering))
+                        ? "border-rose-500 bg-rose-500/10 ring-2 ring-rose-500/20"
+                        : "border-panel-border bg-background hover:bg-neutral-500/5"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-black text-text-main">1. Normal Seating</span>
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-neutral-500/10 text-text-muted">
+                        1 → {totalSeats}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-text-muted mt-1 leading-snug">
+                      Continuous seat numbers across halls (e.g., Hall A: 1–50, Hall B: 51–100).
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSections((prev) => {
+                        let cursor = 1;
+                        return prev.map((s) => {
+                          const count = Math.max(1, s.to_seat - s.from_seat + 1);
+                          const from_seat = cursor;
+                          const to_seat = Math.min(totalSeats, cursor + count - 1);
+                          cursor = to_seat + 1;
+                          return { ...s, from_seat, to_seat, restart_numbering: true };
+                        });
+                      });
+                    }}
+                    className={`p-3.5 rounded-2xl border text-left transition cursor-pointer ${
+                      sections.length > 0 && sections.every((s) => Boolean(s.restart_numbering))
+                        ? "border-emerald-500 bg-emerald-500/10 ring-2 ring-emerald-500/20"
+                        : "border-panel-border bg-background hover:bg-neutral-500/5"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-black text-text-main">2. 1–N Per Hall</span>
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                        1–N each
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-text-muted mt-1 leading-snug">
+                      Every hall/classroom restarts from Seat 1 to N independently.
+                    </p>
+                  </button>
+                </div>
+              </div>
+
               {/* Quick Split Presets */}
               <div className="space-y-2">
                 <label className="text-xs font-bold text-text-muted block">Quick Split Presets</label>
@@ -2374,21 +2433,6 @@ export default function LibraryOwnerSettingsPage({
                     className="px-3 py-1.5 rounded-xl border border-panel-border bg-background hover:bg-neutral-500/10 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
                   >
                     <span>⚡</span> Single Hall (1–{totalSeats})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const allRestarted = sections.length > 0 && sections.every((s) => Boolean(s.restart_numbering));
-                      setSections((prev) => prev.map((s) => ({ ...s, restart_numbering: !allRestarted })));
-                    }}
-                    className={`px-3 py-1.5 rounded-xl border text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                      sections.length > 0 && sections.every((s) => Boolean(s.restart_numbering))
-                        ? "border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                        : "border-panel-border bg-background hover:bg-neutral-500/10 text-text-main"
-                    }`}
-                    title="Display each hall's seats starting from 1 to N on the Front Desk"
-                  >
-                    <span>🔁</span> Restart 1–N Per Hall
                   </button>
                   <button
                     type="button"
@@ -2448,32 +2492,68 @@ export default function LibraryOwnerSettingsPage({
                       />
                     </div>
 
-                    {/* Range inputs */}
-                    <div className="flex items-center gap-2">
+                    {/* Range inputs (Normal mode) or Seat Count (1-N Per Hall mode) */}
+                    {sec.restart_numbering ? (
                       <div>
-                        <label className="text-[10px] font-extrabold uppercase text-text-muted block mb-1">From Seat</label>
-                        <input
-                          type="number"
-                          min={1}
-                          max={totalSeats}
-                          value={sec.from_seat}
-                          onChange={(e) => handleUpdateSection(sec.id, "from_seat", Number(e.target.value))}
-                          className="w-20 px-2.5 py-1.5 text-xs font-mono font-bold rounded-xl border border-panel-border bg-input-bg focus:border-rose-500 focus:outline-none"
-                        />
+                        <label className="text-[10px] font-extrabold uppercase text-text-muted block mb-1">
+                          Seats in Hall (1–N)
+                        </label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="number"
+                            min={1}
+                            max={totalSeats}
+                            value={Math.max(1, sec.to_seat - sec.from_seat + 1)}
+                            onChange={(e) => {
+                              const newCount = Math.max(1, Number(e.target.value) || 1);
+                              setSections((prev) => {
+                                let cursor = 1;
+                                return prev.map((item) => {
+                                  const count =
+                                    item.id === sec.id
+                                      ? newCount
+                                      : Math.max(1, item.to_seat - item.from_seat + 1);
+                                  const from_seat = cursor;
+                                  const to_seat = cursor + count - 1;
+                                  cursor = to_seat + 1;
+                                  return { ...item, from_seat, to_seat };
+                                });
+                              });
+                            }}
+                            className="w-24 px-2.5 py-1.5 text-xs font-mono font-bold rounded-xl border border-panel-border bg-input-bg focus:border-emerald-500 focus:outline-none"
+                          />
+                          <span className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 font-bold whitespace-nowrap">
+                            Shown: 1–{Math.max(1, sec.to_seat - sec.from_seat + 1)}
+                          </span>
+                        </div>
                       </div>
-                      <span className="text-text-muted font-black mt-4">to</span>
-                      <div>
-                        <label className="text-[10px] font-extrabold uppercase text-text-muted block mb-1">To Seat</label>
-                        <input
-                          type="number"
-                          min={sec.from_seat}
-                          max={totalSeats}
-                          value={sec.to_seat}
-                          onChange={(e) => handleUpdateSection(sec.id, "to_seat", Number(e.target.value))}
-                          className="w-20 px-2.5 py-1.5 text-xs font-mono font-bold rounded-xl border border-panel-border bg-input-bg focus:border-rose-500 focus:outline-none"
-                        />
+                    ) : (
+                      <div className="flex items-center gap-2">
+                        <div>
+                          <label className="text-[10px] font-extrabold uppercase text-text-muted block mb-1">From Seat</label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={totalSeats}
+                            value={sec.from_seat}
+                            onChange={(e) => handleUpdateSection(sec.id, "from_seat", Number(e.target.value))}
+                            className="w-20 px-2.5 py-1.5 text-xs font-mono font-bold rounded-xl border border-panel-border bg-input-bg focus:border-rose-500 focus:outline-none"
+                          />
+                        </div>
+                        <span className="text-text-muted font-black mt-4">to</span>
+                        <div>
+                          <label className="text-[10px] font-extrabold uppercase text-text-muted block mb-1">To Seat</label>
+                          <input
+                            type="number"
+                            min={sec.from_seat}
+                            max={totalSeats}
+                            value={sec.to_seat}
+                            onChange={(e) => handleUpdateSection(sec.id, "to_seat", Number(e.target.value))}
+                            className="w-20 px-2.5 py-1.5 text-xs font-mono font-bold rounded-xl border border-panel-border bg-input-bg focus:border-rose-500 focus:outline-none"
+                          />
+                        </div>
                       </div>
-                    </div>
+                    )}
 
                     {/* Color picker */}
                     <div>
