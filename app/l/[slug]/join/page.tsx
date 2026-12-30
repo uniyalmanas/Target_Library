@@ -40,7 +40,9 @@ export default function StudentEntranceQRJoinPage({
   useEffect(() => {
     async function loadData() {
       try {
-        const res = await fetch(`/api/libraries/${slug}/settings`);
+        const res = await fetch(`/api/libraries/${encodeURIComponent(slug)}/settings`, {
+          cache: "no-store",
+        });
         if (res.ok) {
           const data = await res.json();
           if (data.library) setLibrary(data.library);
@@ -76,7 +78,10 @@ export default function StudentEntranceQRJoinPage({
         if (selectedPlanType === "half_day" && selectedShiftId) {
           params.set("shift_type", selectedShiftId);
         }
-        const res = await fetch(`/api/libraries/${encodeURIComponent(slug)}/available-seats?${params.toString()}`);
+        const res = await fetch(
+          `/api/libraries/${encodeURIComponent(slug)}/available-seats?${params.toString()}`,
+          { cache: "no-store" }
+        );
         if (res.ok && active) {
           const data = await res.json();
           const seatsList: number[] = Array.isArray(data.free_seats) ? data.free_seats : [];
