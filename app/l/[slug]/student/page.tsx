@@ -1349,7 +1349,7 @@ function StudentPortalContent({ slug }: { slug: string }) {
                     <div className="grid grid-cols-2 gap-2.5">
                       {data.latestReceipt && (
                         <Link
-                          href={`/receipts/${data.latestReceipt.receipt_no}?slug=${encodeURIComponent(data.library.slug)}`}
+                          href={`/receipts/${data.latestReceipt.receipt_no}?slug=${encodeURIComponent(data.library.slug)}&view=student`}
                           target="_blank"
                           className="py-3 px-4 rounded-2xl bg-card-bg border border-panel-border hover:border-[#1a73e8]/40 text-foreground text-xs font-bold text-center transition"
                         >
@@ -1416,7 +1416,17 @@ function StudentPortalContent({ slug }: { slug: string }) {
                               <div className="min-w-0">
                                 <div className="font-bold text-foreground truncate">
                                   Receipt #{r.receipt_no}
-                                  {r.seat_number ? ` • Seat #${r.seat_number}` : ""}
+                                  {r.seat_number
+                                    ? (() => {
+                                        const hall = (data.settings?.sections_config || []).find(
+                                          (s) => r.seat_number! >= s.from_seat && r.seat_number! <= s.to_seat
+                                        );
+                                        const disp = hall?.restart_numbering
+                                          ? r.seat_number! - hall.from_seat + 1
+                                          : r.seat_number!;
+                                        return hall ? ` • ${hall.name} #${disp}` : ` • Seat #${disp}`;
+                                      })()
+                                    : ""}
                                 </div>
                                 <div className="text-[11px] text-text-muted mt-0.5">
                                   {new Date(r.start_date).toLocaleDateString("en-IN", {
@@ -1437,7 +1447,7 @@ function StudentPortalContent({ slug }: { slug: string }) {
                                   ₹{r.amount_paid ?? 0}
                                 </span>
                                 <Link
-                                  href={`/receipts/${r.receipt_no}?slug=${encodeURIComponent(data.library.slug)}`}
+                                  href={`/receipts/${r.receipt_no}?slug=${encodeURIComponent(data.library.slug)}&view=student`}
                                   target="_blank"
                                   className="px-3 py-1.5 rounded-xl bg-card-bg border border-panel-border hover:border-[#1a73e8]/40 font-bold text-[11px] text-foreground transition"
                                 >

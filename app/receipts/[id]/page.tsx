@@ -17,8 +17,10 @@ function ReceiptDetails() {
   const searchParams = useSearchParams();
   const slugParam = searchParams.get("slug");
   const tokenParam = searchParams.get("t");
+  const isStudentView = searchParams.get("view") === "student";
   const id = params.id as string;
   const [limitedPass, setLimitedPass] = useState(false);
+  const [canOwnerEdit, setCanOwnerEdit] = useState(false);
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<any>(null);
   const [library, setLibrary] = useState<{
@@ -74,6 +76,31 @@ function ReceiptDetails() {
     fetchReceipt();
   }, [id]);
 
+  // Verify via HTTP-only session whether caller is an authenticated Owner/SuperAdmin
+  useEffect(() => {
+    if (isStudentView || limitedPass) {
+      setCanOwnerEdit(false);
+      return;
+    }
+    let active = true;
+    fetch("/api/auth/session", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((sess) => {
+        if (!active) return;
+        const role = sess?.user?.role;
+        const isMaster = Boolean(sess?.user?.isMaster);
+        setCanOwnerEdit(
+          Boolean(sess?.authenticated && (role === "owner" || role === "superadmin" || isMaster))
+        );
+      })
+      .catch(() => {
+        if (active) setCanOwnerEdit(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isStudentView, limitedPass]);
+
   if (loading) {
     return <p className="text-center text-text-muted py-10 animate-pulse">Loading digital receipt...</p>;
   }
@@ -92,7 +119,13 @@ function ReceiptDetails() {
   const libName = library?.name?.toUpperCase() || (library?.slug ? library.slug.replace(/-/g, " ").toUpperCase() : "LIBRARY DESK");
   const libCity = library?.city ? library.city : "";
   const libSlug = library?.slug || null;
-  const backHref = libSlug ? `/l/${libSlug}` : "/";
+  const backHref = isStudentView
+    ? libSlug
+      ? `/l/${libSlug}/student`
+      : "/student"
+    : libSlug
+    ? `/l/${libSlug}`
+    : "/";
 
   const shiftLabel = getShiftDisplayLabel(
     data.shift_type,
@@ -167,10 +200,10 @@ function ReceiptDetails() {
       {/* Action Header */}
       <div className="flex justify-between items-center no-print">
         <Link href={backHref} className="text-xs font-semibold text-rose-600 dark:text-rose-500 hover:underline flex items-center gap-1.5">
-          &larr; {libSlug ? "Back to Desk Portal" : "Back to Layout"}
+          &larr; {isStudentView ? "Back to Student Portal" : libSlug ? "Back to Desk Portal" : "Back to Layout"}
         </Link>
         <div className="flex gap-2">
-          {manualWhatsappUrl && (
+          {!isStudentView && !limitedPass && manualWhatsappUrl && (
             <a
               href={manualWhatsappUrl}
               target="_blank"
@@ -180,13 +213,15 @@ function ReceiptDetails() {
               <span>💬</span> Send via WhatsApp
             </a>
           )}
-          <button
-            onClick={() => setIsEditing(true)}
-            className="bg-panel-bg hover:bg-neutral-200 dark:hover:bg-neutral-800 text-text-details border border-panel-border font-semibold text-xs px-4 py-2.5 rounded-lg shadow-sm cursor-pointer flex items-center gap-1.5 transition-all hover:-translate-y-0.5"
-            title="Owner: Edit plan, fees, or cancel subscription"
-          >
-            <span>✏️</span> Edit (Owner)
-          </button>
+          {canOwnerEdit && (
+            <button
+              onClick={() => setIsEditing(true)}
+              className="bg-panel-bg hover:bg-neutral-200 dark:hover:bg-neutral-800 text-text-details border border-panel-border font-semibold text-xs px-4 py-2.5 rounded-lg shadow-sm cursor-pointer flex items-center gap-1.5 transition-all hover:-translate-y-0.5"
+              title="Owner: Edit plan, fees, or cancel subscription"
+            >
+              <span>✏️</span> Edit (Owner)
+            </button>
+          )}
           <button
             onClick={handlePrint}
             className="bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs px-4.5 py-2.5 rounded-lg shadow-md shadow-rose-600/10 cursor-pointer flex items-center gap-2 hover:-translate-y-0.5 transition-all"
@@ -461,7 +496,7 @@ function ReceiptDetails() {
       </div>
 
       {/* Owner Edit Receipt Modal */}
-      {isEditing && (
+      {canOwnerEdit && isEditing && (
         <EditReceiptModal
           receipt={{
             receipt_no: data.receipt_no,
