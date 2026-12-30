@@ -14,16 +14,13 @@ interface RateLimitRecord {
 
 const rateLimitMap = new Map<string, RateLimitRecord>();
 
-// Clean up expired entries every 5 minutes to prevent memory leaks
-if (typeof setInterval !== "undefined") {
-  setInterval(() => {
-    const now = Date.now();
-    for (const [key, record] of rateLimitMap.entries()) {
-      if (now > record.resetAt && (!record.lockedUntil || now > record.lockedUntil)) {
-        rateLimitMap.delete(key);
-      }
+function pruneExpiredRateLimits(now: number) {
+  if (rateLimitMap.size <= 100) return;
+  for (const [k, rec] of rateLimitMap.entries()) {
+    if (now > rec.resetAt && (!rec.lockedUntil || now > rec.lockedUntil)) {
+      rateLimitMap.delete(k);
     }
-  }, 5 * 60 * 1000);
+  }
 }
 
 export interface RateLimitOptions {
@@ -43,6 +40,7 @@ export function checkRateLimit(
   const lockoutDurationMs = options.lockoutDurationMs || 15 * 60 * 1000;
 
   const now = Date.now();
+  pruneExpiredRateLimits(now);
   const record = rateLimitMap.get(key);
 
   if (!record) {

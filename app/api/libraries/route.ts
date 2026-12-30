@@ -64,7 +64,16 @@ export async function GET(req: Request) {
         return NextResponse.json({ error: "Library not found" }, { status: 404 });
       }
 
-      return NextResponse.json({ library: data });
+      return NextResponse.json(
+        { library: data },
+        isSuper
+          ? undefined
+          : {
+              headers: {
+                "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+              },
+            }
+      );
     }
 
     if (isAll) {
@@ -95,7 +104,16 @@ export async function GET(req: Request) {
       const fallback = isSuper
         ? FALLBACK_TARGET_LIBRARY
         : sanitizePublicLibrary(FALLBACK_TARGET_LIBRARY);
-      return NextResponse.json({ libraries: data || [fallback] });
+      return NextResponse.json(
+        { libraries: data || [fallback] },
+        isSuper
+          ? undefined
+          : {
+              headers: {
+                "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+              },
+            }
+      );
     }
 
     return NextResponse.json({
