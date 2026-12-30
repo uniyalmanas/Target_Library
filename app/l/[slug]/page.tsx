@@ -630,7 +630,9 @@ export default function TenantDeskPage({
     return "bg-orange-100 text-orange-950 border-2 border-orange-400 hover:bg-orange-200 hover:border-orange-500 hover:-translate-y-0.5 dark:bg-orange-500/15 dark:text-orange-400 dark:border dark:border-orange-500/30 dark:hover:bg-orange-500/25 dark:hover:border-orange-500/50 dark:hover:shadow-[0_0_10px_rgba(249,115,22,0.2)]";
   };
 
-  // Auto-fit calculation to scale seats so they fit within the visible desktop screen
+  const lastResizeWidthRef = useRef<number>(0);
+
+  // Auto-fit calculation to scale seats steadily without scroll-induced jitter
   const calculateFit = useCallback(() => {
     if (!matrixContainerRef.current) return;
     const container = matrixContainerRef.current;
@@ -640,19 +642,29 @@ export default function TenantDeskPage({
 
     // Mobile / small tablet fallback
     if (windowWidth < 640) {
-      setComputedCols(6);
-      setTileSize(44);
+      setComputedCols((prev) => (prev === 6 ? prev : 6));
+      setTileSize((prev) => (prev === 44 ? prev : 44));
       return;
     }
 
     const availableWidth = rect.width > 0 ? rect.width : (windowWidth > 1280 ? 1200 : windowWidth - 48);
-    // Calculate visible vertical room available on desktop screen
+    // Use a scroll-independent height estimate so scrolling never resizes the seat grid
     const availableHeight = isFullscreen
       ? windowHeight - 120
-      : Math.max(340, windowHeight - rect.top - 45);
+      : Math.max(420, windowHeight - 240);
 
-    const filteredSeats = seats.filter(matchesFilter);
-    const visibleCount = Math.max(1, filteredSeats.length);
+    const visibleCount = Math.max(
+      1,
+      seats.filter((s) => {
+        if (filterStatus === "all") return true;
+        if (filterStatus === "double_shift") return isSeatDoubleShift(s);
+        if (filterStatus === "full_day") return isSeatFullDay(s);
+        if (filterStatus === "half_day") return isSeatHalfDay(s);
+        if (filterStatus === "free") return !s.occupied;
+        if (filterStatus === "due") return isSeatDue(s);
+        return true;
+      }).length
+    );
     const gap = 5;
 
     let bestCols = 16;
@@ -673,15 +685,11 @@ export default function TenantDeskPage({
       }
     }
 
-    if (maxFoundSize > 0) {
-      setComputedCols(bestCols);
-      setTileSize(Math.min(bestSize, 68));
-    } else {
-      const fallbackCols = visibleCount > 150 ? 22 : 14;
-      setComputedCols(fallbackCols);
-      setTileSize(38);
-    }
-  }, [seats, filterStatus, isFullscreen, matchesFilter]);
+    const nextCols = maxFoundSize > 0 ? bestCols : visibleCount > 150 ? 22 : 14;
+    const nextSize = maxFoundSize > 0 ? Math.min(bestSize, 68) : 38;
+    setComputedCols((prev) => (prev === nextCols ? prev : nextCols));
+    setTileSize((prev) => (prev === nextSize ? prev : nextSize));
+  }, [seats, filterStatus, isFullscreen]);
 
   // Restore saved layout & size preferences from localStorage
   const syncMatrixPreferences = useCallback(() => {
@@ -751,14 +759,22 @@ export default function TenantDeskPage({
     }
   }, [seats.length, filterStatus, sizePreset, isWideLayout, isFullscreen, calculateFit]);
 
-  // Recalculate on window resize when in "fit" mode
+  // Recalculate only on horizontal window resize (ignore vertical scroll bar / address bar shifts)
   useEffect(() => {
     if (sizePreset !== "fit") return;
+    lastResizeWidthRef.current = window.innerWidth;
+    let timer: ReturnType<typeof setTimeout> | null = null;
     const handleResize = () => {
-      calculateFit();
+      if (window.innerWidth === lastResizeWidthRef.current) return;
+      lastResizeWidthRef.current = window.innerWidth;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(calculateFit, 120);
     };
     window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
+    return () => {
+      if (timer) clearTimeout(timer);
+      window.removeEventListener("resize", handleResize);
+    };
   }, [sizePreset, calculateFit]);
 
   // Fullscreen monitor mode toggle
@@ -1377,7 +1393,7 @@ export default function TenantDeskPage({
                                 : seatUiStyle === "capsules"
                                 ? "rounded-full shadow-inner ring-1 ring-white/10"
                                 : "rounded-lg sm:rounded-xl shadow-xs"
-                            } flex flex-col items-center justify-center p-0.5 font-bold cursor-pointer transition-all duration-150 relative group ${seatColor(
+                            } flex flex-col items-center justify-center p-0.5 font-bold cursor-pointer transition-colors transition-transform duration-150 relative group ${seatColor(
                               seat
                             )}`}
                           >
