@@ -789,29 +789,83 @@ export function CollectionsContent({ tenantSlug }: { tenantSlug?: string }) {
             </div>
           )}
 
-          {/* Verification Filter Pills */}
-          <div className="flex flex-wrap items-center gap-2">
-            {(
-              [
-                { id: "pending", label: `⏳ Pending (${summary?.pending_verification_count || 0})` },
-                { id: "online", label: `📱 Online / UPI (${summary?.online_count || 0})` },
-                { id: "verified", label: `✓ Verified (${summary?.verified_count || 0})` },
-                { id: "flagged", label: `⚠ Flagged (${summary?.flagged_count || 0})` },
-                { id: "all", label: `All (${payments.length})` },
-              ] as const
-            ).map((pill) => (
+          {/* Verification Filter Pills + 1-Click Bulk Verify */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {(
+                [
+                  { id: "pending", label: `⏳ Pending (${summary?.pending_verification_count || 0})` },
+                  { id: "online", label: `📱 Online / UPI (${summary?.online_count || 0})` },
+                  { id: "verified", label: `✓ Verified (${summary?.verified_count || 0})` },
+                  { id: "flagged", label: `⚠ Flagged (${summary?.flagged_count || 0})` },
+                  { id: "all", label: `All (${payments.length})` },
+                ] as const
+              ).map((pill) => (
+                <button
+                  key={pill.id}
+                  onClick={() => setVerificationFilter(pill.id)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                    verificationFilter === pill.id
+                      ? "bg-text-main text-background border-text-main"
+                      : "bg-card-bg border-panel-border text-text-muted hover:text-text-main"
+                  }`}
+                >
+                  {pill.label}
+                </button>
+              ))}
+            </div>
+
+            {(summary?.pending_verification_count || 0) > 0 && (
               <button
-                key={pill.id}
-                onClick={() => setVerificationFilter(pill.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
-                  verificationFilter === pill.id
-                    ? "bg-text-main text-background border-text-main"
-                    : "bg-card-bg border-panel-border text-text-muted hover:text-text-main"
-                }`}
+                type="button"
+                disabled={verifyingReceiptNo !== null}
+                onClick={async () => {
+                  const pendingIds = payments
+                    .filter((p) => (p.verification_status || "pending") === "pending")
+                    .map((p) => p.receipt_no);
+                  if (pendingIds.length === 0) return;
+                  if (
+                    !confirm(
+                      `Mark all ${pendingIds.length} pending receipt(s) for this day as Official Verified?`
+                    )
+                  ) {
+                    return;
+                  }
+                  setVerifyingReceiptNo(-1);
+                  setVerifyFeedback(null);
+                  try {
+                    const res = await fetch("/api/collections", {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        slug,
+                        receipt_nos: pendingIds,
+                        status: "verified",
+                      }),
+                    });
+                    const json = await res.json();
+                    if (!res.ok) throw new Error(json.error || "Bulk verification failed");
+                    setVerifyFeedback({
+                      type: "success",
+                      message: `✓ Verified ${json.updated_count || pendingIds.length} receipts — now included in Official Earnings.`,
+                    });
+                    await mutateCollections();
+                  } catch (err: unknown) {
+                    setVerifyFeedback({
+                      type: "error",
+                      message: err instanceof Error ? err.message : "Failed to verify all",
+                    });
+                  } finally {
+                    setVerifyingReceiptNo(null);
+                  }
+                }}
+                className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-xs transition cursor-pointer disabled:opacity-50"
               >
-                {pill.label}
+                {verifyingReceiptNo === -1
+                  ? "Verifying..."
+                  : `✓ Verify All Pending (${summary?.pending_verification_count || 0})`}
               </button>
-            ))}
+            )}
           </div>
 
           {/* Verification Table */}

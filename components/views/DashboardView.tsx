@@ -19,6 +19,8 @@ interface Stats {
   dueFeesCount?: number;
   monthRevenue: number;
   lifetimeRevenue: number;
+  pendingVerificationRevenue?: number;
+  pendingVerificationCount?: number;
   activeMonthlyRevenue: number;
   revenueTrend: { month: string; revenue: number }[];
   monthlyBreakdown: { month: string; total: number; count: number }[];
@@ -302,7 +304,7 @@ export function DashboardInner({ tenantSlug }: { tenantSlug?: string }) {
       link: `/l/${encodeURIComponent(slug)}/due-fees`,
     },
     {
-      label: "This Month's Earnings",
+      label: "This Month's Verified Earnings",
       value: `₹${stats.monthRevenue.toLocaleString()}`,
       color: "text-blue-600 dark:text-blue-400",
       bgGlow: "from-blue-500/10 to-transparent",
@@ -316,12 +318,25 @@ export function DashboardInner({ tenantSlug }: { tenantSlug?: string }) {
       borderColor: "border-teal-500/20",
     },
     {
-      label: "Total Collections",
+      label: "Total Verified Collections",
       value: `₹${stats.lifetimeRevenue.toLocaleString()}`,
       color: "text-purple-600 dark:text-purple-400",
       bgGlow: "from-purple-500/10 to-transparent",
       borderColor: "border-purple-500/20",
+      link: `/l/${encodeURIComponent(slug)}/collections`,
     },
+    ...((stats.pendingVerificationCount ?? 0) > 0
+      ? [
+          {
+            label: `⏳ Pending Verification (${stats.pendingVerificationCount})`,
+            value: `₹${(stats.pendingVerificationRevenue ?? 0).toLocaleString()}`,
+            color: "text-amber-600 dark:text-amber-400",
+            bgGlow: "from-amber-500/10 to-transparent",
+            borderColor: "border-amber-500/25",
+            link: `/l/${encodeURIComponent(slug)}/collections`,
+          },
+        ]
+      : []),
   ];
 
   // Group seats by occupancy type strictly matching color definitions:

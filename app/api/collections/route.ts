@@ -321,11 +321,16 @@ export async function GET(req: Request) {
 export async function PATCH(req: Request) {
   try {
     const body = await req.json();
-    const { slug, receipt_no, status, verification_note } = body;
+    const { slug, receipt_no, receipt_nos, status, verification_note } = body;
 
-    if (!receipt_no || !["pending", "verified", "flagged"].includes(status)) {
+    const bulkIds = Array.isArray(receipt_nos)
+      ? receipt_nos.map((n) => Number(n)).filter((n) => Number.isFinite(n) && n > 0)
+      : [];
+    const singleId = receipt_no ? Number(receipt_no) : null;
+
+    if ((!singleId && bulkIds.length === 0) || !["pending", "verified", "flagged"].includes(status)) {
       return NextResponse.json(
-        { error: "Valid receipt_no and status (pending | verified | flagged) are required." },
+        { error: "Valid receipt_no (or receipt_nos) and status (pending | verified | flagged) are required." },
         { status: 400 }
       );
     }
@@ -358,13 +363,13 @@ export async function PATCH(req: Request) {
       verification_note: typeof verification_note === "string" ? verification_note.trim() || null : null,
     };
 
+    const targetIds = bulkIds.length > 0 ? bulkIds : [singleId!];
     const { data, error } = await supabase
       .from("receipts")
       .update(updatePayload)
-      .eq("receipt_no", Number(receipt_no))
+      .in("receipt_no", targetIds)
       .eq("library_id", libraryId)
-      .select("receipt_no, verification_status, verified_at, verified_by, verification_note")
-      .single();
+      .select("receipt_no, verification_status, verified_at, verified_by, verification_note");
 
     if (error) {
       if (error.code === "42703" || error.message?.includes("verification_status")) {
@@ -373,8 +378,8 @@ export async function PATCH(req: Request) {
           { status: 400 }
         );
       }
-      console.error("GET /api/collections error:", error);
-      return NextResponse.json({ error: "Failed to load collections" }, { status: 500 });
+      console.error("PATCH /api/collections error:", error);
+      return NextResponse.json({ error: "Failed to verify payment" }, { status: 500 });
     }
 
     await logAuditEvent(supabase, {
@@ -382,12 +387,19 @@ export async function PATCH(req: Request) {
       actorRole: auth.session?.role || "staff",
       action: "RECEIPT_EDITED",
       entityType: "receipt",
-      entityId: receipt_no,
-      summary: `Fee verification updated for Receipt #${receipt_no} -> ${status.toUpperCase()}`,
+      entityId: targetIds[0],
+      summary:
+        targetIds.length > 1
+          ? `Bulk fee verification for ${targetIds.length} receipts -> ${status.toUpperCase()}`
+          : `Fee verification updated for Receipt #${targetIds[0]} -> ${status.toUpperCase()}`,
       afterData: updatePayload,
     });
 
-    return NextResponse.json({ success: true, receipt: data });
+    return NextResponse.json({
+      success: true,
+      receipt: Array.isArray(data) ? data[0] : data,
+      updated_count: Array.isArray(data) ? data.length : 1,
+    });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Internal server error";
     return NextResponse.json({ error: message }, { status: 500 });

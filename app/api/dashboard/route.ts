@@ -74,6 +74,7 @@ export async function GET(req: Request) {
 
     // Fetch receipts strictly for this library (paginated to bypass Supabase 1000-row default cap)
     const selectAttempts = [
+      "receipt_no, student_id, seat_id, amount_paid, start_date, end_date, subscription_type, shift_type, is_vacated, is_cancelled, verification_status, created_at",
       "receipt_no, student_id, seat_id, amount_paid, start_date, end_date, subscription_type, shift_type, is_vacated, is_cancelled, created_at",
       "receipt_no, student_id, seat_id, amount_paid, start_date, end_date, subscription_type, shift_type, is_vacated, created_at",
       "receipt_no, student_id, seat_id, amount_paid, start_date, end_date, subscription_type, shift_type, created_at",
@@ -212,13 +213,26 @@ export async function GET(req: Request) {
     // 2. Expiring in 7 Days
     const expiringSoon = activeReceipts.filter((r) => r.end_date <= in7Str).length;
 
-    // 3. Current month revenue (strictly within current IST calendar month)
+    // Only receipts marked verification_status === "verified" count as Official Earnings
+    // (falls back to all non-cancelled receipts only if verification_status column is not yet migrated)
+    const officialReceipts = safeReceipts.filter(
+      (r) => !("verification_status" in r) || r.verification_status === "verified"
+    );
+    const pendingVerificationReceipts = safeReceipts.filter(
+      (r) => "verification_status" in r && r.verification_status !== "verified" && r.verification_status !== "flagged"
+    );
+    const pendingVerificationRevenue = pendingVerificationReceipts.reduce(
+      (sum, r) => sum + Number(r.amount_paid),
+      0
+    );
+
+    // 3. Current month official revenue (strictly within current IST calendar month)
     const currentMonthPrefix = `${todayYear}-${todayMonth}-`;
-    const monthReceipts = safeReceipts.filter((r) => (r.start_date || "").startsWith(currentMonthPrefix));
+    const monthReceipts = officialReceipts.filter((r) => (r.start_date || "").startsWith(currentMonthPrefix));
     const monthRevenue = monthReceipts.reduce((sum, r) => sum + Number(r.amount_paid), 0);
 
-    // 4. Lifetime collections
-    const lifetimeRevenue = safeReceipts.reduce((sum, r) => sum + Number(r.amount_paid), 0);
+    // 4. Lifetime official collections
+    const lifetimeRevenue = officialReceipts.reduce((sum, r) => sum + Number(r.amount_paid), 0);
 
     // 5. Active monthly run rate
     const activeMonthlyRevenue = activeReceipts.reduce((sum, r) => sum + Number(r.amount_paid), 0);
@@ -239,7 +253,7 @@ export async function GET(req: Request) {
       revenueTrendMap.set(key, 0);
     }
 
-    const trendReceipts = safeReceipts.filter((r) => r.start_date >= sixMonthsAgoStart);
+    const trendReceipts = officialReceipts.filter((r) => r.start_date >= sixMonthsAgoStart);
     for (const r of trendReceipts) {
       const parts = r.start_date.split("-");
       if (parts.length >= 2) {
@@ -259,7 +273,7 @@ export async function GET(req: Request) {
 
     // 7. Monthly detailed breakdown table
     const monthlyBreakdownMap = new Map<string, { total: number; count: number; sortKey: string }>();
-    for (const r of safeReceipts) {
+    for (const r of officialReceipts) {
       const parts = r.start_date.split("-");
       if (parts.length >= 2) {
         const monthIndex = Number(parts[1]) - 1;
@@ -350,6 +364,8 @@ export async function GET(req: Request) {
         dueFeesCount,
         monthRevenue,
         lifetimeRevenue,
+        pendingVerificationRevenue,
+        pendingVerificationCount: pendingVerificationReceipts.length,
         activeMonthlyRevenue,
         revenueTrend,
         monthlyBreakdown,
