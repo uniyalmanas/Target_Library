@@ -2,7 +2,7 @@
 
 import { getTodayIST } from "@/lib/dates";
 
-import { Suspense, useEffect, useState, useMemo } from "react";
+import { Suspense, useCallback, useEffect, useState, useMemo } from "react";
 import useSWR from "swr";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -79,6 +79,19 @@ export function DueFeesContent({ tenantSlug }: { tenantSlug?: string }) {
 
   const [shiftsConfig, setShiftsConfig] = useState<ShiftConfig[]>([]);
   const [sectionsConfig, setSectionsConfig] = useState<SectionConfig[]>([]);
+
+  const getSeatDisplayInfo = useCallback((seatNumber: number, shiftType?: string | null) => {
+    if (seatNumber === 9999 || shiftType === "floating") {
+      return { isFloating: true, displayNum: seatNumber, hallName: null as string | null, label: "Floating" };
+    }
+    const hall = sectionsConfig.find(
+      (s) => seatNumber >= s.from_seat && seatNumber <= s.to_seat
+    );
+    const displayNum = hall?.restart_numbering ? seatNumber - hall.from_seat + 1 : seatNumber;
+    const hallName = hall?.name?.trim() || null;
+    const label = hallName ? `${hallName} • Seat #${displayNum}` : `Seat #${displayNum}`;
+    return { isFloating: false, displayNum, hallName, label };
+  }, [sectionsConfig]);
 
   // Fetch library details for dynamic branding, shifts, and UPI configurations
   useEffect(() => {
@@ -207,11 +220,14 @@ export function DueFeesContent({ tenantSlug }: { tenantSlug?: string }) {
       .filter((c) => {
         // Search Filter
         const q = searchQuery.toLowerCase().trim();
+        const seatInfo = getSeatDisplayInfo(c.seat_number, c.shift_type);
         const matchesSearch =
           !q ||
           c.student_name.toLowerCase().includes(q) ||
           c.student_id.toString().includes(q) ||
           c.seat_number.toString().includes(q) ||
+          seatInfo.displayNum.toString().includes(q) ||
+          (seatInfo.hallName && seatInfo.hallName.toLowerCase().includes(q)) ||
           (c.student_phone && c.student_phone.includes(q)) ||
           (c.aadhar_no && c.aadhar_no.includes(q));
 
@@ -245,7 +261,7 @@ export function DueFeesContent({ tenantSlug }: { tenantSlug?: string }) {
         if (sortBy === "name") return a.student_name.localeCompare(b.student_name);
         return 0;
       });
-  }, [candidates, searchQuery, tabFilter, shiftFilter, sortBy]);
+  }, [candidates, searchQuery, tabFilter, shiftFilter, sortBy, getSeatDisplayInfo]);
 
   // Export CSV
   const handleExportCSV = () => {
@@ -272,7 +288,7 @@ export function DueFeesContent({ tenantSlug }: { tenantSlug?: string }) {
       c.student_name,
       c.student_phone ? `="${c.student_phone}"` : "",
       c.aadhar_no ? `="${c.aadhar_no}"` : "",
-      c.seat_number,
+      getSeatDisplayInfo(c.seat_number, c.shift_type).label,
       shiftLabel(c.shift_type, c.subscription_type),
       c.amount_paid,
       c.end_date,
@@ -494,19 +510,27 @@ export function DueFeesContent({ tenantSlug }: { tenantSlug?: string }) {
                 {filteredCandidates.map((c) => {
                   const is1to3 = c.days_overdue <= 3;
                   const is4to7 = c.days_overdue > 3 && c.days_overdue <= 7;
+                  const seatInfo = getSeatDisplayInfo(c.seat_number, c.shift_type);
 
                   return (
                     <tr key={c.receipt_no} className="hover:bg-neutral-500/5 transition-colors group">
                       {/* Seat Number */}
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        {c.seat_number === 9999 || c.shift_type === "floating" ? (
+                        {seatInfo.isFloating ? (
                           <span className="inline-flex items-center justify-center font-mono font-black text-[10px] uppercase bg-sky-100 text-sky-900 border border-sky-400 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/30 px-2 h-10 rounded-lg shadow-2xs">
                             Floating
                           </span>
                         ) : (
-                          <span className="inline-flex items-center justify-center font-mono font-black text-sm bg-blue-100 text-blue-950 border border-blue-400 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/30 w-10 h-10 rounded-lg shadow-2xs">
-                            {c.seat_number}
-                          </span>
+                          <div className="flex items-center gap-2">
+                            <span className="inline-flex items-center justify-center font-mono font-black text-sm bg-blue-100 text-blue-950 border border-blue-400 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/30 w-10 h-10 rounded-lg shadow-2xs shrink-0">
+                              {seatInfo.displayNum}
+                            </span>
+                            {seatInfo.hallName && (
+                              <span className="text-[11px] font-semibold text-text-muted max-w-[130px] truncate" title={seatInfo.hallName}>
+                                {seatInfo.hallName}
+                              </span>
+                            )}
+                          </div>
                         )}
                       </td>
 
