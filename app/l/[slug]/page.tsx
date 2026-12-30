@@ -1595,7 +1595,7 @@ export default function TenantDeskPage({
               </div>
               <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 <span
-                  className={`px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[9px] sm:text-[10px] uppercase font-black tracking-wider border text-center whitespace-nowrap ${
+                  className={`px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[9px] sm:text-[10px] uppercase font-black tracking-wider border text-center sm:whitespace-nowrap ${
                     !selected.occupied
                       ? "bg-emerald-100 text-emerald-950 border-emerald-400 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/30"
                       : selected.is_overdue || selected.status === "due"

@@ -213,7 +213,7 @@ export default function DynamicUpiModal({
       onClick={onClose}
     >
       <div
-        className="my-auto bg-card-bg border border-panel-border rounded-3xl max-w-md w-full shadow-2xl relative overflow-hidden animate-in zoom-in-95 flex flex-col max-h-[calc(100vh-2rem)] sm:max-h-[88vh]"
+        className="my-auto bg-card-bg border border-panel-border rounded-3xl max-w-md w-full min-w-0 shadow-2xl relative overflow-hidden animate-in zoom-in-95 flex flex-col max-h-[calc(100vh-2rem)] sm:max-h-[88vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header: shrink-0 pinned at top */}
@@ -239,26 +239,26 @@ export default function DynamicUpiModal({
         </div>
 
         {/* Scrollable Modal Body */}
-        <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-4 text-center overscroll-contain">
+        <div className="p-4 sm:p-6 overflow-y-auto overflow-x-hidden flex-1 min-w-0 space-y-4 text-center overscroll-contain">
           {/* Dynamic Pre-filled QR Code Card */}
-          <div className="p-4 rounded-2xl bg-white border border-neutral-200 inline-block shadow-inner mx-auto">
+          <div className="p-4 rounded-2xl bg-white border border-neutral-200 w-full max-w-[280px] shadow-inner mx-auto">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={upiQrCodeUrl}
               alt="Dynamic UPI QR Code"
               width={200}
               height={200}
-              className="rounded-lg mx-auto"
+              className="rounded-lg mx-auto max-w-full h-auto"
             />
             <div className="text-[11px] font-mono font-bold text-neutral-800 mt-2">
               Scan to pay pre-filled <span className="text-emerald-600 font-black">₹{amount}</span>
             </div>
-            <div className="text-[9px] text-neutral-500 font-mono">
+            <div className="text-[9px] text-neutral-500 font-mono break-all">
               {upiId}
             </div>
 
             {/* QR Quick Action Buttons */}
-            <div className="flex items-center justify-center gap-2 mt-3 pt-2.5 border-t border-neutral-200">
+            <div className="flex flex-wrap items-center justify-center gap-2 mt-3 pt-2.5 border-t border-neutral-200">
               <button
                 type="button"
                 onClick={handleCopyQrImage}
@@ -286,14 +286,14 @@ export default function DynamicUpiModal({
           </div>
 
           {/* Amount & UPI Details */}
-          <div className="p-3.5 rounded-2xl bg-neutral-500/5 border border-panel-border text-left space-y-2 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-text-muted font-medium">Payee Name:</span>
-              <span className="font-bold text-text-main">{payeeName}</span>
+          <div className="p-3.5 rounded-2xl bg-neutral-500/5 border border-panel-border text-left space-y-2 text-xs min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-text-muted font-medium shrink-0">Payee Name:</span>
+              <span className="font-bold text-text-main truncate text-right">{payeeName}</span>
             </div>
-            <div className="flex items-center justify-between">
-              <span className="text-text-muted font-medium">UPI ID:</span>
-              <code className="font-mono font-bold text-rose-600 dark:text-rose-400">{upiId}</code>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-text-muted font-medium shrink-0">UPI ID:</span>
+              <code className="font-mono font-bold text-rose-600 dark:text-rose-400 break-all text-right">{upiId}</code>
             </div>
             <div className="flex items-center justify-between pt-1 border-t border-panel-border">
               <span className="text-text-muted font-bold">Exact Amount Pre-filled:</span>
@@ -316,7 +316,7 @@ export default function DynamicUpiModal({
                 {copiedMsg ? "Copied" : "Copy Text"}
               </button>
             </div>
-            <div className="text-[11px] font-sans text-text-main bg-card-bg p-2.5 rounded-xl border border-panel-border whitespace-pre-wrap leading-relaxed select-all">
+            <div className="text-[11px] font-sans text-text-main bg-card-bg p-2.5 rounded-xl border border-panel-border whitespace-pre-wrap break-words [overflow-wrap:anywhere] max-h-48 overflow-y-auto leading-relaxed select-all">
               {whatsappMessage}
             </div>
           </div>
