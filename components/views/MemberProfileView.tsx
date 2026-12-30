@@ -143,6 +143,18 @@ export function MemberProfileContent({
     ? sortShiftsChronologically(settings.shifts_config)
     : DEFAULT_SHIFTS;
 
+  const sectionsConfig: Array<{ name: string; from_seat: number; to_seat: number; restart_numbering?: boolean }> =
+    Array.isArray(settings?.sections_config) ? settings.sections_config : [];
+  const formatProfileSeat = (seatNumber?: number | null, shiftType?: string | null, prefix = "Seat ") => {
+    if (shiftType === "floating" || seatNumber === 9999 || seatNumber === 0) return "Floating";
+    if (!seatNumber) return "Unassigned";
+    const hall = sectionsConfig.find((s) => seatNumber >= s.from_seat && seatNumber <= s.to_seat);
+    if (hall?.restart_numbering) {
+      return `${hall.name} • ${prefix}${seatNumber - hall.from_seat + 1}`;
+    }
+    return `${prefix}${seatNumber}`;
+  };
+
   const today = getTodayIST();
   const activeReceipt = receipts.find((r) => r.end_date >= today && !r.is_vacated && !r.is_cancelled);
 
@@ -200,7 +212,7 @@ export function MemberProfileContent({
   const phone = member.phone;
   let activeWaUrl = "";
   if (activeReceipt && phone) {
-    const text = `${libraryDisplayName}\nReceipt No: ${activeReceipt.receipt_no}\nName: ${member.name}\nSeat No: ${activeReceipt.seats?.seat_number}\nType: ${shiftLabel(activeReceipt.shift_type, activeReceipt.subscription_type)}\nAmount Paid: Rs ${activeReceipt.amount_paid}\nValid till: ${activeReceipt.end_date}\nDigital Pass & Invoice: ${receiptAbsoluteUrl(activeReceipt.receipt_no)}`;
+    const text = `${libraryDisplayName}\nReceipt No: ${activeReceipt.receipt_no}\nName: ${member.name}\nSeat No: ${formatProfileSeat(activeReceipt.seats?.seat_number, activeReceipt.shift_type, "#")}\nType: ${shiftLabel(activeReceipt.shift_type, activeReceipt.subscription_type)}\nAmount Paid: Rs ${activeReceipt.amount_paid}\nValid till: ${activeReceipt.end_date}\nDigital Pass & Invoice: ${receiptAbsoluteUrl(activeReceipt.receipt_no)}`;
     const digits = phone.replace(/\D/g, "");
     const withCountryCode = digits.length === 10 ? `91${digits}` : digits;
     activeWaUrl = `https://wa.me/${withCountryCode}?text=${encodeURIComponent(text)}`;
@@ -327,7 +339,7 @@ export function MemberProfileContent({
                   activeReceipt ? "bg-emerald-500 animate-pulse" : "bg-rose-500"
                 }`}
               />
-              {activeReceipt ? `Active (Seat ${activeReceipt.seats?.seat_number})` : "Not Enrolled"}
+              {activeReceipt ? `Active (${formatProfileSeat(activeReceipt.seats?.seat_number, activeReceipt.shift_type, "Seat #")})` : "Not Enrolled"}
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-muted mt-2">
@@ -449,7 +461,7 @@ export function MemberProfileContent({
               Active Subscription
             </div>
             <p className="text-foreground text-base font-semibold">
-              Seat {activeReceipt.seats?.seat_number} &middot; {shiftLabel(activeReceipt.shift_type, activeReceipt.subscription_type)}
+              {formatProfileSeat(activeReceipt.seats?.seat_number, activeReceipt.shift_type, "Seat #")} &middot; {shiftLabel(activeReceipt.shift_type, activeReceipt.subscription_type)}
               {activeReceipt.has_sheet ? " (with sheet)" : ""}
             </p>
             <p className="text-xs text-text-muted mt-1">Valid until {activeReceipt.end_date}</p>
@@ -497,7 +509,7 @@ export function MemberProfileContent({
             >
               <div>
                 <p className="font-semibold text-foreground">
-                  Receipt #{r.receipt_no} &bull; Seat {r.seats?.seat_number}
+                  Receipt #{r.receipt_no} &bull; {formatProfileSeat(r.seats?.seat_number, r.shift_type, "Seat #")}
                 </p>
                 <p className="text-xs text-text-muted mt-1">
                   Type: {shiftLabel(r.shift_type, r.subscription_type)} {r.has_sheet && "(with sheet/desk space)"} &bull; Valid: {r.start_date} &rarr; {r.end_date}

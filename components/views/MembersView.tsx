@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { getStoredSession } from "@/lib/auth";
 import { downloadCsv } from "@/lib/exportCsv";
-import { ShiftConfig } from "@/lib/types";
+import { SectionConfig, ShiftConfig } from "@/lib/types";
 import { getShiftDisplayLabel, sortShiftsChronologically } from "@/lib/shifts";
 import { DEFAULT_SHIFTS } from "@/lib/tenant";
 import { fetchLibrarySettingsCached } from "@/lib/clientTenantCache";
@@ -77,6 +77,7 @@ export function MembersContent({ tenantSlug }: { tenantSlug?: string }) {
   const [leftLoaded, setLeftLoaded] = useState(false);
 
   const [shiftsConfig, setShiftsConfig] = useState<ShiftConfig[]>(DEFAULT_SHIFTS);
+  const [sectionsConfig, setSectionsConfig] = useState<SectionConfig[]>([]);
   const [activationModal, setActivationModal] = useState<StudentActivationModalData | null>(null);
   const [activationLoadingId, setActivationLoadingId] = useState<number | null>(null);
   const [activationError, setActivationError] = useState<string | null>(null);
@@ -121,16 +122,37 @@ export function MembersContent({ tenantSlug }: { tenantSlug?: string }) {
     year: "numeric",
   });
 
-  // Load library settings for shifts
+  // Load library settings for shifts and 1-N floor sections
   useEffect(() => {
     fetchLibrarySettingsCached(slug)
       .then((d) => {
         if (d?.settings?.shifts_config && d.settings.shifts_config.length > 0) {
           setShiftsConfig(sortShiftsChronologically(d.settings.shifts_config));
         }
+        if (Array.isArray(d?.settings?.sections_config)) {
+          setSectionsConfig(d.settings.sections_config);
+        }
       })
       .catch(() => {});
   }, [slug]);
+
+  const formatMemberSeatLabel = useCallback(
+    (seatNumber?: number | null, shiftType?: string | null, prefix = "Seat #"): string | null => {
+      if (shiftType === "floating" || seatNumber === 9999 || seatNumber === 0) {
+        return "Floating";
+      }
+      if (!seatNumber) return null;
+      const hall = sectionsConfig.find(
+        (s) => seatNumber >= s.from_seat && seatNumber <= s.to_seat
+      );
+      if (hall?.restart_numbering) {
+        const localSeat = seatNumber - hall.from_seat + 1;
+        return `${hall.name} • ${prefix}${localSeat}`;
+      }
+      return `${prefix}${seatNumber}`;
+    },
+    [sectionsConfig]
+  );
 
   const {
     data: joinedData,
@@ -219,7 +241,9 @@ export function MembersContent({ tenantSlug }: { tenantSlug?: string }) {
       const isOverdue = m.receipts?.some((r) => r.end_date < todayStr && !r.is_vacated);
       const status = activeReceipt ? "Active" : isOverdue ? "Overdue" : "Inactive / Vacated";
 
-      const seatNum = activeReceipt?.seats?.seat_number || "None";
+      const seatNum =
+        formatMemberSeatLabel(activeReceipt?.seats?.seat_number, activeReceipt?.shift_type, "#") ||
+        "None";
       const plan = activeReceipt
         ? activeReceipt.subscription_type === "full_day"
           ? "Full Day"
@@ -269,9 +293,7 @@ export function MembersContent({ tenantSlug }: { tenantSlug?: string }) {
     const rows = joinedStudents.map((m) => {
       const latest = m.receipts?.[0];
       const seatNum =
-        latest?.shift_type === "floating" || latest?.seats?.seat_number === 9999
-          ? "Floating"
-          : latest?.seats?.seat_number || "None";
+        formatMemberSeatLabel(latest?.seats?.seat_number, latest?.shift_type, "#") || "None";
       const plan = latest
         ? latest.subscription_type === "full_day"
           ? "Full Day"
@@ -326,7 +348,7 @@ export function MembersContent({ tenantSlug }: { tenantSlug?: string }) {
         r.members?.student_id || r.student_id,
         r.members?.name || "Student",
         r.members?.phone ? `="${r.members.phone}"` : "",
-        r.seats?.seat_number || "N/A",
+        formatMemberSeatLabel(r.seats?.seat_number, r.shift_type, "#") || "N/A",
         plan,
         r.start_date || "",
         r.end_date || "",
@@ -558,7 +580,8 @@ export function MembersContent({ tenantSlug }: { tenantSlug?: string }) {
                               }`}
                             />
                             {isActive
-                              ? `Seat ${activeSeatNumber}`
+                              ? formatMemberSeatLabel(activeSeatNumber, activeReceipt?.shift_type, "Seat #") ||
+                                `Seat ${activeSeatNumber}`
                               : isOverdue
                               ? "Fee Overdue"
                               : "Vacated / Inactive"}
@@ -687,11 +710,7 @@ export function MembersContent({ tenantSlug }: { tenantSlug?: string }) {
                           </p>
                         </div>
                         <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
-                          {latest?.shift_type === "floating" || seatNumber === 9999
-                            ? "Floating"
-                            : seatNumber
-                            ? `Seat #${seatNumber}`
-                            : "No Seat"}
+                          {formatMemberSeatLabel(seatNumber, latest?.shift_type, "Seat #") || "No Seat"}
                         </span>
                       </div>
 
@@ -841,11 +860,7 @@ export function MembersContent({ tenantSlug }: { tenantSlug?: string }) {
                           </p>
                         </div>
                         <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-lg bg-neutral-500/10 text-text-muted border border-panel-border shrink-0">
-                          {seatNumber === 9999 || record.shift_type === "floating"
-                            ? "Floating"
-                            : seatNumber
-                            ? `Seat #${seatNumber}`
-                            : "No Seat"}
+                          {formatMemberSeatLabel(seatNumber, record.shift_type, "Seat #") || "No Seat"}
                         </span>
                       </div>
 
