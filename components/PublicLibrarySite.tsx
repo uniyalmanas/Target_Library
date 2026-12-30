@@ -321,7 +321,25 @@ export default function PublicLibrarySite({
   branches = [],
   rootBranchId = null,
 }: PublicSiteProps) {
-  const effectiveBase = basePath !== undefined ? basePath : `/l/${encodeURIComponent(library.slug)}`;
+  const [clientBase, setClientBase] = useState<string>(
+    basePath !== undefined ? basePath : `/l/${encodeURIComponent(library.slug)}`
+  );
+
+  useEffect(() => {
+    if (basePath !== undefined || typeof window === "undefined") return;
+    const host = window.location.hostname.toLowerCase().trim();
+    const isPlatformRoot =
+      host === "localhost" ||
+      host === "127.0.0.1" ||
+      host === "karopadhai.com" ||
+      host === "www.karopadhai.com" ||
+      host.endsWith(".vercel.app");
+    if (!isPlatformRoot) {
+      setClientBase("");
+    }
+  }, [basePath]);
+
+  const effectiveBase = basePath !== undefined ? basePath : clientBase;
   const studentHref = `${effectiveBase}/student`;
   const joinHref = `${effectiveBase}/join`;
   const deskHref = effectiveBase ? effectiveBase : "/desk";

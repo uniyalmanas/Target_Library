@@ -176,6 +176,33 @@ export async function GET(req: Request) {
     const occupied = occupiedSeatIds.size;
     const free = Math.max(0, (totalSeats ?? 0) - occupied);
 
+    // Pre-index active students & seats for O(1) overdue conflict checks
+    const activeStudentIds = new Set<number>();
+    const activeBySeat = new Map<number, any[]>();
+    let expiringSoon = 0;
+    let activeMonthlyRevenue = 0;
+    let fullDayCount = 0;
+    const dynamicCounts: Record<string, number> = {};
+
+    for (const a of activeReceipts) {
+      activeStudentIds.add(a.student_id);
+      if (a.seat_id != null) {
+        const list = activeBySeat.get(a.seat_id);
+        if (list) list.push(a);
+        else activeBySeat.set(a.seat_id, [a]);
+      }
+      if (a.end_date <= in7Str) expiringSoon += 1;
+      activeMonthlyRevenue += Number(a.amount_paid);
+      if (a.subscription_type === "full_day") {
+        fullDayCount += 1;
+      } else {
+        const sid = a.shift_type || "other";
+        dynamicCounts[sid] = (dynamicCounts[sid] || 0) + 1;
+        if (sid === "morning") dynamicCounts["shift_1"] = (dynamicCounts["shift_1"] || 0) + 1;
+        if (sid === "evening") dynamicCounts["shift_2"] = (dynamicCounts["shift_2"] || 0) + 1;
+      }
+    }
+
     // 2. Overdue receipts (Due Fees) — deduplicated per student/seat & excluding renewed/reallocated
     const overdueCandidates = safeReceipts
       .filter((r) => r.end_date < todayStr && r.end_date >= cutoffDateStr)
@@ -195,50 +222,22 @@ export async function GET(req: Request) {
       seenStudentAndSeat.add(generalKey);
 
       if (r.is_vacated === true) continue;
-      if (activeReceipts.some((a) => a.student_id === r.student_id)) continue;
+      if (activeStudentIds.has(r.student_id)) continue;
 
       const isFloating = isFloatingReceipt(r);
-      const seatHasConflict =
-        !isFloating &&
-        activeReceipts.some((a) => {
-          if (a.seat_id !== r.seat_id) return false;
-          if (a.subscription_type === "full_day" || r.subscription_type === "full_day") return true;
-          if (a.shift_type && r.shift_type && a.shift_type === r.shift_type) return true;
-          return false;
-        });
+      const seatActives = isFloating ? [] : activeBySeat.get(r.seat_id) || [];
+      const seatHasConflict = seatActives.some((a) => {
+        if (a.subscription_type === "full_day" || r.subscription_type === "full_day") return true;
+        if (a.shift_type && r.shift_type && a.shift_type === r.shift_type) return true;
+        return false;
+      });
       if (seatHasConflict) continue;
 
       dueFeesCount += 1;
     }
 
-    // 2. Expiring in 7 Days
-    const expiringSoon = activeReceipts.filter((r) => r.end_date <= in7Str).length;
-
-    // Only receipts marked verification_status === "verified" count as Official Earnings
-    // (falls back to all non-cancelled receipts only if verification_status column is not yet migrated)
-    const officialReceipts = safeReceipts.filter(
-      (r) => !("verification_status" in r) || r.verification_status === "verified"
-    );
-    const pendingVerificationReceipts = safeReceipts.filter(
-      (r) => "verification_status" in r && r.verification_status !== "verified" && r.verification_status !== "flagged"
-    );
-    const pendingVerificationRevenue = pendingVerificationReceipts.reduce(
-      (sum, r) => sum + Number(r.amount_paid),
-      0
-    );
-
-    // 3. Current month official revenue (strictly within current IST calendar month)
+    // 3–7. Single-pass revenue aggregations (Official vs Pending, Current Month, Lifetime, 6-Month Trend, Monthly Breakdown)
     const currentMonthPrefix = `${todayYear}-${todayMonth}-`;
-    const monthReceipts = officialReceipts.filter((r) => (r.start_date || "").startsWith(currentMonthPrefix));
-    const monthRevenue = monthReceipts.reduce((sum, r) => sum + Number(r.amount_paid), 0);
-
-    // 4. Lifetime official collections
-    const lifetimeRevenue = officialReceipts.reduce((sum, r) => sum + Number(r.amount_paid), 0);
-
-    // 5. Active monthly run rate
-    const activeMonthlyRevenue = activeReceipts.reduce((sum, r) => sum + Number(r.amount_paid), 0);
-
-    // 6. Revenue trend (Last 6 Months in IST)
     const sixMonthsStartDate = new Date(todayYear, todayMonthNum - 1 - 5, 1);
     const sixMonthsAgoYear = sixMonthsStartDate.getFullYear();
     const sixMonthsAgoMonth = String(sixMonthsStartDate.getMonth() + 1).padStart(2, "0");
@@ -246,23 +245,50 @@ export async function GET(req: Request) {
 
     const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     const revenueTrendMap = new Map<string, number>();
-
-    // Pre-populate trend months keys
     for (let i = 5; i >= 0; i--) {
       const d = new Date(todayYear, todayMonthNum - 1 - i, 1);
-      const key = `${months[d.getMonth()]} ${d.getFullYear()}`;
-      revenueTrendMap.set(key, 0);
+      revenueTrendMap.set(`${months[d.getMonth()]} ${d.getFullYear()}`, 0);
     }
+    const monthlyBreakdownMap = new Map<string, { total: number; count: number; sortKey: string }>();
 
-    const trendReceipts = officialReceipts.filter((r) => r.start_date >= sixMonthsAgoStart);
-    for (const r of trendReceipts) {
-      const parts = r.start_date.split("-");
-      if (parts.length >= 2) {
-        const monthIndex = Number(parts[1]) - 1;
-        const year = parts[0];
-        const key = `${months[monthIndex]} ${year}`;
-        if (revenueTrendMap.has(key)) {
-          revenueTrendMap.set(key, (revenueTrendMap.get(key) || 0) + Number(r.amount_paid));
+    let pendingVerificationCount = 0;
+    let pendingVerificationRevenue = 0;
+    let monthRevenue = 0;
+    let lifetimeRevenue = 0;
+
+    for (const r of safeReceipts) {
+      const hasVerificationCol = "verification_status" in r;
+      const isOfficial = !hasVerificationCol || r.verification_status === "verified";
+      const amt = Number(r.amount_paid);
+
+      if (!isOfficial) {
+        if (hasVerificationCol && r.verification_status !== "flagged") {
+          pendingVerificationCount += 1;
+          pendingVerificationRevenue += amt;
+        }
+        continue;
+      }
+
+      lifetimeRevenue += amt;
+      const startDate = r.start_date || "";
+      if (startDate.startsWith(currentMonthPrefix)) {
+        monthRevenue += amt;
+      }
+
+      if (startDate) {
+        const parts = startDate.split("-");
+        if (parts.length >= 2) {
+          const monthIndex = Number(parts[1]) - 1;
+          const year = parts[0];
+          const displayKey = `${months[monthIndex]} ${year}`;
+          if (startDate >= sixMonthsAgoStart && revenueTrendMap.has(displayKey)) {
+            revenueTrendMap.set(displayKey, (revenueTrendMap.get(displayKey) || 0) + amt);
+          }
+          const sortKey = `${year}-${parts[1]}`;
+          const current = monthlyBreakdownMap.get(displayKey) || { total: 0, count: 0, sortKey };
+          current.total += amt;
+          current.count += 1;
+          monthlyBreakdownMap.set(displayKey, current);
         }
       }
     }
@@ -271,24 +297,6 @@ export async function GET(req: Request) {
       month,
       revenue,
     }));
-
-    // 7. Monthly detailed breakdown table
-    const monthlyBreakdownMap = new Map<string, { total: number; count: number; sortKey: string }>();
-    for (const r of officialReceipts) {
-      const parts = r.start_date.split("-");
-      if (parts.length >= 2) {
-        const monthIndex = Number(parts[1]) - 1;
-        const year = parts[0];
-        const monthName = months[monthIndex];
-        const displayKey = `${monthName} ${year}`;
-        const sortKey = `${year}-${parts[1]}`;
-        
-        const current = monthlyBreakdownMap.get(displayKey) || { total: 0, count: 0, sortKey };
-        current.total += Number(r.amount_paid);
-        current.count += 1;
-        monthlyBreakdownMap.set(displayKey, current);
-      }
-    }
 
     const monthlyBreakdown = Array.from(monthlyBreakdownMap.entries())
       .map(([month, data]) => ({
@@ -305,20 +313,6 @@ export async function GET(req: Request) {
         ? librarySettings.shifts_config
         : DEFAULT_SHIFTS;
     const configuredShifts: ShiftConfig[] = sortShiftsChronologically(rawShifts);
-
-    let fullDayCount = 0;
-    const dynamicCounts: Record<string, number> = {};
-
-    for (const r of activeReceipts) {
-      if (r.subscription_type === "full_day") {
-        fullDayCount++;
-      } else {
-        const sid = r.shift_type || "other";
-        dynamicCounts[sid] = (dynamicCounts[sid] || 0) + 1;
-        if (sid === "morning") dynamicCounts["shift_1"] = (dynamicCounts["shift_1"] || 0) + 1;
-        if (sid === "evening") dynamicCounts["shift_2"] = (dynamicCounts["shift_2"] || 0) + 1;
-      }
-    }
 
     const shiftBreakdown: Array<{ id: string; name: string; count: number }> = [];
     const fullDayShift = configuredShifts.find((s) => s.id === "full_day");
@@ -366,7 +360,7 @@ export async function GET(req: Request) {
         monthRevenue,
         lifetimeRevenue,
         pendingVerificationRevenue,
-        pendingVerificationCount: pendingVerificationReceipts.length,
+        pendingVerificationCount,
         activeMonthlyRevenue,
         revenueTrend,
         monthlyBreakdown,

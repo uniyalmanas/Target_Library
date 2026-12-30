@@ -97,6 +97,18 @@ export async function GET(req: Request) {
       return (b.created_at || "").localeCompare(a.created_at || "");
     });
 
+    // Pre-index active students and seats for O(1) conflict lookups
+    const activeStudentIds = new Set<number>();
+    const activeBySeat = new Map<number, any[]>();
+    for (const a of validActive) {
+      activeStudentIds.add(a.student_id);
+      if (a.seat_id != null) {
+        const list = activeBySeat.get(a.seat_id);
+        if (list) list.push(a);
+        else activeBySeat.set(a.seat_id, [a]);
+      }
+    }
+
     // Filter out receipts that have already been renewed or replaced by an active receipt,
     // and ensure that if a student's latest receipt was vacated, historical receipts never resurrect as "due".
     const filteredOverdue: any[] = [];
@@ -122,21 +134,18 @@ export async function GET(req: Request) {
       }
 
       // If student has an active receipt anywhere, they have renewed!
-      const studentHasActive = validActive.some((a) => a.student_id === r.student_id);
-      if (studentHasActive) continue;
+      if (activeStudentIds.has(r.student_id)) continue;
 
       // If seat has an active receipt for the same shift or full day, seat is re-allocated
       // Floating seat students share virtual seat #9999, so other active floating students must NOT hide overdue ones
       const isFloating =
         r.shift_type === "floating" || (r.seats as any)?.seat_number === 9999;
-      const seatHasConflict =
-        !isFloating &&
-        validActive.some((a) => {
-          if (a.seat_id !== r.seat_id) return false;
-          if (a.subscription_type === "full_day" || r.subscription_type === "full_day") return true;
-          if (a.shift_type && r.shift_type && a.shift_type === r.shift_type) return true;
-          return false;
-        });
+      const seatActives = isFloating ? [] : activeBySeat.get(r.seat_id) || [];
+      const seatHasConflict = seatActives.some((a) => {
+        if (a.subscription_type === "full_day" || r.subscription_type === "full_day") return true;
+        if (a.shift_type && r.shift_type && a.shift_type === r.shift_type) return true;
+        return false;
+      });
       if (seatHasConflict) continue;
 
       const endDateTime = new Date(`${r.end_date}T00:00:00`).getTime();

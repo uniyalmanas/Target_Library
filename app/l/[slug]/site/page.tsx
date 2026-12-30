@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import PublicLibrarySite from "@/components/PublicLibrarySite";
 import { findLibraryBySlug, getLibrarySettings, DEFAULT_SHIFTS } from "@/lib/tenant";
@@ -19,8 +18,7 @@ function formatCityDisplay(raw?: string | null): string {
   return cleaned || "India";
 }
 
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
+export const revalidate = 120;
 
 export async function generateMetadata({
   params,
@@ -116,20 +114,11 @@ export default async function LibraryPublicWebsitePage({
     notFound();
   }
 
-  const [settings, reviewSummary, brandData, reqHeaders] = await Promise.all([
+  const [settings, reviewSummary, brandData] = await Promise.all([
     getLibrarySettings(library.id),
     getPublicLibraryReviews(library.id),
     getBrandBranchesBySlug(library.slug),
-    headers(),
   ]);
-  const host = (reqHeaders.get("host") || "").toLowerCase().split(":")[0].trim();
-  const isPlatformRoot =
-    host === "localhost" ||
-    host === "127.0.0.1" ||
-    host === "karopadhai.com" ||
-    host === "www.karopadhai.com" ||
-    host.endsWith(".vercel.app");
-  const basePath = isPlatformRoot ? `/l/${encodeURIComponent(library.slug)}` : "";
   const config = settings?.website_config || {};
   const city = formatCityDisplay(library.city);
 
@@ -231,7 +220,6 @@ export default async function LibraryPublicWebsitePage({
         totalSeats={settings?.total_seats || 50}
         shifts={shifts}
         config={config}
-        basePath={basePath}
         reviews={reviewSummary.reviews}
         reviewStats={{ count: reviewSummary.count, average: reviewSummary.average }}
         branches={brandData.branches}

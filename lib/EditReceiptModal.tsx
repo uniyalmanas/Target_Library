@@ -71,6 +71,32 @@ export default function EditReceiptModal({
   const [sectionsConfig, setSectionsConfig] = useState<SectionConfig[]>([]);
   const [selectedHallId, setSelectedHallId] = useState<string>("");
 
+  // Edit form state
+  const [studentIdInput, setStudentIdInput] = useState(String(receipt.student_id));
+  const [idConflict, setIdConflict] = useState<{ student_id: number; name: string } | null>(null);
+  const [idAvailable, setIdAvailable] = useState(false);
+  const [name, setName] = useState(receipt.student_name || "");
+  const [phone, setPhone] = useState(receipt.student_phone || "");
+  const [aadharNo, setAadharNo] = useState(receipt.aadhar_no || "");
+  const [seatNumber, setSeatNumber] = useState(receipt.seat_number.toString());
+  const [subscriptionType, setSubscriptionType] = useState<"full_day" | "half_day">(
+    receipt.subscription_type
+  );
+  const [shiftType, setShiftType] = useState<string>(
+    receipt.shift_type || "shift_1"
+  );
+  const [hasSheet, setHasSheet] = useState(receipt.has_sheet);
+  const [startDate, setStartDate] = useState(receipt.start_date);
+  const [endDate, setEndDate] = useState(receipt.end_date);
+  const [amount, setAmount] = useState<number>(receipt.amount_paid);
+  const [expectedAmount, setExpectedAmount] = useState<number>(
+    receipt.expected_amount ?? receipt.amount_paid
+  );
+  const [feeNote, setFeeNote] = useState<string>(receipt.fee_note || "");
+  const [paymentMode, setPaymentMode] = useState<"cash" | "online">(receipt.payment_mode || "cash");
+
+  const [saving, setSaving] = useState(false);
+
   useEffect(() => {
     if (shiftsConfig && shiftsConfig.length > 0) {
       setEffectiveShifts(sortShiftsChronologically(shiftsConfig));
@@ -112,32 +138,6 @@ export default function EditReceiptModal({
       })
       .catch(() => {});
   }, [shiftsConfig, slug, receipt.seat_number]);
-
-  // Edit form state
-  const [studentIdInput, setStudentIdInput] = useState(String(receipt.student_id));
-  const [idConflict, setIdConflict] = useState<{ student_id: number; name: string } | null>(null);
-  const [idAvailable, setIdAvailable] = useState(false);
-  const [name, setName] = useState(receipt.student_name || "");
-  const [phone, setPhone] = useState(receipt.student_phone || "");
-  const [aadharNo, setAadharNo] = useState(receipt.aadhar_no || "");
-  const [seatNumber, setSeatNumber] = useState(receipt.seat_number.toString());
-  const [subscriptionType, setSubscriptionType] = useState<"full_day" | "half_day">(
-    receipt.subscription_type
-  );
-  const [shiftType, setShiftType] = useState<string>(
-    receipt.shift_type || "shift_1"
-  );
-  const [hasSheet, setHasSheet] = useState(receipt.has_sheet);
-  const [startDate, setStartDate] = useState(receipt.start_date);
-  const [endDate, setEndDate] = useState(receipt.end_date);
-  const [amount, setAmount] = useState<number>(receipt.amount_paid);
-  const [expectedAmount, setExpectedAmount] = useState<number>(
-    receipt.expected_amount ?? receipt.amount_paid
-  );
-  const [feeNote, setFeeNote] = useState<string>(receipt.fee_note || "");
-  const [paymentMode, setPaymentMode] = useState<"cash" | "online">(receipt.payment_mode || "cash");
-
-  const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [vacating, setVacating] = useState(false);
   const [error, setError] = useState<string | null>(null);
