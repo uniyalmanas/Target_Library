@@ -139,11 +139,13 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "Failed to load seats" }, { status: 500 });
     }
 
-    // Sort all relevant receipts by end_date desc, receipt_no desc (deterministic)
+    // Sort all relevant receipts by receipt_no desc (most recently issued first), then end_date desc.
+    // Using receipt_no first ensures a newly issued backdated receipt (is_vacated=false)
+    // is never hidden by an older vacated receipt whose end_date happened to be later.
     const sortedReceipts = [...(relevantReceipts ?? [])].sort((a: any, b: any) => {
-      const endCmp = (b.end_date || "").localeCompare(a.end_date || "");
-      if (endCmp !== 0) return endCmp;
-      return (Number(b.receipt_no) || 0) - (Number(a.receipt_no) || 0);
+      const recCmp = (Number(b.receipt_no) || 0) - (Number(a.receipt_no) || 0);
+      if (recCmp !== 0) return recCmp;
+      return (b.end_date || "").localeCompare(a.end_date || "");
     });
 
     // Pass 1: Identify students whose latest receipt on a seat is vacated
