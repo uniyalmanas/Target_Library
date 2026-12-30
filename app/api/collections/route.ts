@@ -63,6 +63,7 @@ export async function GET(req: Request) {
         verification_note,
         start_date,
         end_date,
+        is_cancelled,
         created_at,
         members (
           name,
@@ -87,6 +88,7 @@ export async function GET(req: Request) {
         receiptsError.message?.includes("payment_mode") ||
         receiptsError.message?.includes("expected_amount") ||
         receiptsError.message?.includes("fee_note") ||
+        receiptsError.message?.includes("is_cancelled") ||
         receiptsError.message?.includes("verification_status"))
     ) {
       const retryQuery = supabase
@@ -126,7 +128,7 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "Failed to load collections" }, { status: 500 });
     }
 
-    const safeReceipts = receipts || [];
+    const safeReceipts = (receipts || []).filter((r: any) => !r.is_cancelled);
 
     // Determine whether each receipt is a New Admission or a Renewal
     const studentIds = [...new Set(safeReceipts.map((r) => r.student_id))];

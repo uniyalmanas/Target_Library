@@ -808,7 +808,7 @@ export default function TenantDeskPage({
     return `/l/${slug}/new-receipt?${params.toString()}`;
   };
 
-  const handleVacateSeat = async (receiptNo: number) => {
+  const handleVacateSeat = async (receiptNo: number, mode: "vacate" | "cancel" = "vacate") => {
     setVacating(receiptNo);
     const previousSeats = seats;
 
@@ -835,11 +835,16 @@ export default function TenantDeskPage({
     setVacateModalTarget(null);
 
     try {
-      const res = await fetch("/api/receipts", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ receipt_no: receiptNo }),
-      });
+      const res =
+        mode === "cancel"
+          ? await fetch(`/api/receipts?receipt_no=${receiptNo}&slug=${encodeURIComponent(slug)}`, {
+              method: "DELETE",
+            })
+          : await fetch("/api/receipts", {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ receipt_no: receiptNo }),
+            });
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
         setSeats(previousSeats); // Rollback on error
@@ -2629,9 +2634,9 @@ export default function TenantDeskPage({
         onClose={() => setVacateModalTarget(null)}
         isVacating={vacating !== null}
         candidate={vacateModalTarget ? vacateModalTarget.info : null}
-        onConfirm={() => {
+        onConfirm={(mode) => {
           if (vacateModalTarget) {
-            handleVacateSeat(vacateModalTarget.receiptNo);
+            handleVacateSeat(vacateModalTarget.receiptNo, mode || "vacate");
           }
         }}
       />

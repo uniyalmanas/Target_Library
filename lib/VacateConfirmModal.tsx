@@ -15,7 +15,7 @@ export interface VacateCandidateInfo {
 interface VacateConfirmModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onConfirm: () => void | Promise<void>;
+  onConfirm: (mode?: "vacate" | "cancel") => void | Promise<void>;
   isVacating?: boolean;
   candidate: VacateCandidateInfo | null;
 }
@@ -138,30 +138,42 @@ export default function VacateConfirmModal({
         </div>
 
         {/* Actions */}
-        <div className="flex items-center justify-end gap-2.5">
+        <div className="space-y-2">
+          <div className="flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              disabled={isVacating}
+              onClick={onClose}
+              className="px-4 py-2.5 rounded-xl border border-panel-border text-text-main font-bold text-xs hover:bg-neutral-500/10 transition cursor-pointer disabled:opacity-50"
+            >
+              Back
+            </button>
+            <button
+              type="button"
+              disabled={isVacating}
+              onClick={() => onConfirm("vacate")}
+              className="flex-1 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shadow-md transition hover:-translate-y-0.5 cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5"
+              title="Vacate seat while keeping the collected fee in Collections"
+            >
+              {isVacating ? (
+                <>
+                  <span className="animate-spin text-sm">⏳</span> Vacating...
+                </>
+              ) : (
+                <>
+                  <span>🚪</span> Vacate Seat (Keep Fee)
+                </>
+              )}
+            </button>
+          </div>
           <button
             type="button"
             disabled={isVacating}
-            onClick={onClose}
-            className="flex-1 px-4 py-2.5 rounded-xl border border-panel-border text-text-main font-bold text-xs hover:bg-neutral-500/10 transition cursor-pointer disabled:opacity-50"
+            onClick={() => onConfirm("cancel")}
+            className="w-full px-4 py-2 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 font-bold text-[11px] transition cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5"
+            title="For mistake or test entries: vacates seat AND removes this fee from Daily, Monthly, and Lifetime collections"
           >
-            Cancel
-          </button>
-          <button
-            type="button"
-            disabled={isVacating}
-            onClick={onConfirm}
-            className="flex-1 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shadow-md transition hover:-translate-y-0.5 cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5"
-          >
-            {isVacating ? (
-              <>
-                <span className="animate-spin text-sm">⏳</span> Vacating...
-              </>
-            ) : (
-              <>
-                <span>🚪</span> Yes, Vacate Seat
-              </>
-            )}
+            <span>🗑️</span> Cancel Mistake / Test Entry (Remove Fee from Collections)
           </button>
         </div>
       </div>
