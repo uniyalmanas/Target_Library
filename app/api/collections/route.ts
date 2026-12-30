@@ -43,88 +43,69 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "Library not found" }, { status: 404 });
     }
 
-    // Query receipts on this day
-    const query = supabase
-      .from("receipts")
-      .select(`
-        receipt_no,
-        student_id,
-        seat_id,
-        subscription_type,
-        shift_type,
-        has_sheet,
-        amount_paid,
-        expected_amount,
-        fee_note,
-        payment_mode,
-        cash_amount,
-        online_amount,
-        verification_status,
-        verified_at,
-        verified_by,
-        verification_note,
-        start_date,
-        end_date,
-        is_cancelled,
-        created_at,
-        members (
-          name,
-          phone,
-          date_of_joining
-        ),
-        seats (
-          seat_number
-        )
-      `)
-      .gte("created_at", startUTC)
-      .lte("created_at", endUTC)
-      .eq("library_id", libraryId)
-      .order("created_at", { ascending: false });
+    // Query receipts on this day with resilient fallback if optional schema columns are absent
+    const baseCols = `
+      receipt_no,
+      student_id,
+      seat_id,
+      subscription_type,
+      shift_type,
+      has_sheet,
+      amount_paid,
+      start_date,
+      end_date,
+      created_at,
+      members (
+        name,
+        phone,
+        date_of_joining
+      ),
+      seats (
+        seat_number
+      )
+    `;
+    const financeCols = `
+      expected_amount,
+      fee_note,
+      payment_mode,
+      cash_amount,
+      online_amount,
+    `;
+    const verificationCols = `
+      verification_status,
+      verified_at,
+      verified_by,
+      verification_note,
+    `;
+    const selectAttempts = [
+      `${financeCols}\n${verificationCols}\nis_cancelled,\n${baseCols}`,
+      `${financeCols}\n${verificationCols}\n${baseCols}`,
+      `${financeCols}\n${baseCols}`,
+      baseCols,
+    ];
 
-    let { data: receipts, error: receiptsError } = await query;
+    let receipts: any[] | null = null;
+    let receiptsError: any = null;
 
-    // Fallback if payment_mode or verification_status columns do not exist on DB yet
-    if (
-      receiptsError &&
-      (receiptsError.code === "42703" ||
-        receiptsError.message?.includes("payment_mode") ||
-        receiptsError.message?.includes("cash_amount") ||
-        receiptsError.message?.includes("online_amount") ||
-        receiptsError.message?.includes("expected_amount") ||
-        receiptsError.message?.includes("fee_note") ||
-        receiptsError.message?.includes("is_cancelled") ||
-        receiptsError.message?.includes("verification_status"))
-    ) {
-      const retryQuery = supabase
+    for (const selectCols of selectAttempts) {
+      const res = await supabase
         .from("receipts")
-        .select(`
-          receipt_no,
-          student_id,
-          seat_id,
-          subscription_type,
-          shift_type,
-          has_sheet,
-          amount_paid,
-          start_date,
-          end_date,
-          created_at,
-          members (
-            name,
-            phone,
-            date_of_joining
-          ),
-          seats (
-            seat_number
-          )
-        `)
+        .select(selectCols)
         .gte("created_at", startUTC)
         .lte("created_at", endUTC)
         .eq("library_id", libraryId)
         .order("created_at", { ascending: false });
 
-      const retry = await retryQuery;
-      receipts = retry.data as any;
-      receiptsError = retry.error;
+      if (!res.error) {
+        receipts = res.data as any[];
+        receiptsError = null;
+        break;
+      }
+
+      receiptsError = res.error;
+      if (res.error.code !== "42703" && !res.error.message?.includes("column")) {
+        break;
+      }
     }
 
     if (receiptsError) {

@@ -2,7 +2,7 @@
 
 import { computeEndDate, getTodayIST } from "@/lib/dates";
 
-import { Suspense, useEffect, useState, useMemo } from "react";
+import { Suspense, useCallback, useEffect, useState, useMemo } from "react";
 import useSWR from "swr";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -136,6 +136,8 @@ export function CollectionsContent({ tenantSlug }: { tenantSlug?: string }) {
   const [verificationFilter, setVerificationFilter] = useState<"pending" | "online" | "verified" | "flagged" | "all">("pending");
   const [verifyingReceiptNo, setVerifyingReceiptNo] = useState<number | null>(null);
   const [verifyFeedback, setVerifyFeedback] = useState<{ type: "error" | "success"; message: string } | null>(null);
+  const [flagTargetReceiptNo, setFlagTargetReceiptNo] = useState<number | null>(null);
+  const [flagNoteInput, setFlagNoteInput] = useState<string>("UTR / bank credit mismatch");
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<"all" | "new" | "renewal">("all");
   const [shiftFilter, setShiftFilter] = useState<string>("all");
@@ -259,16 +261,35 @@ export function CollectionsContent({ tenantSlug }: { tenantSlug?: string }) {
     setSelectedDate(todayIST);
   };
 
+  const formatSeatDisplay = useCallback(
+    (seatNumber: number, shiftType?: string | null, prefix = "#"): string => {
+      if (shiftType === "floating" || seatNumber === 9999 || seatNumber === 0) {
+        return "Floating";
+      }
+      const hall = sectionsConfig.find(
+        (s) => seatNumber >= s.from_seat && seatNumber <= s.to_seat
+      );
+      if (hall?.restart_numbering) {
+        const localSeat = seatNumber - hall.from_seat + 1;
+        return `${hall.name} • ${prefix}${localSeat}`;
+      }
+      return `${prefix}${seatNumber}`;
+    },
+    [sectionsConfig]
+  );
+
   // Filtered Payments
   const filteredPayments = useMemo(() => {
     return payments.filter((p) => {
       // Search
       const q = searchQuery.toLowerCase().trim();
+      const seatLabel = formatSeatDisplay(p.seat_number, p.shift_type).toLowerCase();
       const matchesSearch =
         !q ||
         p.student_name.toLowerCase().includes(q) ||
         p.student_id.toString().includes(q) ||
         p.seat_number.toString().includes(q) ||
+        seatLabel.includes(q) ||
         (p.student_phone && p.student_phone.includes(q));
 
       if (!matchesSearch) return false;
@@ -299,7 +320,7 @@ export function CollectionsContent({ tenantSlug }: { tenantSlug?: string }) {
 
       return true;
     });
-  }, [payments, searchQuery, typeFilter, shiftFilter, modeFilter]);
+  }, [payments, searchQuery, typeFilter, shiftFilter, modeFilter, formatSeatDisplay]);
 
   const verificationPayments = useMemo(() => {
     return payments.filter((p) => {
@@ -379,7 +400,7 @@ export function CollectionsContent({ tenantSlug }: { tenantSlug?: string }) {
       p.student_id,
       p.student_name,
       p.student_phone ? `="${p.student_phone}"` : "",
-      p.shift_type === "floating" || p.seat_number === 9999 || p.seat_number === 0 ? "Floating" : p.seat_number,
+      formatSeatDisplay(p.seat_number, p.shift_type, ""),
       p.subscription_type === "full_day" ? "Full Day" : "Half Day",
       getShiftDisplayLabel(p.shift_type, p.subscription_type, shiftsConfig.length > 0 ? shiftsConfig : DEFAULT_SHIFTS),
       p.has_sheet ? "Yes" : "No",
@@ -908,8 +929,8 @@ export function CollectionsContent({ tenantSlug }: { tenantSlug?: string }) {
                               <div className="text-[10px] text-text-muted">{p.student_phone}</div>
                             )}
                           </td>
-                          <td className="py-3 px-4 font-semibold">
-                            {p.shift_type === "floating" || p.seat_number === 9999 || p.seat_number === 0 ? "Floating" : `#${p.seat_number}`}
+                          <td className="py-3 px-4 font-semibold whitespace-nowrap">
+                            {formatSeatDisplay(p.seat_number, p.shift_type)}
                           </td>
                           <td className="py-3 px-4">
                             <span
@@ -975,14 +996,10 @@ export function CollectionsContent({ tenantSlug }: { tenantSlug?: string }) {
                               )}
                               {status !== "flagged" && (
                                 <button
+                                  type="button"
                                   onClick={() => {
-                                    const note = window.prompt(
-                                      `Optional reason for flagging Receipt #${p.receipt_no}:`,
-                                      "UTR / bank credit mismatch"
-                                    );
-                                    if (note !== null) {
-                                      handleVerifyReceipt(p.receipt_no, "flagged", note);
-                                    }
+                                    setFlagTargetReceiptNo(p.receipt_no);
+                                    setFlagNoteInput("UTR / bank credit mismatch");
                                   }}
                                   disabled={isBusy}
                                   className="px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 text-[11px] font-bold transition cursor-pointer disabled:opacity-50"
@@ -1280,7 +1297,7 @@ export function CollectionsContent({ tenantSlug }: { tenantSlug?: string }) {
 
                   const modeText = p.payment_mode === "online" ? "Online (UPI)" : "Cash";
                   const libDisplayName = libraryName || (slug !== "target-library" ? slug.replace(/-/g, " ").toUpperCase() : "The Target Library");
-                  const seatTextForWa = isFloating ? "Floating Pass (Daily Vacancy Access)" : `Seat #${p.seat_number}`;
+                  const seatTextForWa = isFloating ? "Floating Pass (Daily Vacancy Access)" : formatSeatDisplay(p.seat_number, p.shift_type, "Seat #");
                   const whatsappMessage = encodeURIComponent(
                     `Hello ${p.student_name.trim()}! Your fee payment of ₹${p.amount_paid} (${modeText}) for ${seatTextForWa} at ${libDisplayName} has been recorded.\n\nView Pass & Receipt: ${receiptAbsoluteUrl(p.receipt_no)}`
                   );
@@ -1325,7 +1342,7 @@ export function CollectionsContent({ tenantSlug }: { tenantSlug?: string }) {
                           </span>
                         ) : (
                           <span className="font-bold text-xs bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 px-2.5 py-1 rounded-lg">
-                            Seat {p.seat_number}
+                            {formatSeatDisplay(p.seat_number, p.shift_type, "Seat ")}
                           </span>
                         )}
                       </td>
@@ -1488,6 +1505,57 @@ export function CollectionsContent({ tenantSlug }: { tenantSlug?: string }) {
           shiftsConfig={shiftsConfig}
           slug={slug}
         />
+      )}
+
+      {/* Flag Receipt Reason Modal (avoids window.prompt blocks in mobile/PWA WebViews) */}
+      {flagTargetReceiptNo !== null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="w-full max-w-md rounded-2xl bg-card-bg border border-panel-border p-5 shadow-2xl space-y-4">
+            <div>
+              <h3 className="text-base font-extrabold text-text-main flex items-center gap-2">
+                <span className="text-rose-500">⚠</span> Flag Receipt #{flagTargetReceiptNo}
+              </h3>
+              <p className="text-xs text-text-muted mt-1">
+                Flagged receipts are excluded from Official Verified Earnings until resolved.
+              </p>
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1.5">
+                Reason / Note (Optional)
+              </label>
+              <input
+                type="text"
+                value={flagNoteInput}
+                onChange={(e) => setFlagNoteInput(e.target.value)}
+                placeholder="e.g. UTR / bank credit mismatch"
+                autoFocus
+                className="w-full rounded-xl border border-panel-border bg-background px-3 py-2 text-sm text-text-main focus:outline-none focus:ring-2 focus:ring-rose-500/40"
+              />
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setFlagTargetReceiptNo(null)}
+                className="px-3.5 py-2 rounded-xl border border-panel-border text-xs font-semibold text-text-muted hover:text-text-main cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={verifyingReceiptNo === flagTargetReceiptNo}
+                onClick={async () => {
+                  const targetNo = flagTargetReceiptNo;
+                  const note = flagNoteInput;
+                  setFlagTargetReceiptNo(null);
+                  await handleVerifyReceipt(targetNo, "flagged", note);
+                }}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                ⚠ Confirm Flag
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

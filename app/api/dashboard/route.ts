@@ -75,6 +75,7 @@ export async function GET(req: Request) {
     // Fetch receipts strictly for this library (paginated to bypass Supabase 1000-row default cap)
     const selectAttempts = [
       "receipt_no, student_id, seat_id, amount_paid, start_date, end_date, subscription_type, shift_type, is_vacated, is_cancelled, verification_status, created_at",
+      "receipt_no, student_id, seat_id, amount_paid, start_date, end_date, subscription_type, shift_type, is_vacated, verification_status, created_at",
       "receipt_no, student_id, seat_id, amount_paid, start_date, end_date, subscription_type, shift_type, is_vacated, is_cancelled, created_at",
       "receipt_no, student_id, seat_id, amount_paid, start_date, end_date, subscription_type, shift_type, is_vacated, created_at",
       "receipt_no, student_id, seat_id, amount_paid, start_date, end_date, subscription_type, shift_type, created_at",
