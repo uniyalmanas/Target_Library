@@ -102,10 +102,27 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "Failed to load members" }, { status: 500 });
     }
 
+    // Exclude students who currently have an active non-vacated receipt (e.g. seat switchers)
+    const studentIds = Array.from(new Set((data || []).map((item: any) => item.student_id)));
+    const activeStudentIds = new Set<number>();
+    if (studentIds.length > 0) {
+      const { data: activeRecs } = await supabase
+        .from("receipts")
+        .select("student_id")
+        .eq("library_id", libraryId)
+        .in("student_id", studentIds)
+        .eq("is_vacated", false)
+        .gte("end_date", today);
+      for (const r of activeRecs || []) {
+        activeStudentIds.add(r.student_id);
+      }
+    }
+
     // Deduplicate by student_id so students vacated twice only appear once (with their latest vacated receipt)
     const seenStudents = new Set<number>();
     const deduplicatedLeft: any[] = [];
     for (const item of data || []) {
+      if (activeStudentIds.has(item.student_id)) continue;
       if (!seenStudents.has(item.student_id)) {
         seenStudents.add(item.student_id);
         deduplicatedLeft.push(item);
@@ -163,7 +180,13 @@ export async function GET(req: Request) {
       console.error("GET /api/members error:", error);
       return NextResponse.json({ error: "Failed to load members" }, { status: 500 });
     }
-    return NextResponse.json(data || []);
+    const sortedData = (data || []).map((m: any) => ({
+      ...m,
+      receipts: Array.isArray(m.receipts)
+        ? [...m.receipts].sort((a: any, b: any) => (Number(b.receipt_no) || 0) - (Number(a.receipt_no) || 0))
+        : [],
+    }));
+    return NextResponse.json(sortedData);
   }
 
   // Search feature: by name, phone, or student_id

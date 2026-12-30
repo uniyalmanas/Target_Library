@@ -149,8 +149,9 @@ export function MemberProfileContent({
     if (shiftType === "floating" || seatNumber === 9999 || seatNumber === 0) return "Floating";
     if (!seatNumber) return "Unassigned";
     const hall = sectionsConfig.find((s) => seatNumber >= s.from_seat && seatNumber <= s.to_seat);
-    if (hall?.restart_numbering) {
-      return `${hall.name} • ${prefix}${seatNumber - hall.from_seat + 1}`;
+    if (hall) {
+      const displaySeat = hall.restart_numbering ? seatNumber - hall.from_seat + 1 : seatNumber;
+      return `${hall.name.trim()} • ${prefix}${displaySeat}`;
     }
     return `${prefix}${seatNumber}`;
   };

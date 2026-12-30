@@ -269,9 +269,9 @@ export function CollectionsContent({ tenantSlug }: { tenantSlug?: string }) {
       const hall = sectionsConfig.find(
         (s) => seatNumber >= s.from_seat && seatNumber <= s.to_seat
       );
-      if (hall?.restart_numbering) {
-        const localSeat = seatNumber - hall.from_seat + 1;
-        return `${hall.name} • ${prefix}${localSeat}`;
+      if (hall) {
+        const displaySeat = hall.restart_numbering ? seatNumber - hall.from_seat + 1 : seatNumber;
+        return `${hall.name.trim()} • ${prefix}${displaySeat}`;
       }
       return `${prefix}${seatNumber}`;
     },

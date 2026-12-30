@@ -145,9 +145,9 @@ export function MembersContent({ tenantSlug }: { tenantSlug?: string }) {
       const hall = sectionsConfig.find(
         (s) => seatNumber >= s.from_seat && seatNumber <= s.to_seat
       );
-      if (hall?.restart_numbering) {
-        const localSeat = seatNumber - hall.from_seat + 1;
-        return `${hall.name} • ${prefix}${localSeat}`;
+      if (hall) {
+        const displaySeat = hall.restart_numbering ? seatNumber - hall.from_seat + 1 : seatNumber;
+        return `${hall.name.trim()} • ${prefix}${displaySeat}`;
       }
       return `${prefix}${seatNumber}`;
     },
@@ -686,7 +686,12 @@ export function MembersContent({ tenantSlug }: { tenantSlug?: string }) {
           {!loadingJoined && joinedStudents.length > 0 && (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
               {joinedStudents.map((m) => {
-                const latest = m.receipts?.[0];
+                const sortedReceipts = [...(m.receipts || [])].sort(
+                  (a, b) => (Number(b.receipt_no) || 0) - (Number(a.receipt_no) || 0)
+                );
+                const latest =
+                  sortedReceipts.find((r) => !r.is_vacated && r.end_date >= todayStr) ||
+                  sortedReceipts[0];
                 const seatNumber = latest?.seats?.seat_number;
                 const shiftLabel = latest
                   ? latest.subscription_type === "full_day"
