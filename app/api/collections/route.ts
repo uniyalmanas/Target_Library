@@ -268,6 +268,22 @@ export async function GET(req: Request) {
       };
     });
 
+    // Also fetch pending online bookings & seat renewals (admission_requests) for manual verification
+    let pendingOnlineRequests: any[] = [];
+    try {
+      const { data: pendingReqs } = await supabase
+        .from("admission_requests")
+        .select(
+          "id, student_name, student_phone, subscription_type, shift_type, has_sheet, amount_paid, payment_mode, utr_number, assigned_seat_id, created_at"
+        )
+        .eq("library_id", libraryId)
+        .eq("status", "pending")
+        .order("created_at", { ascending: false });
+      pendingOnlineRequests = pendingReqs || [];
+    } catch {
+      pendingOnlineRequests = [];
+    }
+
     return NextResponse.json({
       date: targetDate,
       summary: {
@@ -290,6 +306,7 @@ export async function GET(req: Request) {
         shift_counts: shiftCounts,
       },
       payments: formattedList,
+      pending_online_requests: pendingOnlineRequests,
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Internal server error";

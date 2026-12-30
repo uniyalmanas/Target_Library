@@ -107,6 +107,8 @@ export function CollectionsContent({ tenantSlug }: { tenantSlug?: string }) {
   });
   const [libraryName, setLibraryName] = useState<string>("");
   const [shiftsConfig, setShiftsConfig] = useState<ShiftConfig[]>([]);
+  const [sectionsConfig, setSectionsConfig] = useState<any[]>([]);
+  const [processingOnlineId, setProcessingOnlineId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editingReceipt, setEditingReceipt] = useState<EditableReceipt | null>(null);
   const [isOnline, setIsOnline] = useState<boolean>(true);
@@ -119,6 +121,9 @@ export function CollectionsContent({ tenantSlug }: { tenantSlug?: string }) {
         if (d.library?.name) setLibraryName(d.library.name);
         if (d.settings?.shifts_config && d.settings.shifts_config.length > 0) {
           setShiftsConfig(sortShiftsChronologically(d.settings.shifts_config));
+        }
+        if (Array.isArray(d.settings?.sections_config)) {
+          setSectionsConfig(d.settings.sections_config);
         }
       })
       .catch(() => {});
@@ -144,6 +149,21 @@ export function CollectionsContent({ tenantSlug }: { tenantSlug?: string }) {
     isValidating: swrValidating,
     mutate: mutateCollections,
   } = useSWR(`/api/collections?date=${selectedDate}&slug=${encodeURIComponent(slug)}`);
+
+  const pendingOnlineRequests: Array<{
+    id: string;
+    student_name: string;
+    student_phone: string;
+    subscription_type: "full_day" | "half_day";
+    shift_type: string | null;
+    has_sheet?: boolean;
+    amount_paid: number;
+    utr_number?: string | null;
+    assigned_seat_id?: number | null;
+    created_at: string;
+  }> = Array.isArray(collectionsData?.pending_online_requests)
+    ? collectionsData.pending_online_requests
+    : [];
 
   // Online / offline listeners
   useEffect(() => {
@@ -561,7 +581,7 @@ export function CollectionsContent({ tenantSlug }: { tenantSlug?: string }) {
         >
           <span>✅</span>
           <span>Fee Verification</span>
-          {(summary?.pending_verification_count ?? 0) > 0 && (
+          {((summary?.pending_verification_count ?? 0) + pendingOnlineRequests.length) > 0 && (
             <span
               className={`px-1.5 py-0.5 rounded-md text-[10px] font-black ${
                 activeTab === "verification"
@@ -569,7 +589,7 @@ export function CollectionsContent({ tenantSlug }: { tenantSlug?: string }) {
                   : "bg-amber-500/15 text-amber-600 dark:text-amber-400"
               }`}
             >
-              {summary?.pending_verification_count} pending
+              {(summary?.pending_verification_count ?? 0) + pendingOnlineRequests.length} pending
             </span>
           )}
         </button>
@@ -628,6 +648,144 @@ export function CollectionsContent({ tenantSlug }: { tenantSlug?: string }) {
               }`}
             >
               {verifyFeedback.message}
+            </div>
+          )}
+
+          {/* Pending Online Bookings & Seat Renewals Queue */}
+          {pendingOnlineRequests.length > 0 && (
+            <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <h3 className="text-sm font-black text-amber-800 dark:text-amber-300 flex items-center gap-2">
+                    <span>📱</span> Online Bookings &amp; Seat Renewals Awaiting Verification ({pendingOnlineRequests.length})
+                  </h3>
+                  <p className="text-xs text-text-muted mt-0.5">
+                    Verify the UPI UTR on your soundbox/bank app before approving and issuing the receipt.
+                  </p>
+                </div>
+                <Link
+                  href={`/l/${encodeURIComponent(slug)}`}
+                  className="text-xs font-bold text-amber-700 dark:text-amber-300 hover:underline"
+                >
+                  Open Front Desk →
+                </Link>
+              </div>
+
+              <div className="space-y-2">
+                {pendingOnlineRequests.map((reqItem) => {
+                  const hall = reqItem.assigned_seat_id
+                    ? sectionsConfig.find(
+                        (s: any) =>
+                          reqItem.assigned_seat_id! >= s.from_seat &&
+                          reqItem.assigned_seat_id! <= s.to_seat
+                      )
+                    : null;
+                  const dispSeat =
+                    reqItem.assigned_seat_id && hall?.restart_numbering
+                      ? reqItem.assigned_seat_id - hall.from_seat + 1
+                      : reqItem.assigned_seat_id;
+                  const seatText = reqItem.assigned_seat_id
+                    ? hall
+                      ? `${hall.name} • Seat #${dispSeat}`
+                      : `Seat #${dispSeat}`
+                    : "Seat not pre-selected";
+
+                  const handleOnlineDecision = async (decision: "approved" | "rejected") => {
+                    if (decision === "approved" && !reqItem.assigned_seat_id) {
+                      setVerifyFeedback({
+                        type: "error",
+                        message: "No seat pre-selected — please approve from the Front Desk.",
+                      });
+                      return;
+                    }
+                    setProcessingOnlineId(reqItem.id);
+                    setVerifyFeedback(null);
+                    try {
+                      const res = await fetch("/api/admission-requests", {
+                        method: "PUT",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          id: reqItem.id,
+                          status: decision,
+                          seat_id: reqItem.assigned_seat_id,
+                          slug,
+                        }),
+                      });
+                      const json = await res.json();
+                      if (!res.ok) throw new Error(json.error || "Action failed");
+                      setVerifyFeedback({
+                        type: "success",
+                        message:
+                          decision === "approved"
+                            ? `Verified & approved ${reqItem.student_name} (${seatText}) — Receipt #${json.receipt_no} issued.`
+                            : `Rejected online request from ${reqItem.student_name}.`,
+                      });
+                      await mutateCollections();
+                    } catch (err: unknown) {
+                      setVerifyFeedback({
+                        type: "error",
+                        message: err instanceof Error ? err.message : "Failed to process request",
+                      });
+                    } finally {
+                      setProcessingOnlineId(null);
+                    }
+                  };
+
+                  return (
+                    <div
+                      key={reqItem.id}
+                      className="bg-card-bg border border-panel-border rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-black text-foreground text-sm">{reqItem.student_name}</span>
+                          <span className="font-mono text-text-muted">📞 {reqItem.student_phone}</span>
+                          <span className="px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-bold text-[10px]">
+                            {seatText}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-text-muted flex items-center gap-3 flex-wrap">
+                          <span>
+                            Amount: <strong className="text-emerald-600 dark:text-emerald-400 font-mono">₹{reqItem.amount_paid}</strong>
+                          </span>
+                          <span>
+                            UTR: <strong className="font-mono text-foreground">{reqItem.utr_number || "Not provided"}</strong>
+                          </span>
+                          <span>{new Date(reqItem.created_at).toLocaleString("en-IN")}</span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        {reqItem.assigned_seat_id ? (
+                          <button
+                            type="button"
+                            disabled={processingOnlineId === reqItem.id}
+                            onClick={() => handleOnlineDecision("approved")}
+                            className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] cursor-pointer disabled:opacity-50"
+                          >
+                            {processingOnlineId === reqItem.id ? "..." : "✓ Verify & Approve"}
+                          </button>
+                        ) : (
+                          <Link
+                            href={`/l/${encodeURIComponent(slug)}`}
+                            className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold text-[11px]"
+                          >
+                            Assign Seat on Desk →
+                          </Link>
+                        )}
+                        <button
+                          type="button"
+                          disabled={processingOnlineId === reqItem.id}
+                          onClick={() => handleOnlineDecision("rejected")}
+                          className="px-2.5 py-1.5 rounded-lg border border-panel-border hover:bg-rose-500/10 hover:text-rose-600 text-text-muted font-bold text-[11px] cursor-pointer disabled:opacity-50"
+                        >
+                          ✕ Reject
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
 
