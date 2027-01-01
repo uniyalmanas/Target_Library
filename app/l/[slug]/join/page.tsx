@@ -523,7 +523,12 @@ export default function StudentEntranceQRJoinPage({
             </div>
 
             <p className="text-[11px] text-text-muted">
-              Green seats are currently available for your selected shift. Tap a seat number to request it.
+              Green seats are currently available for your selected shift. Tap a seat number to request it.{" "}
+              {settings.website_config?.show_premium_seats && (
+                <span className="font-bold text-amber-600 dark:text-amber-400">
+                  ★ = Premium Seat
+                </span>
+              )}
             </p>
 
             {loadingSeats ? (
@@ -556,17 +561,30 @@ export default function StudentEntranceQRJoinPage({
                           {hallFreeSeats.map((seatNum) => {
                             const displayNum = hall.restart_numbering ? seatNum - hall.from_seat + 1 : seatNum;
                             const isSelected = selectedSeatNumber === seatNum;
+                            const premTier = resolvePremiumSeatForNumber(
+                              seatNum,
+                              settings.website_config,
+                              settings.sections_config
+                            );
                             return (
                               <button
                                 key={seatNum}
                                 type="button"
                                 onClick={() => setSelectedSeatNumber(isSelected ? null : seatNum)}
-                                className={`py-1.5 rounded-lg text-xs font-extrabold border transition cursor-pointer ${
+                                title={premTier ? `⭐ ${premTier.name} (₹${premTier.price}/mo)` : undefined}
+                                className={`relative py-1.5 rounded-lg text-xs font-extrabold border transition cursor-pointer ${
                                   isSelected
                                     ? "bg-emerald-600 text-white border-emerald-600 ring-2 ring-emerald-500/40 shadow-sm"
+                                    : premTier
+                                    ? "bg-amber-500/15 text-amber-800 dark:text-amber-200 border-amber-500/50 hover:bg-amber-500/25"
                                     : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/25"
                                 }`}
                               >
+                                {premTier && (
+                                  <span className="absolute top-0.5 right-1 text-[9px] leading-none text-amber-500">
+                                    ★
+                                  </span>
+                                )}
                                 {displayNum}
                               </button>
                             );
@@ -581,17 +599,30 @@ export default function StudentEntranceQRJoinPage({
               <div className="grid grid-cols-6 sm:grid-cols-8 gap-1.5 max-h-48 overflow-y-auto pr-1">
                 {freeSeats.map((seatNum) => {
                   const isSelected = selectedSeatNumber === seatNum;
+                  const premTier = resolvePremiumSeatForNumber(
+                    seatNum,
+                    settings.website_config,
+                    settings.sections_config
+                  );
                   return (
                     <button
                       key={seatNum}
                       type="button"
                       onClick={() => setSelectedSeatNumber(isSelected ? null : seatNum)}
-                      className={`py-1.5 rounded-lg text-xs font-extrabold border transition cursor-pointer ${
+                      title={premTier ? `⭐ ${premTier.name} (₹${premTier.price}/mo)` : undefined}
+                      className={`relative py-1.5 rounded-lg text-xs font-extrabold border transition cursor-pointer ${
                         isSelected
                           ? "bg-emerald-600 text-white border-emerald-600 ring-2 ring-emerald-500/40 shadow-sm"
+                          : premTier
+                          ? "bg-amber-500/15 text-amber-800 dark:text-amber-200 border-amber-500/50 hover:bg-amber-500/25"
                           : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/25"
                       }`}
                     >
+                      {premTier && (
+                        <span className="absolute top-0.5 right-1 text-[9px] leading-none text-amber-500">
+                          ★
+                        </span>
+                      )}
                       {seatNum}
                     </button>
                   );

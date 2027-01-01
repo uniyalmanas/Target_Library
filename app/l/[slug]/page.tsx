@@ -208,6 +208,10 @@ export default function TenantDeskPage({
   const [onboardError, setOnboardError] = useState<string | null>(null);
   const [showFeeAnalyticsModal, setShowFeeAnalyticsModal] = useState<boolean>(false);
   const [feeAnalyticsTab, setFeeAnalyticsTab] = useState<"all" | "pending" | "advance" | "overdue">("all");
+  const [editingSeatPremium, setEditingSeatPremium] = useState<boolean>(false);
+  const [seatPremiumName, setSeatPremiumName] = useState<string>("Premium Seat");
+  const [seatPremiumPrice, setSeatPremiumPrice] = useState<number>(1500);
+  const [savingSeatPremium, setSavingSeatPremium] = useState<boolean>(false);
 
   // User Authentication & Role Detection
   const [isOwner, setIsOwner] = useState<boolean>(false);
@@ -484,8 +488,18 @@ export default function TenantDeskPage({
     };
   }, [fetchAdmissionRequests]);
 
-  // Close Seat Details modal on Escape key
+  // Close Seat Details modal on Escape key & sync premium editor state
   useEffect(() => {
+    setEditingSeatPremium(false);
+    if (selected) {
+      const matched = resolvePremiumSeatForNumber(
+        selected.seat_number,
+        settings?.website_config,
+        settings?.sections_config
+      );
+      setSeatPremiumName(matched?.name || "Premium Seat");
+      setSeatPremiumPrice(matched?.price || 1500);
+    }
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         if (selected) setSelected(null);
@@ -493,7 +507,74 @@ export default function TenantDeskPage({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [selected]);
+  }, [selected, settings?.website_config, settings?.sections_config]);
+
+  const handleSaveSeatPremium = async (makePremium: boolean) => {
+    if (!selected || savingSeatPremium) return;
+    setSavingSeatPremium(true);
+    try {
+      const hall = sections.find(
+        (sec) => selected.seat_number >= sec.from_seat && selected.seat_number <= sec.to_seat
+      );
+      const dispNum = hall?.restart_numbering
+        ? selected.seat_number - hall.from_seat + 1
+        : selected.seat_number;
+      const seatSpec = hall
+        ? `${hall.name.trim()} (${dispNum})`
+        : `Seat ${selected.seat_number}`;
+
+      const prevWebsite = settings?.website_config || {};
+      const prevTiers = Array.isArray(prevWebsite.premium_seats) ? prevWebsite.premium_seats : [];
+      const existingMatch = resolvePremiumSeatForNumber(
+        selected.seat_number,
+        prevWebsite,
+        sections
+      );
+
+      let nextTiers = prevTiers.filter((t) => t.id !== existingMatch?.id);
+      if (makePremium) {
+        const targetPrice = Math.max(1, Number(seatPremiumPrice) || 1500);
+        nextTiers = [
+          ...nextTiers,
+          {
+            id: existingMatch?.id || `prem-${selected.seat_number}-${Date.now()}`,
+            name: seatPremiumName.trim() || "Premium Seat",
+            seat_range: seatSpec,
+            price: targetPrice,
+            badge: "Premium Seat",
+          },
+        ];
+      }
+
+      const nextWebsiteConfig = {
+        ...prevWebsite,
+        show_premium_seats: nextTiers.length > 0,
+        premium_seats: nextTiers,
+      };
+
+      const session = getStoredSession();
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (session?.token) headers.Authorization = `Bearer ${session.token}`;
+
+      const res = await fetch(`/api/libraries/${encodeURIComponent(slug)}/settings`, {
+        method: "PUT",
+        credentials: "same-origin",
+        headers,
+        body: JSON.stringify({ website_config: nextWebsiteConfig }),
+      });
+
+      if (res.ok) {
+        setSettings((prev) => ({ ...prev, website_config: nextWebsiteConfig }));
+        setEditingSeatPremium(false);
+        try {
+          localStorage.setItem(`libraryos_settings_updated_at_${slug}`, String(Date.now()));
+          window.dispatchEvent(new Event("library-settings-updated"));
+        } catch {}
+      }
+    } finally {
+      setSavingSeatPremium(false);
+    }
+  };
 
   // Handle Approve Admission Request
   const handleApproveRequest = async (req: AdmissionRequest) => {
@@ -1687,6 +1768,96 @@ export default function TenantDeskPage({
 
             {/* Content Body: compact and side-by-side for multiple shifts */}
             <div className="p-3.5 sm:p-4 overflow-y-auto flex-1 space-y-3 overscroll-contain">
+              {/* Pre-mark / Edit Premium Seat Bar (works on both vacant & occupied seats) */}
+              {(() => {
+                const activePremium = resolvePremiumSeatForNumber(
+                  selected.seat_number,
+                  settings?.website_config,
+                  sections
+                );
+                return (
+                  <div className="rounded-2xl border border-amber-500/25 bg-amber-500/5 px-3.5 py-2.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-2 text-xs font-bold text-text-main">
+                        <span>⭐</span>
+                        {activePremium ? (
+                          <span>
+                            {activePremium.name} &bull;{" "}
+                            <span className="font-mono text-amber-700 dark:text-amber-300">
+                              ₹{activePremium.price}/mo
+                            </span>
+                          </span>
+                        ) : (
+                          <span className="text-text-muted">Standard Seat</span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {!editingSeatPremium ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setEditingSeatPremium(true)}
+                              className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-[11px] font-bold transition cursor-pointer"
+                            >
+                              {activePremium ? "Edit Premium Price" : "⭐ Mark as Premium"}
+                            </button>
+                            {activePremium && (
+                              <button
+                                type="button"
+                                disabled={savingSeatPremium}
+                                onClick={() => handleSaveSeatPremium(false)}
+                                className="px-2 py-1 rounded-lg text-[11px] font-bold text-rose-500 hover:bg-rose-500/10 transition cursor-pointer disabled:opacity-50"
+                              >
+                                Remove
+                              </button>
+                            )}
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setEditingSeatPremium(false)}
+                            className="text-[11px] font-semibold text-text-muted hover:text-text-main cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {editingSeatPremium && (
+                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
+                        <input
+                          type="text"
+                          value={seatPremiumName}
+                          onChange={(e) => setSeatPremiumName(e.target.value)}
+                          placeholder="Label (e.g. Premium Seat)"
+                          className="flex-1 px-2.5 py-1.5 rounded-lg bg-background border border-panel-border text-xs text-text-main"
+                        />
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-bold text-text-muted">₹</span>
+                          <input
+                            type="number"
+                            min={1}
+                            value={seatPremiumPrice || ""}
+                            onChange={(e) => setSeatPremiumPrice(Number(e.target.value) || 0)}
+                            placeholder="1500"
+                            className="w-24 px-2.5 py-1.5 rounded-lg bg-background border border-panel-border text-xs text-text-main font-mono"
+                          />
+                          <button
+                            type="button"
+                            disabled={savingSeatPremium}
+                            onClick={() => handleSaveSeatPremium(true)}
+                            className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                          >
+                            {savingSeatPremium ? "Saving..." : "Save ★"}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
               {selected.occupied && selected.receipts && selected.receipts.length > 0 ? (
                 <div className="space-y-3">
                   {/* Occupants: Side-by-Side 2 columns when dual seat */}
