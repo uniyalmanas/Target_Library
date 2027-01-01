@@ -327,6 +327,11 @@ export default function PublicLibrarySite({
 
   useEffect(() => {
     if (basePath !== undefined || typeof window === "undefined") return;
+    // If the visitor opened an explicit /l/<slug>/... route (even from another tenant's subdomain),
+    // always preserve `/l/<library.slug>` so /join, /student, and /desk never leak to the host's tenant.
+    if (window.location.pathname.startsWith("/l/")) {
+      return;
+    }
     const host = window.location.hostname.toLowerCase().trim();
     const isPlatformRoot =
       host === "localhost" ||
