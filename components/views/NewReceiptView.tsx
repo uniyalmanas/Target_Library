@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { ShiftConfig, SectionConfig } from "@/lib/types";
+import { ShiftConfig, SectionConfig, WebsiteConfig, PremiumSeatTier } from "@/lib/types";
 import { DEFAULT_SHIFTS } from "@/lib/tenant";
 import { fetchLibrarySettingsCached } from "@/lib/clientTenantCache";
 import { computeFeeVariance } from "@/lib/feeVariance";
@@ -12,6 +12,7 @@ import { getShiftDisplayLabel, sortShiftsChronologically, getShiftNameWithTiming
 import { computeEndDate, computeDaysBetween, getTodayIST, computeCalendarMonthEnd, computeCustomDaysEnd } from "@/lib/dates";
 import { receiptAbsoluteUrl } from "@/lib/publicReceiptUrl";
 import { compressImageToDataUrl } from "@/lib/imageCompress";
+import { resolvePremiumSeatForNumber } from "@/lib/premiumSeats";
 
 export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
   const params = useSearchParams();
@@ -51,6 +52,10 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
     return presetHasSheet ? 1200 : 900;
   });
   const [priceProtectionEnabled, setPriceProtectionEnabled] = useState<boolean>(true);
+  const [websiteConfig, setWebsiteConfig] = useState<WebsiteConfig | null>(null);
+  const [markSeatPremium, setMarkSeatPremium] = useState<boolean>(false);
+  const [premiumSeatName, setPremiumSeatName] = useState<string>("Premium Seat");
+  const [premiumSeatPrice, setPremiumSeatPrice] = useState<number>(1500);
   const [previousReceiptInfo, setPreviousReceiptInfo] = useState<{
     amount_paid: number;
     shift_type?: string | null;
@@ -65,6 +70,9 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
       .then((data) => {
         if (data?.settings?.price_protection_enabled !== undefined) {
           setPriceProtectionEnabled(Boolean(data.settings.price_protection_enabled));
+        }
+        if (data?.settings?.website_config && typeof data.settings.website_config === "object") {
+          setWebsiteConfig(data.settings.website_config);
         }
         if (data?.settings?.shifts_config && data.settings.shifts_config.length > 0) {
           const sortedShifts = sortShiftsChronologically(data.settings.shifts_config);
@@ -164,14 +172,31 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
       // Allow library owner to enter custom fee for floating admissions without auto-override
       return;
     }
-    const monthlyRate = getMonthlyBaseRate();
+    const monthlyRate = markSeatPremium && premiumSeatPrice > 0
+      ? premiumSeatPrice
+      : getMonthlyBaseRate();
     const calculatedRate =
       tenureMode === "custom_days"
         ? Math.round((monthlyRate / 30) * durationDays)
         : monthlyRate;
     setExpectedAmount(calculatedRate);
     setAmount(calculatedRate);
-  }, [subscriptionType, shiftType, hasSheet, tenureMode, durationDays, shiftsConfig, allocationMode]);
+  }, [subscriptionType, shiftType, hasSheet, tenureMode, durationDays, shiftsConfig, allocationMode, markSeatPremium, premiumSeatPrice]);
+
+  // Auto-detect if the entered seat is already marked Premium
+  useEffect(() => {
+    if (allocationMode !== "fixed" || !seatNumber) return;
+    const rawInput = Number(seatNumber);
+    if (!Number.isFinite(rawInput) || rawInput <= 0) return;
+    const hall = sectionsConfig.find((s) => s.id === selectedHallId);
+    const globalSeatNum = hall?.restart_numbering ? hall.from_seat + rawInput - 1 : rawInput;
+    const matched = resolvePremiumSeatForNumber(globalSeatNum, websiteConfig, sectionsConfig);
+    if (matched) {
+      setMarkSeatPremium(true);
+      setPremiumSeatName(matched.name || "Premium Seat");
+      setPremiumSeatPrice(Number(matched.price) || 1500);
+    }
+  }, [allocationMode, seatNumber, selectedHallId, sectionsConfig, websiteConfig]);
 
   // Auto-detect existing member(s) / family members when a 10-digit phone number is entered
   useEffect(() => {
@@ -440,6 +465,58 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
       ok: true,
       message: `Receipt #${data.receipt.receipt_no} created for member #${data.student_id} (${seatDisplayMsg}) for ${durationDays} days (valid until ${actualEndDate}).`,
     });
+
+    // If marked as Premium Seat during onboarding, persist this seat in website_config.premium_seats
+    if (!isFloating && markSeatPremium && Number(premiumSeatPrice) > 0 && seatNumber) {
+      const rawNum = Number(seatNumber);
+      const globalSeat = selectedHall?.restart_numbering
+        ? selectedHall.from_seat + rawNum - 1
+        : rawNum;
+      const existingMatched = resolvePremiumSeatForNumber(globalSeat, websiteConfig, sectionsConfig);
+      const trimmedTierName = premiumSeatName.trim() || "Premium Seat";
+      const targetPrice = Number(premiumSeatPrice);
+
+      if (
+        !existingMatched ||
+        Number(existingMatched.price) !== targetPrice ||
+        existingMatched.name.trim() !== trimmedTierName
+      ) {
+        try {
+          const seatLabelSpec = selectedHall
+            ? `${selectedHall.name.trim()} (${selectedHall.restart_numbering ? rawNum : globalSeat})`
+            : `Seat ${globalSeat}`;
+          const prevList: PremiumSeatTier[] = Array.isArray(websiteConfig?.premium_seats)
+            ? websiteConfig.premium_seats
+            : [];
+          const nextTier: PremiumSeatTier = {
+            id: `prem-${globalSeat}-${Date.now()}`,
+            name: trimmedTierName,
+            seat_range: seatLabelSpec,
+            price: targetPrice,
+            badge: "Premium Seat",
+          };
+          const nextWebsiteConfig: WebsiteConfig = {
+            ...(websiteConfig || {}),
+            show_premium_seats: true,
+            premium_seats: [...prevList, nextTier],
+          };
+          await fetch(`/api/libraries/${encodeURIComponent(slug)}/settings`, {
+            method: "PUT",
+            headers: reqHeaders,
+            body: JSON.stringify({ website_config: nextWebsiteConfig }),
+          });
+          setWebsiteConfig(nextWebsiteConfig);
+          if (typeof window !== "undefined") {
+            try {
+              localStorage.setItem(`libraryos_settings_updated_at_${slug}`, String(Date.now()));
+              window.dispatchEvent(new Event("library-settings-updated"));
+            } catch {}
+          }
+        } catch {
+          // Non-fatal: receipt is already created
+        }
+      }
+    }
 
     const activeName = trimmedName;
     const activePhone = (phone || memberPreview?.phone || "").trim();
@@ -837,6 +914,54 @@ export function NewReceiptForm({ tenantSlug }: { tenantSlug?: string }) {
                     );
                   })()}
                 </div>
+              </div>
+
+              {/* Premium Seat Section during Student Onboarding */}
+              <div className="p-3.5 rounded-xl border border-amber-500/25 bg-amber-500/5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <label className="flex items-center gap-2 text-xs font-bold text-foreground cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={markSeatPremium}
+                      onChange={(e) => setMarkSeatPremium(e.target.checked)}
+                      className="rounded accent-amber-500"
+                    />
+                    <span>⭐ Premium Seat</span>
+                  </label>
+                  <span className="text-[11px] text-amber-700 dark:text-amber-300 font-semibold">
+                    Shows ★ on desk board &amp; applies premium rate everywhere
+                  </span>
+                </div>
+
+                {markSeatPremium && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-text-muted mb-1">
+                        Premium Label
+                      </label>
+                      <input
+                        type="text"
+                        value={premiumSeatName}
+                        onChange={(e) => setPremiumSeatName(e.target.value)}
+                        placeholder="e.g. Premium Seat / VIP Cabin"
+                        className="w-full bg-input-bg border border-input-border rounded-lg px-3 py-2 text-xs text-foreground outline-none focus:border-amber-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-text-muted mb-1">
+                        Premium Monthly Price (₹)
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={premiumSeatPrice || ""}
+                        onChange={(e) => setPremiumSeatPrice(Number(e.target.value) || 0)}
+                        placeholder="e.g. 1500"
+                        className="w-full bg-input-bg border border-input-border rounded-lg px-3 py-2 text-xs text-foreground font-mono outline-none focus:border-amber-500"
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

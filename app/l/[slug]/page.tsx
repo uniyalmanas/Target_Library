@@ -1395,6 +1395,11 @@ export default function TenantDeskPage({
                         const displayNumber = sec.restart_numbering
                           ? seat.seat_number - sec.from_seat + 1
                           : seat.seat_number;
+                        const premiumTier = resolvePremiumSeatForNumber(
+                          seat.seat_number,
+                          settings?.website_config,
+                          sections
+                        );
 
                         return (
                           <button
@@ -1407,7 +1412,7 @@ export default function TenantDeskPage({
                             }}
                             title={`${sec.name} Seat #${displayNumber}${
                               sec.restart_numbering ? ` (Desk #${seat.seat_number})` : ""
-                            } • ${
+                            }${premiumTier ? ` • ⭐ ${premiumTier.name} (₹${premiumTier.price}/mo)` : ""} • ${
                               !seat.occupied
                                 ? "Free (Available)"
                                 : seat.is_overdue
@@ -1431,7 +1436,15 @@ export default function TenantDeskPage({
                             {seatUiStyle === "cubicles" && !isTiny && (
                               <span className="w-3.5 sm:w-5 h-0.5 rounded-full bg-current opacity-30 mt-0.5 mb-auto" />
                             )}
-                            {seatUiStyle === "minimal" && !isTiny && (isSeatDoubleShift(seat) || seat.is_overdue) && (
+                            {premiumTier && (
+                              <span
+                                className="absolute top-0.5 right-0.5 text-[8px] sm:text-[9px] leading-none text-amber-500 drop-shadow-xs pointer-events-none"
+                                title={`⭐ ${premiumTier.name} (₹${premiumTier.price}/mo)`}
+                              >
+                                ★
+                              </span>
+                            )}
+                            {seatUiStyle === "minimal" && !isTiny && !premiumTier && (isSeatDoubleShift(seat) || seat.is_overdue) && (
                               <span className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-current opacity-90" />
                             )}
                             <span
@@ -1502,6 +1515,11 @@ export default function TenantDeskPage({
                 const isSmall = tileSize >= 34 && tileSize < 46;
                 const isMedium = tileSize >= 46 && tileSize < 62;
                 const animDelay = isAppStarting ? `${Math.min(180, idx * 3)}ms` : undefined;
+                const premiumTier = resolvePremiumSeatForNumber(
+                  seat.seat_number,
+                  settings?.website_config,
+                  sections
+                );
 
                 return (
                   <button
@@ -1512,7 +1530,7 @@ export default function TenantDeskPage({
                       minHeight: sizePreset !== "fit" ? `${tileSize}px` : undefined,
                       animationDelay: animDelay,
                     }}
-                    title={`Seat #${seat.seat_number} • ${
+                    title={`Seat #${seat.seat_number}${premiumTier ? ` • ⭐ ${premiumTier.name} (₹${premiumTier.price}/mo)` : ""} • ${
                       !seat.occupied
                         ? "Free (Available)"
                         : seat.is_overdue
@@ -1538,8 +1556,18 @@ export default function TenantDeskPage({
                       <span className="w-3.5 sm:w-5 h-0.5 rounded-full bg-current opacity-30 mt-0.5 mb-auto" />
                     )}
 
+                    {/* Premium Seat star mark */}
+                    {premiumTier && (
+                      <span
+                        className="absolute top-0.5 right-0.5 text-[8px] sm:text-[9px] leading-none text-amber-500 drop-shadow-xs pointer-events-none"
+                        title={`⭐ ${premiumTier.name} (₹${premiumTier.price}/mo)`}
+                      >
+                        ★
+                      </span>
+                    )}
+
                     {/* Minimalist: Corner accent indicator dot */}
-                    {seatUiStyle === "minimal" && !isTiny && (isSeatDoubleShift(seat) || seat.is_overdue) && (
+                    {seatUiStyle === "minimal" && !isTiny && !premiumTier && (isSeatDoubleShift(seat) || seat.is_overdue) && (
                       <span className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-current opacity-90" />
                     )}
 
