@@ -9,9 +9,10 @@ import Link from "next/link";
 import EditReceiptModal, { EditableReceipt } from "@/lib/EditReceiptModal";
 import { downloadCsv } from "@/lib/exportCsv";
 import { formatSeatForWhatsApp, generateDueFeeWhatsAppMessage } from "@/lib/upi";
+import { resolvePremiumSeatForNumber } from "@/lib/premiumSeats";
 import DynamicUpiModal from "@/lib/DynamicUpiModal";
 import VacateConfirmModal from "@/lib/VacateConfirmModal";
-import { SectionConfig, ShiftConfig } from "@/lib/types";
+import { SectionConfig, ShiftConfig, WebsiteConfig } from "@/lib/types";
 import { getShiftDisplayLabel, sortShiftsChronologically, getShiftNameWithTiming } from "@/lib/shifts";
 import { DEFAULT_SHIFTS } from "@/lib/tenant";
 import { fetchLibrarySettingsCached } from "@/lib/clientTenantCache";
@@ -79,6 +80,7 @@ export function DueFeesContent({ tenantSlug }: { tenantSlug?: string }) {
 
   const [shiftsConfig, setShiftsConfig] = useState<ShiftConfig[]>([]);
   const [sectionsConfig, setSectionsConfig] = useState<SectionConfig[]>([]);
+  const [websiteConfig, setWebsiteConfig] = useState<WebsiteConfig | null>(null);
 
   const getSeatDisplayInfo = useCallback((seatNumber: number, shiftType?: string | null) => {
     if (seatNumber === 9999 || shiftType === "floating") {
@@ -111,6 +113,9 @@ export function DueFeesContent({ tenantSlug }: { tenantSlug?: string }) {
         }
         if (Array.isArray(d?.settings?.sections_config)) {
           setSectionsConfig(d.settings.sections_config);
+        }
+        if (d?.settings?.website_config && typeof d.settings.website_config === "object") {
+          setWebsiteConfig(d.settings.website_config);
         }
       })
       .catch(() => {});
@@ -198,6 +203,11 @@ export function DueFeesContent({ tenantSlug }: { tenantSlug?: string }) {
     if (!c.student_phone) return "#";
     const phone = c.student_phone.replace(/[^0-9]/g, "").slice(-10);
     const passUrl = receiptAbsoluteUrl(c.receipt_no);
+    const matchedPremiumTier = resolvePremiumSeatForNumber(
+      c.seat_number,
+      websiteConfig,
+      sectionsConfig
+    );
     const message = generateDueFeeWhatsAppMessage({
       studentName: c.student_name,
       studentPhone: phone,
@@ -205,11 +215,12 @@ export function DueFeesContent({ tenantSlug }: { tenantSlug?: string }) {
       shiftName: shiftLabel(c.shift_type, c.subscription_type),
       daysOverdue: c.days_overdue,
       expiryDate: c.end_date,
-      amountDue: c.amount_paid,
+      amountDue: matchedPremiumTier ? matchedPremiumTier.price : c.amount_paid,
       libraryName: libraryInfo.name,
       upiId: libraryInfo.upi_id,
       upiName: libraryInfo.upi_name,
       digitalPassUrl: passUrl,
+      premiumTierName: matchedPremiumTier?.name || null,
     });
     return `https://wa.me/91${phone}?text=${encodeURIComponent(message)}`;
   };

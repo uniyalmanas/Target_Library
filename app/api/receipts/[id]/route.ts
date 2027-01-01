@@ -109,6 +109,7 @@ export async function GET(
     } | null = null;
     let shiftsConfig = null;
     let sectionsConfig = null;
+    let websiteConfig = null;
 
     const libId = (receipt as { library_id?: string | null }).library_id;
     if (libId) {
@@ -123,7 +124,7 @@ export async function GET(
 
       const { data: settsData } = await supabase
         .from("library_settings")
-        .select("shifts_config, sections_config")
+        .select("shifts_config, sections_config, website_config")
         .eq("library_id", libId)
         .maybeSingle();
       if (settsData?.shifts_config && Array.isArray(settsData.shifts_config)) {
@@ -131,6 +132,9 @@ export async function GET(
       }
       if (settsData?.sections_config && Array.isArray(settsData.sections_config)) {
         sectionsConfig = settsData.sections_config;
+      }
+      if (settsData?.website_config && typeof settsData.website_config === "object") {
+        websiteConfig = settsData.website_config;
       }
     }
 
@@ -200,6 +204,7 @@ export async function GET(
         library: safeLibrary,
         shiftsConfig,
         sectionsConfig,
+        websiteConfig,
         limited: true,
         message: "Ask your library for a secure pass link to view payment details.",
       });
@@ -210,6 +215,7 @@ export async function GET(
       library,
       shiftsConfig,
       sectionsConfig,
+      websiteConfig,
       limited: false,
     });
   } catch (err: unknown) {

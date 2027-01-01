@@ -2,6 +2,8 @@ import { getTodayIST } from "@/lib/dates";
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { formatSeatForWhatsApp, generateDueFeeWhatsAppMessage } from "@/lib/upi";
+import { resolvePremiumSeatForNumber } from "@/lib/premiumSeats";
+import { WebsiteConfig } from "@/lib/types";
 import { getLibraryBySlug, getLibrarySettings, resolveLibraryId, DEFAULT_LIBRARY_ID, DEFAULT_SHIFTS } from "@/lib/tenant";
 import { getShiftDisplayLabel } from "@/lib/shifts";
 import { requireStaff } from "@/lib/serverAuth";
@@ -83,6 +85,7 @@ export async function POST(req: Request) {
     let upiName = "";
     let shiftsConfig = DEFAULT_SHIFTS;
     let sectionsConfig: any[] = [];
+    let websiteConfig: WebsiteConfig | null = null;
 
     const targetLibId = (receipt as any).library_id;
     if (slug) {
@@ -99,6 +102,9 @@ export async function POST(req: Request) {
         }
         if (Array.isArray(setts?.sections_config)) {
           sectionsConfig = setts.sections_config;
+        }
+        if (setts?.website_config && typeof setts.website_config === "object") {
+          websiteConfig = setts.website_config;
         }
       } catch {
         // fallback
@@ -122,6 +128,9 @@ export async function POST(req: Request) {
         if (Array.isArray(setts?.sections_config)) {
           sectionsConfig = setts.sections_config;
         }
+        if (setts?.website_config && typeof setts.website_config === "object") {
+          websiteConfig = setts.website_config;
+        }
       } catch {
         // fallback
       }
@@ -141,6 +150,9 @@ export async function POST(req: Request) {
       sectionsConfig,
       receipt.shift_type
     );
+    const matchedPremiumTier = !isFloating
+      ? resolvePremiumSeatForNumber(seat?.seat_number, websiteConfig, sectionsConfig)
+      : null;
 
     const paymentLabel = receipt.payment_mode === "online" ? "Online (UPI)" : "Cash";
 
@@ -165,18 +177,19 @@ export async function POST(req: Request) {
         shiftName: shiftLabel,
         daysOverdue,
         expiryDate: receipt.end_date,
-        amountDue: receipt.amount_paid,
+        amountDue: matchedPremiumTier ? matchedPremiumTier.price : receipt.amount_paid,
         libraryName,
         upiId,
         upiName,
         digitalPassUrl,
+        premiumTierName: matchedPremiumTier?.name || null,
       });
     } else {
       // Format standard receipt message text
       messageText = `${libraryName}
 Receipt No: ${receipt.receipt_no}
 Name: ${member.name}
-Seat No: ${seatDisplay}
+Seat No: ${seatDisplay}${matchedPremiumTier ? `\nPremium Seat: ⭐ ${matchedPremiumTier.name} (₹${matchedPremiumTier.price}/mo)` : ""}
 Type: ${shiftLabel}
 Sheet Addon: ${receipt.has_sheet && !isFloating ? "Yes" : "No"}
 Amount Paid: Rs ${receipt.amount_paid} (${paymentLabel})

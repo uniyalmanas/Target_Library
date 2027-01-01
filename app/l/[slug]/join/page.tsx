@@ -7,6 +7,7 @@ import { FALLBACK_TARGET_LIBRARY, FALLBACK_SETTINGS } from "@/lib/tenant";
 import LibraryLogo from "@/lib/LibraryLogo";
 import { sortShiftsChronologically } from "@/lib/shifts";
 import { compressImageToDataUrl } from "@/lib/imageCompress";
+import { resolvePremiumSeatForNumber } from "@/lib/premiumSeats";
 
 export default function StudentEntranceQRJoinPage({
   params,
@@ -106,7 +107,15 @@ export default function StudentEntranceQRJoinPage({
   const hasHalfDayShifts = halfDayShifts.length > 0;
   const effectivePlanType = hasHalfDayShifts ? selectedPlanType : "full_day";
   const currentShift = shifts.find((s) => s.id === (effectivePlanType === "full_day" ? "full_day" : selectedShiftId)) || shifts[0];
-  const calculatedAmount = hasSheet ? currentShift.sheet_price : currentShift.base_price;
+  const matchedPremiumTier = selectedSeatNumber
+    ? resolvePremiumSeatForNumber(selectedSeatNumber, settings.website_config, settings.sections_config)
+    : null;
+  const sheetAddonDiff = hasSheet ? Math.max(0, Number(currentShift.sheet_price || 0) - Number(currentShift.base_price || 0)) : 0;
+  const calculatedAmount = matchedPremiumTier
+    ? matchedPremiumTier.price + sheetAddonDiff
+    : hasSheet
+    ? currentShift.sheet_price
+    : currentShift.base_price;
 
   const configuredHalls = Array.isArray(settings.sections_config) ? settings.sections_config : [];
   const formatSelectedSeatLabel = (seatNum: number) => {
@@ -591,12 +600,19 @@ export default function StudentEntranceQRJoinPage({
             )}
 
             {selectedSeatNumber && (
-              <div className="text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-3 py-2 flex items-center justify-between">
-                <span>Selected: {formatSelectedSeatLabel(selectedSeatNumber)}</span>
+              <div className="text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2 flex-wrap">
+                  <span>Selected: {formatSelectedSeatLabel(selectedSeatNumber)}</span>
+                  {matchedPremiumTier && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                      ⭐ {matchedPremiumTier.name} (₹{matchedPremiumTier.price}/mo)
+                    </span>
+                  )}
+                </span>
                 <button
                   type="button"
                   onClick={() => setSelectedSeatNumber(null)}
-                  className="text-[11px] underline cursor-pointer"
+                  className="text-[11px] underline cursor-pointer shrink-0"
                 >
                   Clear
                 </button>

@@ -6,6 +6,7 @@ vi.mock("@/lib/supabase", () => ({
 }));
 
 import { parseTimeToMinutes, getShiftIntervals, doIntervalsOverlap, findSeatConflictReceipt } from "@/lib/shifts";
+import { resolvePremiumSeatForNumber } from "@/lib/premiumSeats";
 import { addDaysToDate, parseDateParts } from "@/lib/dates";
 
 describe("shifts & dates domain logic", () => {
@@ -91,5 +92,23 @@ describe("shifts & dates domain logic", () => {
       null
     );
     expect(conflict?.receipt_no).toBe(125);
+  });
+
+  it("matches premium seat tiers for both normal and 1-N per-hall libraries", () => {
+    const websiteConfig = {
+      show_premium_seats: true,
+      premium_seats: [
+        { id: "p1", name: "VIP Cabin", seat_range: "Seats 1-20", price: 1800 },
+        { id: "p2", name: "AC Hall B", seat_range: "Hall B (1-10)", price: 1500 },
+      ],
+    };
+    const sections = [
+      { id: "h1", name: "Hall A", from_seat: 1, to_seat: 50, restart_numbering: true },
+      { id: "h2", name: "Hall B", from_seat: 51, to_seat: 100, restart_numbering: true },
+    ];
+
+    expect(resolvePremiumSeatForNumber(10, websiteConfig, sections)?.price).toBe(1800);
+    expect(resolvePremiumSeatForNumber(55, websiteConfig, sections)?.price).toBe(1500);
+    expect(resolvePremiumSeatForNumber(75, websiteConfig, sections)).toBeNull();
   });
 });

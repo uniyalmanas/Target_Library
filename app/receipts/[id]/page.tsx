@@ -7,10 +7,11 @@ import Link from "next/link";
 import EditReceiptModal from "@/lib/EditReceiptModal";
 import LibraryLogo from "@/lib/LibraryLogo";
 import { generateUpiIntentUrl, generateUpiQrCodeUrl } from "@/lib/upi";
-import { ShiftConfig, SectionConfig } from "@/lib/types";
+import { ShiftConfig, SectionConfig, WebsiteConfig } from "@/lib/types";
 import { DEFAULT_SHIFTS } from "@/lib/tenant";
 import { getShiftDisplayLabel, sortShiftsChronologically } from "@/lib/shifts";
 import { computeFeeVariance } from "@/lib/feeVariance";
+import { resolvePremiumSeatForNumber } from "@/lib/premiumSeats";
 
 function ReceiptDetails() {
   const params = useParams();
@@ -33,6 +34,7 @@ function ReceiptDetails() {
   } | null>(null);
   const [shiftsConfig, setShiftsConfig] = useState<ShiftConfig[]>(DEFAULT_SHIFTS);
   const [sectionsConfig, setSectionsConfig] = useState<SectionConfig[]>([]);
+  const [websiteConfig, setWebsiteConfig] = useState<WebsiteConfig | null>(null);
   const [copiedUpi, setCopiedUpi] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
 
@@ -65,6 +67,9 @@ function ReceiptDetails() {
         }
         if (Array.isArray(json.sectionsConfig)) {
           setSectionsConfig(json.sectionsConfig);
+        }
+        if (json.websiteConfig && typeof json.websiteConfig === "object") {
+          setWebsiteConfig(json.websiteConfig);
         }
         setLimitedPass(json.limited === true);
       } catch (err) {
@@ -159,9 +164,16 @@ function ReceiptDetails() {
     ? "Floating Pass (Daily Vacancy Access)"
     : shiftLabel;
 
+  const matchedPremiumTier = !isFloating
+    ? resolvePremiumSeatForNumber(rawSeatNum, websiteConfig, sectionsConfig)
+    : null;
+  const renewalAmount = matchedPremiumTier
+    ? matchedPremiumTier.price
+    : data.amount_paid || 900;
+
   const phone = data?.members?.phone;
   const manualWhatsappUrl = phone
-    ? `https://wa.me/${phone.replace(/\D/g, "").length === 10 ? "91" + phone.replace(/\D/g, "") : phone.replace(/\D/g, "")}?text=${encodeURIComponent(`${libName}\nReceipt No: ${data?.receipt_no}\nName: ${data?.members?.name}\nSeat: ${seatDisplay}\nType: ${effectiveShiftLabel}\nAmount Paid: Rs ${data?.amount_paid}\nValid till: ${data?.end_date}\nDigital Pass & Invoice: ${shareUrl}`)}`
+    ? `https://wa.me/${phone.replace(/\D/g, "").length === 10 ? "91" + phone.replace(/\D/g, "") : phone.replace(/\D/g, "")}?text=${encodeURIComponent(`${libName}\nReceipt No: ${data?.receipt_no}\nName: ${data?.members?.name}\nSeat: ${seatDisplay}${matchedPremiumTier ? ` (⭐ ${matchedPremiumTier.name} — ₹${matchedPremiumTier.price}/mo)` : ""}\nType: ${effectiveShiftLabel}\nAmount Paid: Rs ${data?.amount_paid}\nValid till: ${data?.end_date}\nDigital Pass & Invoice: ${shareUrl}`)}`
     : null;
 
   const today = getTodayIST();
@@ -175,16 +187,16 @@ function ReceiptDetails() {
   const upiIntentUrl = generateUpiIntentUrl({
     upiId,
     payeeName: upiName,
-    amount: data.amount_paid || 900,
-    note: `Renewal Seat #${data.seats?.seat_number || data.seat_id} - ${libName}`,
+    amount: renewalAmount,
+    note: `Renewal ${seatDisplay}${matchedPremiumTier ? ` (${matchedPremiumTier.name})` : ""} - ${libName}`,
     transactionRef: `RNW_${data.receipt_no}`,
   });
   const upiQrCodeUrl = generateUpiQrCodeUrl(
     {
       upiId,
       payeeName: upiName,
-      amount: data.amount_paid || 900,
-      note: `Renewal Seat #${data.seats?.seat_number || data.seat_id} - ${libName}`,
+      amount: renewalAmount,
+      note: `Renewal ${seatDisplay}${matchedPremiumTier ? ` (${matchedPremiumTier.name})` : ""} - ${libName}`,
       transactionRef: `RNW_${data.receipt_no}`,
     },
     220
@@ -251,8 +263,10 @@ function ReceiptDetails() {
 
               <div className="p-3.5 rounded-2xl bg-neutral-500/5 border border-panel-border space-y-2 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="text-text-muted font-medium">Renewal Amount Due:</span>
-                  <span className="font-black text-lg text-emerald-600 dark:text-emerald-400">₹{data.amount_paid}</span>
+                  <span className="text-text-muted font-medium">
+                    Renewal Amount Due{matchedPremiumTier ? ` (⭐ ${matchedPremiumTier.name})` : ""}:
+                  </span>
+                  <span className="font-black text-lg text-emerald-600 dark:text-emerald-400">₹{renewalAmount}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-text-muted font-medium">UPI ID:</span>
@@ -278,7 +292,7 @@ function ReceiptDetails() {
                   href={upiIntentUrl}
                   className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm shadow-md shadow-emerald-600/20 transition active:scale-95 cursor-pointer"
                 >
-                  <span>⚡</span> Pay ₹{data.amount_paid} via UPI App (PhonePe / GPay / Paytm)
+                  <span>⚡</span> Pay ₹{renewalAmount} via UPI App (PhonePe / GPay / Paytm)
                 </a>
               </div>
             </div>
@@ -465,10 +479,16 @@ function ReceiptDetails() {
             <div className="space-y-0.5">
               <p className="text-[10px] text-text-muted">Thanks for studying with us!</p>
               {(() => {
-                const variance = computeFeeVariance(data.amount_paid, data.expected_amount);
-                if (!variance.hasVariance && !data.fee_note) return null;
+                const effectiveExpected = matchedPremiumTier ? matchedPremiumTier.price : data.expected_amount;
+                const variance = computeFeeVariance(data.amount_paid, effectiveExpected);
+                if (!variance.hasVariance && !data.fee_note && !matchedPremiumTier) return null;
                 return (
                   <div className="flex items-center gap-2 flex-wrap">
+                    {matchedPremiumTier && (
+                      <span className="text-[10px] font-extrabold px-2 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                        ⭐ {matchedPremiumTier.name} (₹{matchedPremiumTier.price}/mo)
+                      </span>
+                    )}
                     {variance.hasVariance && (
                       <span
                         className={`text-[10px] font-extrabold px-2 py-0.5 rounded ${
@@ -477,7 +497,7 @@ function ReceiptDetails() {
                             : "bg-sky-500/15 text-sky-700 dark:text-sky-300"
                         }`}
                       >
-                        {variance.label} (Std: ₹{data.expected_amount})
+                        {variance.label} (Std: ₹{effectiveExpected})
                       </span>
                     )}
                     {data.fee_note && (

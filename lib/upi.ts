@@ -75,6 +75,7 @@ export interface DueFeeWhatsAppMessageParams {
   upiId: string;
   upiName?: string;
   digitalPassUrl?: string;
+  premiumTierName?: string | null;
 }
 
 /**
@@ -124,6 +125,7 @@ export function generateDueFeeWhatsAppMessage({
   upiId,
   upiName,
   digitalPassUrl,
+  premiumTierName,
 }: DueFeeWhatsAppMessageParams): string {
   const cleanUpiId = (upiId || GENERIC_PLACEHOLDER_UPI).trim();
   const cleanLibName = (libraryName || "Study Library").trim();
@@ -148,10 +150,11 @@ export function generateDueFeeWhatsAppMessage({
 
   const payUrl = digitalPassUrl || qrFallbackUrl;
   const shiftText = shiftName ? ` (${shiftName})` : "";
+  const premiumText = premiumTierName ? ` [⭐ ${premiumTierName}]` : "";
 
   return `Dear *${studentName}*,
 
-Your library fee of *₹${cleanAmount}* for *${seatDisplay}*${shiftText} is due for renewal.
+Your library fee of *₹${cleanAmount}* for *${seatDisplay}*${premiumText}${shiftText} is due for renewal.
 
 📲 *Pay via UPI:*
 • UPI ID: \`${cleanUpiId}\`

@@ -14,6 +14,7 @@ import TenantAccessBarrier from "@/lib/TenantAccessBarrier";
 import { getStoredSession, isSuperAdminAuthenticated, isOwnerAuthorizedForSlug } from "@/lib/auth";
 import DynamicUpiModal from "@/lib/DynamicUpiModal";
 import { formatSeatForWhatsApp, generateDueFeeWhatsAppMessage } from "@/lib/upi";
+import { resolvePremiumSeatForNumber } from "@/lib/premiumSeats";
 import { receiptAbsoluteUrl } from "@/lib/publicReceiptUrl";
 import { getAvailableShiftsForSeat, getShiftDisplayLabel, sortShiftsChronologically, getShiftNameWithTiming, formatShiftTiming } from "@/lib/shifts";
 import SubscriptionPaymentModal from "@/lib/SubscriptionPaymentModal";
@@ -1907,7 +1908,13 @@ export default function TenantDeskPage({
                                   ⚡ UPI QR
                                 </button>
 
-                                {r.member?.phone && (
+                                {r.member?.phone && (() => {
+                                  const matchedPremiumTier = resolvePremiumSeatForNumber(
+                                    selected.seat_number,
+                                    settings?.website_config,
+                                    sections
+                                  );
+                                  return (
                                   <a
                                     href={`https://wa.me/91${r.member.phone
                                       .replace(/[^0-9]/g, "")
@@ -1923,11 +1930,12 @@ export default function TenantDeskPage({
                                         shiftName: shiftLabel(r.shift_type, r.subscription_type),
                                         daysOverdue: daysOverdue,
                                         expiryDate: r.end_date,
-                                        amountDue: r.amount_paid,
+                                        amountDue: matchedPremiumTier ? matchedPremiumTier.price : r.amount_paid,
                                         libraryName: library.name,
                                         upiId: library.upi_id || (slug === "target-library" ? "targetlibrary@upi" : "library@upi"),
                                         upiName: library.upi_name || library.name,
                                         digitalPassUrl: receiptAbsoluteUrl(r.receipt_no),
+                                        premiumTierName: matchedPremiumTier?.name || null,
                                       })
                                     )}`}
                                     target="_blank"
@@ -1937,7 +1945,8 @@ export default function TenantDeskPage({
                                   >
                                     💬 WhatsApp
                                   </a>
-                                )}
+                                  );
+                                })()}
                               </>
                             )}
 
