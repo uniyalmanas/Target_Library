@@ -104,7 +104,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${jakarta.variable} h-full antialiased`} suppressHydrationWarning>
+    <html lang="en" className={`${jakarta.variable} h-full antialiased overflow-x-hidden`} suppressHydrationWarning>
       <head>
         <meta name="theme-color" content="#e11d48" />
         <meta name="mobile-web-app-capable" content="yes" />
@@ -126,7 +126,7 @@ export default function RootLayout({
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-[1850px] h-[500px] bg-radial from-rose-500/[calc(var(--glow-opacity)*0.7)] via-transparent to-transparent pointer-events-none z-0" />
         
         <HeaderNavbar />
-        <main className="w-full flex-1 relative z-10 flex flex-col">
+        <main className="w-full min-w-0 flex-1 relative z-10 flex flex-col">
           <SWRProvider>
             <AuthGate>{children}</AuthGate>
           </SWRProvider>

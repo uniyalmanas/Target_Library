@@ -4,6 +4,7 @@ import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import PublicLibrarySite, { PRESET_HERO_BACKGROUNDS } from "@/components/PublicLibrarySite";
 import {
+  PremiumSeatTier,
   WebsiteConfig,
   WebsiteTemplateId,
   WebsiteTestimonial,
@@ -152,6 +153,9 @@ export default function LibraryWebsiteBuilderPage({
   const [longitude, setLongitude] = useState<number | null>(null);
   const [pinningGps, setPinningGps] = useState(false);
   const [showShiftPricing, setShowShiftPricing] = useState(true);
+  const [showPremiumSeats, setShowPremiumSeats] = useState(false);
+  const [premiumSeatsTitle, setPremiumSeatsTitle] = useState("Premium & VIP Seating");
+  const [premiumSeats, setPremiumSeats] = useState<PremiumSeatTier[]>([]);
 
   useEffect(() => {
     fetch(`/api/libraries/${encodeURIComponent(slug)}/settings`, { credentials: "same-origin" })
@@ -203,6 +207,9 @@ export default function LibraryWebsiteBuilderPage({
           if (typeof wc.latitude === "number") setLatitude(wc.latitude);
           if (typeof wc.longitude === "number") setLongitude(wc.longitude);
           if (typeof wc.show_shift_pricing === "boolean") setShowShiftPricing(wc.show_shift_pricing);
+          if (typeof wc.show_premium_seats === "boolean") setShowPremiumSeats(wc.show_premium_seats);
+          if (wc.premium_seats_title) setPremiumSeatsTitle(wc.premium_seats_title);
+          if (Array.isArray(wc.premium_seats)) setPremiumSeats(wc.premium_seats);
         }
       })
       .catch(() => {})
@@ -332,6 +339,18 @@ export default function LibraryWebsiteBuilderPage({
     latitude,
     longitude,
     show_shift_pricing: showShiftPricing,
+    show_premium_seats: showPremiumSeats,
+    premium_seats_title: premiumSeatsTitle.trim() || "Premium & VIP Seating",
+    premium_seats: premiumSeats
+      .filter((t) => t.name.trim() && Number(t.price) > 0)
+      .map((t) => ({
+        id: t.id,
+        name: t.name.trim(),
+        seat_range: t.seat_range?.trim() || undefined,
+        price: Number(t.price),
+        description: t.description?.trim() || undefined,
+        badge: t.badge?.trim() || undefined,
+      })),
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -954,6 +973,178 @@ export default function LibraryWebsiteBuilderPage({
               />
               Show shift pricing &amp; fee calculator ({shifts.length} shifts)
             </label>
+
+            {/* Premium / VIP Seats Pricing (Universal for Normal & 1-N Per-Hall Libraries) */}
+            <div className="pt-3 border-t border-panel-border space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="flex items-center gap-2 text-xs font-bold text-text-main cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={showPremiumSeats}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setShowPremiumSeats(checked);
+                      if (checked && premiumSeats.length === 0) {
+                        setPremiumSeats([
+                          {
+                            id: `prem-${Date.now()}`,
+                            name: "Premium Cabin Seat",
+                            seat_range: "",
+                            price: 1500,
+                            description: "Extra-wide desk, dedicated locker & individual power socket",
+                            badge: "VIP Seating",
+                          },
+                        ]);
+                      }
+                    }}
+                    className="rounded"
+                  />
+                  <span>⭐ Show Premium / VIP Seats Pricing</span>
+                </label>
+                <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                  Works for Normal &amp; 1-N Hall libraries
+                </span>
+              </div>
+
+              {showPremiumSeats && (
+                <div className="space-y-3 p-3 rounded-xl bg-amber-500/5 border border-amber-500/20">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-text-muted mb-1">
+                      Premium Section Heading
+                    </label>
+                    <input
+                      type="text"
+                      value={premiumSeatsTitle}
+                      onChange={(e) => setPremiumSeatsTitle(e.target.value)}
+                      placeholder="e.g. Premium & VIP Seating"
+                      className="w-full px-3 py-1.5 rounded-xl bg-background border border-panel-border text-xs text-text-main"
+                    />
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {premiumSeats.map((tier, idx) => (
+                      <div
+                        key={tier.id}
+                        className="p-3 rounded-xl bg-background border border-panel-border space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-extrabold text-amber-600 dark:text-amber-400">
+                            Premium Tier #{idx + 1}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPremiumSeats((prev) => prev.filter((p) => p.id !== tier.id))
+                            }
+                            className="text-[11px] font-bold text-rose-500 hover:underline cursor-pointer"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <input
+                            type="text"
+                            value={tier.name}
+                            onChange={(e) =>
+                              setPremiumSeats((prev) =>
+                                prev.map((p) =>
+                                  p.id === tier.id ? { ...p, name: e.target.value } : p
+                                )
+                              )
+                            }
+                            placeholder="Seat Type (e.g. VIP Cabin / AC Hall)"
+                            className="w-full px-2.5 py-1.5 rounded-lg bg-card-bg border border-panel-border text-xs text-text-main"
+                          />
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-xs font-bold text-text-muted">₹</span>
+                            <input
+                              type="number"
+                              min={0}
+                              value={tier.price || ""}
+                              onChange={(e) =>
+                                setPremiumSeats((prev) =>
+                                  prev.map((p) =>
+                                    p.id === tier.id
+                                      ? { ...p, price: Number(e.target.value) || 0 }
+                                      : p
+                                  )
+                                )
+                              }
+                              placeholder="Monthly Price"
+                              className="w-full px-2.5 py-1.5 rounded-lg bg-card-bg border border-panel-border text-xs text-text-main font-mono"
+                            />
+                            <span className="text-[11px] text-text-muted shrink-0">/mo</span>
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <input
+                            type="text"
+                            value={tier.seat_range || ""}
+                            onChange={(e) =>
+                              setPremiumSeats((prev) =>
+                                prev.map((p) =>
+                                  p.id === tier.id ? { ...p, seat_range: e.target.value } : p
+                                )
+                              )
+                            }
+                            placeholder="Seat Range / Hall (e.g. Seats 1–20 or Hall B)"
+                            className="w-full px-2.5 py-1.5 rounded-lg bg-card-bg border border-panel-border text-xs text-text-main"
+                          />
+                          <input
+                            type="text"
+                            value={tier.badge || ""}
+                            onChange={(e) =>
+                              setPremiumSeats((prev) =>
+                                prev.map((p) =>
+                                  p.id === tier.id ? { ...p, badge: e.target.value } : p
+                                )
+                              )
+                            }
+                            placeholder="Badge (optional, e.g. Limited Seats)"
+                            className="w-full px-2.5 py-1.5 rounded-lg bg-card-bg border border-panel-border text-xs text-text-main"
+                          />
+                        </div>
+                        <input
+                          type="text"
+                          value={tier.description || ""}
+                          onChange={(e) =>
+                            setPremiumSeats((prev) =>
+                              prev.map((p) =>
+                                p.id === tier.id ? { ...p, description: e.target.value } : p
+                              )
+                            )
+                          }
+                          placeholder="Perks (e.g. Extra-wide desk, locker, footrest & power socket)"
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-card-bg border border-panel-border text-xs text-text-main"
+                        />
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPremiumSeats((prev) => [
+                          ...prev,
+                          {
+                            id: `prem-${Date.now()}-${prev.length}`,
+                            name: "",
+                            seat_range: "",
+                            price: 1500,
+                            description: "",
+                            badge: "Premium",
+                          },
+                        ])
+                      }
+                      className="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-xs font-bold transition cursor-pointer"
+                    >
+                      + Add Premium Seat Tier
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* 5. Amenities */}

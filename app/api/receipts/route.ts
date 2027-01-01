@@ -2,7 +2,7 @@ import { computeEndDate, getTodayIST, computeCalendarMonthEnd, computeCustomDays
 import { NextResponse } from "next/server";
 import { supabase, hasServiceRoleKey } from "@/lib/supabase";
 import { resolveLibraryId, getLibrarySettings, DEFAULT_LIBRARY_ID, DEFAULT_SHIFTS } from "@/lib/tenant";
-import { doShiftsClash, getShiftDisplayLabel } from "@/lib/shifts";
+import { doShiftsClash, findSeatConflictReceipt, getShiftDisplayLabel } from "@/lib/shifts";
 import { requireStaff } from "@/lib/serverAuth";
 import { insertWithSequenceRecovery } from "@/lib/supabaseSequence";
 import { normalizePhone10, findMembersByPhone, namesMatch } from "@/lib/phone";
@@ -232,14 +232,15 @@ export async function POST(req: Request) {
   }
 
   // Guard: is this seat already occupied by a non-vacated receipt for an overlapping slot in this library?
-  // Note: check end_date >= start_date (not just >= today) so backdated/overdue duplicate entries are also blocked.
+  // Fetch all receipts on this seat with end_date >= start_date (including vacated ones) so
+  // findSeatConflictReceipt can match GET /api/seats and ignore historical unvacated receipts
+  // when a student's latest receipt on this seat was already vacated.
   const today = getTodayIST();
   const { data: activeOnSeat, error: activeError } = await supabase
     .from("receipts")
-    .select("receipt_no, subscription_type, shift_type, start_date, end_date, is_vacated, members(name)")
+    .select("receipt_no, student_id, subscription_type, shift_type, start_date, end_date, is_vacated, is_cancelled, members(name)")
     .eq("seat_id", resolvedSeatId)
     .eq("library_id", libraryId)
-    .neq("is_vacated", true)
     .gte("end_date", start_date);
 
   if (activeError) {
@@ -260,6 +261,7 @@ export async function POST(req: Request) {
 
   interface SeatConflictReceipt {
     receipt_no?: number;
+    student_id?: number | string | null;
     seat_id?: number;
     start_date: string;
     end_date: string;
@@ -271,21 +273,14 @@ export async function POST(req: Request) {
   }
 
   const conflictingReceipt = !isFloating
-    ? ((activeOnSeat ?? []) as SeatConflictReceipt[])
-        .filter((r) => r.shift_type !== "floating" && !r.is_vacated && !r.is_cancelled)
-        .find((r) => {
-          // Check if the date ranges actually overlap
-          const isDateOverlap = r.start_date <= resolvedEndDate && r.end_date >= start_date;
-          if (!isDateOverlap) return false;
-
-          // If either is full day, it unconditionally conflicts
-          if (r.subscription_type === "full_day" || effectiveSubType === "full_day") {
-            return true;
-          }
-
-          // Dynamic shift interval collision check
-          return doShiftsClash(r.shift_type, effectiveShiftType, shiftsConfig);
-        }) ?? null
+    ? findSeatConflictReceipt(
+        (activeOnSeat ?? []) as SeatConflictReceipt[],
+        start_date,
+        resolvedEndDate,
+        effectiveSubType,
+        effectiveShiftType,
+        shiftsConfig
+      )
     : null;
 
   if (conflictingReceipt) {
@@ -947,14 +942,13 @@ export async function PUT(req: Request) {
       return NextResponse.json({ error: "End date cannot be earlier than start date." }, { status: 400 });
     }
 
-    // Check conflict on target seat (excluding this receipt and vacated receipts) strictly within this library
+    // Check conflict on target seat (excluding this receipt and vacated students) strictly within this library
     const today = getTodayIST();
     let conflictQuery = supabase
       .from("receipts")
-      .select("receipt_no, subscription_type, shift_type, start_date, end_date, is_vacated, members(name)")
+      .select("receipt_no, student_id, subscription_type, shift_type, start_date, end_date, is_vacated, is_cancelled, members(name)")
       .eq("seat_id", targetSeatId)
-      .neq("is_vacated", true)
-      .gte("end_date", today)
+      .gte("end_date", targetStartDate)
       .neq("receipt_no", receipt_no);
 
     if (receiptLibId) {
@@ -982,6 +976,7 @@ export async function PUT(req: Request) {
 
     interface PutSeatConflictReceipt {
       receipt_no?: number;
+      student_id?: number | string | null;
       start_date: string;
       end_date: string;
       subscription_type?: string | null;
@@ -990,19 +985,15 @@ export async function PUT(req: Request) {
       is_cancelled?: boolean | null;
     }
 
-    const conflictingReceipt =
-      ((activeOnSeat ?? []) as PutSeatConflictReceipt[])
-        .filter((r) => !r.is_vacated && !r.is_cancelled)
-        .find((r) => {
-          const isDateOverlap = r.start_date <= targetEndDate && r.end_date >= targetStartDate;
-          if (!isDateOverlap) return false;
-
-          if (r.subscription_type === "full_day" || targetSubType === "full_day") {
-            return true;
-          }
-
-          return doShiftsClash(r.shift_type, targetShift, shiftsConfig);
-        }) ?? null;
+    const conflictingReceipt = findSeatConflictReceipt(
+      (activeOnSeat ?? []) as PutSeatConflictReceipt[],
+      targetStartDate,
+      targetEndDate,
+      targetSubType,
+      targetShift,
+      shiftsConfig,
+      Number(receipt_no)
+    );
 
     if (conflictingReceipt) {
       const conflictShiftName = getShiftDisplayLabel(

@@ -5,7 +5,7 @@ vi.mock("@/lib/supabase", () => ({
   supabase: { from: vi.fn() },
 }));
 
-import { parseTimeToMinutes, getShiftIntervals, doIntervalsOverlap } from "@/lib/shifts";
+import { parseTimeToMinutes, getShiftIntervals, doIntervalsOverlap, findSeatConflictReceipt } from "@/lib/shifts";
 import { addDaysToDate, parseDateParts } from "@/lib/dates";
 
 describe("shifts & dates domain logic", () => {
@@ -33,5 +33,63 @@ describe("shifts & dates domain logic", () => {
     expect(addDaysToDate("2026-10-30", 1)).toBe("2026-10-31");
     expect(addDaysToDate("2026-10-31", 1)).toBe("2026-11-01");
     expect(parseDateParts("invalid")).toBeNull();
+  });
+
+  it("ignores older unvacated receipts when a student's latest receipt on the seat is vacated", () => {
+    const receipts = [
+      {
+        receipt_no: 100,
+        student_id: 42,
+        start_date: "2026-12-01",
+        end_date: "2027-01-31",
+        subscription_type: "full_day",
+        shift_type: null,
+        is_vacated: false,
+        members: { name: "Sachin" },
+      },
+      {
+        receipt_no: 120,
+        student_id: 42,
+        start_date: "2026-12-15",
+        end_date: "2027-01-15",
+        subscription_type: "full_day",
+        shift_type: null,
+        is_vacated: true,
+        members: { name: "Sachin" },
+      },
+    ];
+
+    const conflict = findSeatConflictReceipt(
+      receipts,
+      "2027-01-01",
+      "2027-02-01",
+      "full_day",
+      null
+    );
+    expect(conflict).toBeNull();
+  });
+
+  it("still blocks when an active non-vacated student occupies an overlapping slot", () => {
+    const receipts = [
+      {
+        receipt_no: 125,
+        student_id: 77,
+        start_date: "2026-12-20",
+        end_date: "2027-01-20",
+        subscription_type: "full_day",
+        shift_type: null,
+        is_vacated: false,
+        members: { name: "Isha Arya" },
+      },
+    ];
+
+    const conflict = findSeatConflictReceipt(
+      receipts,
+      "2027-01-01",
+      "2027-02-01",
+      "full_day",
+      null
+    );
+    expect(conflict?.receipt_no).toBe(125);
   });
 });

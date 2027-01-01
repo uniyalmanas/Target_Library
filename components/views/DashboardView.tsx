@@ -413,7 +413,7 @@ export function DashboardInner({ tenantSlug }: { tenantSlug?: string }) {
   const maxOccupancyCount = stats.totalSeats || 50;
 
   return (
-    <div className="w-full max-w-[96vw] 2xl:max-w-[1750px] mx-auto px-4 md:px-8 py-6 space-y-8">
+    <div className="w-full min-w-0 sm:max-w-[96vw] 2xl:max-w-[1750px] mx-auto px-3 sm:px-6 md:px-8 py-6 space-y-8">
       {/* Metrics Section */}
       <div className="space-y-6">
         <div className="bg-panel-bg border border-panel-border rounded-2xl p-6 backdrop-blur-md flex flex-col md:flex-row md:items-center justify-between gap-4">

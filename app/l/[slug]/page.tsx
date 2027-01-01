@@ -437,9 +437,13 @@ export default function TenantDeskPage({
   };
 
   // Poll for Incoming Admission Requests
-  const fetchAdmissionRequests = useCallback(async () => {
+  const lastAdmissionFetchRef = useRef<number>(0);
+  const fetchAdmissionRequests = useCallback(async (force = false) => {
     if (typeof navigator !== "undefined" && !navigator.onLine) return;
     if (typeof document !== "undefined" && document.hidden) return;
+    const now = Date.now();
+    if (!force && now - lastAdmissionFetchRef.current < 20000) return;
+    lastAdmissionFetchRef.current = now;
     try {
       const res = await fetch(`/api/admission-requests?slug=${encodeURIComponent(slug)}&status=pending`);
       if (res.ok) {
@@ -467,10 +471,10 @@ export default function TenantDeskPage({
   }, [slug]);
 
   useEffect(() => {
-    fetchAdmissionRequests();
-    const interval = setInterval(fetchAdmissionRequests, 15000); // Check every 15 seconds when tab is visible
+    fetchAdmissionRequests(true);
+    const interval = setInterval(() => fetchAdmissionRequests(false), 60000); // Check every 60 seconds when tab is visible
     const handleVisibility = () => {
-      if (!document.hidden) fetchAdmissionRequests();
+      if (!document.hidden) fetchAdmissionRequests(false);
     };
     document.addEventListener("visibilitychange", handleVisibility);
     return () => {
@@ -719,17 +723,38 @@ export default function TenantDeskPage({
   // Live synchronizer: re-fetch settings, seats, and UI styles when settings are updated in another tab or dialog
   useEffect(() => {
     const handleSettingsUpdated = () => {
-      loadInfo();
+      loadInfo(true);
       fetchSeats();
       syncMatrixPreferences();
     };
+
+    const matrixPrefKeys = new Set([
+      "library_seat_matrix_preset",
+      "library_seat_matrix_tile_size",
+      "library_seat_matrix_is_wide",
+      "libraryos_seat_ui_style",
+      `libraryos_seat_ui_style_${slug}`,
+    ]);
+
+    const handleStorageChange = (e: StorageEvent) => {
+      if (!e.key) return;
+      // Ignore cache writes (libraryos_cached_seats_*, libraryos_cached_info_*, etc.) to prevent cross-tab infinite loops
+      if (e.key === `libraryos_settings_updated_at_${slug}` || e.key === "libraryos_settings_updated_at") {
+        loadInfo(true);
+        fetchSeats();
+        syncMatrixPreferences();
+      } else if (matrixPrefKeys.has(e.key)) {
+        syncMatrixPreferences();
+      }
+    };
+
     window.addEventListener("library-settings-updated", handleSettingsUpdated);
-    window.addEventListener("storage", handleSettingsUpdated);
+    window.addEventListener("storage", handleStorageChange);
     return () => {
       window.removeEventListener("library-settings-updated", handleSettingsUpdated);
-      window.removeEventListener("storage", handleSettingsUpdated);
+      window.removeEventListener("storage", handleStorageChange);
     };
-  }, [loadInfo, fetchSeats, syncMatrixPreferences]);
+  }, [slug, loadInfo, fetchSeats, syncMatrixPreferences]);
 
   // Save layout & size preferences
   useEffect(() => {
@@ -883,7 +908,7 @@ export default function TenantDeskPage({
 
   return (
     <div className="flex flex-col min-h-screen bg-background text-foreground pb-20">
-      <div className={`flex-1 w-full mx-auto px-3 sm:px-6 py-4 space-y-4 transition-all duration-300 ${isWideLayout ? "max-w-[98vw]" : "max-w-[1680px]"}`}>
+      <div className={`flex-1 w-full min-w-0 mx-auto px-2.5 sm:px-6 py-3 sm:py-4 space-y-4 transition-all duration-300 ${isWideLayout ? "sm:max-w-[98vw]" : "sm:max-w-[1680px]"}`}>
         {/* Interactive Demo Top Banner */}
         {isDemoSlug(slug) && (
           <div className="bg-gradient-to-r from-amber-500/10 via-rose-500/10 to-amber-500/10 border border-amber-500/25 rounded-3xl p-4 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3 text-xs animate-in fade-in">
@@ -1013,7 +1038,7 @@ export default function TenantDeskPage({
                 </span>
               </div>
               <button
-                onClick={fetchAdmissionRequests}
+                onClick={() => fetchAdmissionRequests(true)}
                 className="text-xs text-text-muted hover:text-text-main underline cursor-pointer"
               >
                 Refresh Queue
@@ -1240,7 +1265,7 @@ export default function TenantDeskPage({
         {/* Cinema Seats Matrix */}
         <div
           ref={matrixContainerRef}
-          className={`bg-card-bg border border-panel-border rounded-3xl p-4 sm:p-5 shadow-sm space-y-4 transition-all ${
+          className={`bg-card-bg border border-panel-border rounded-3xl p-3 sm:p-5 shadow-sm space-y-4 transition-all ${
             isFullscreen ? "fixed inset-0 z-50 rounded-none overflow-y-auto p-6 bg-background" : ""
           }`}
         >

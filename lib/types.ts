@@ -125,6 +125,15 @@ export interface WebsiteFaqItem {
   a: string;
 }
 
+export interface PremiumSeatTier {
+  id: string;
+  name: string;
+  seat_range?: string;
+  price: number;
+  description?: string;
+  badge?: string;
+}
+
 export interface WebsiteConfig {
   enabled?: boolean;
   template_id?: WebsiteTemplateId;
@@ -156,6 +165,9 @@ export interface WebsiteConfig {
   latitude?: number | null;
   longitude?: number | null;
   show_shift_pricing?: boolean;
+  show_premium_seats?: boolean;
+  premium_seats_title?: string;
+  premium_seats?: PremiumSeatTier[];
 }
 
 export interface LibrarySettings {

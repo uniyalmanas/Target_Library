@@ -272,7 +272,7 @@ function HeaderNavbarContent() {
 
   return (
     <header className="sticky top-0 z-40 bg-background/90 backdrop-blur-md border-b border-panel-border px-3 sm:px-6 py-2 md:py-2.5 transition-colors print:hidden">
-      <div className="w-full max-w-[96vw] 2xl:max-w-[1750px] mx-auto flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-3">
+      <div className="w-full sm:max-w-[96vw] 2xl:max-w-[1750px] mx-auto flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-3">
         {/* Row 1: Brand on Left, Quick Mobile Controls on Right */}
         <div className="flex items-center justify-between gap-2 w-full md:w-auto">
           {/* Brand Info */}

@@ -469,7 +469,7 @@ export function ExpensesContent({ tenantSlug }: { tenantSlug?: string }) {
   }
 
   return (
-    <div className="w-full max-w-[96vw] 2xl:max-w-[1750px] mx-auto px-4 md:px-8 py-6 space-y-6">
+    <div className="w-full min-w-0 sm:max-w-[96vw] 2xl:max-w-[1750px] mx-auto px-3 sm:px-6 md:px-8 py-6 space-y-6">
       {/* Top Banner & Header */}
       <div className="flex items-center justify-between flex-wrap gap-4 bg-panel-bg border border-panel-border rounded-2xl p-6 backdrop-blur-md">
         <div>

@@ -118,7 +118,7 @@ function TenantFooterContent() {
 
   return (
     <footer className="border-t border-panel-border bg-background/50 py-5 mt-auto text-center text-xs text-text-muted print:hidden">
-      <div className="w-full max-w-[96vw] 2xl:max-w-[1750px] mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <div className="w-full sm:max-w-[96vw] 2xl:max-w-[1750px] mx-auto px-3 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2">
         <span>
           &copy; {year} {libraryName || formatSlugFallback(resolvedSlug)}
         </span>

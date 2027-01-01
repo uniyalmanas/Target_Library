@@ -424,6 +424,13 @@ export default function PublicLibrarySite({
       ? config.amenities
       : DEFAULT_AMENITIES;
   const showPricing = config.show_shift_pricing !== false;
+  const premiumSeats = useMemo(
+    () =>
+      (config.show_premium_seats ? config.premium_seats || [] : []).filter(
+        (p) => p?.name?.trim() && Number(p.price) > 0
+      ),
+    [config.show_premium_seats, config.premium_seats]
+  );
 
   const startingPrice = useMemo(() => {
     const prices = shifts
@@ -432,8 +439,13 @@ export default function PublicLibrarySite({
     return prices.length > 0 ? Math.min(...prices) : 600;
   }, [shifts]);
 
+  const selectedCalcPremium = calcShiftId.startsWith("prem:")
+    ? premiumSeats.find((p) => `prem:${p.id}` === calcShiftId)
+    : undefined;
   const selectedCalcShift = shifts.find((s) => s.id === calcShiftId) || shifts[0];
-  const calcMonthly = Number(selectedCalcShift?.base_price || startingPrice || 600);
+  const calcMonthly = Number(
+    selectedCalcPremium?.price || selectedCalcShift?.base_price || startingPrice || 600
+  );
   const calcTotal = calcMonthly * calcMonths;
 
   const mapQuery = [library.name, library.address, library.city, "India"]
@@ -1048,7 +1060,7 @@ export default function PublicLibrarySite({
           )}
 
           {/* 5. MONTHLY PLANS & PRICING (Separate Pricing Section + Estimator) */}
-          {showPricing && shifts.length > 0 && (
+          {((showPricing && shifts.length > 0) || premiumSeats.length > 0) && (
             <section id="plans" className={`scroll-reveal ${theme.sectionTint} ${forceMobile ? "py-10" : "py-14 sm:py-20"}`}>
               <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
                 <div className={`flex flex-col ${forceMobile ? "" : "lg:flex-row lg:items-end"} justify-between gap-4`}>
@@ -1077,9 +1089,15 @@ export default function PublicLibrarySite({
                       onChange={(e) => setCalcShiftId(e.target.value)}
                       className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-900 text-xs font-semibold"
                     >
-                      {shifts.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name} (₹{s.base_price}/mo)
+                      {showPricing &&
+                        shifts.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.name} (₹{s.base_price}/mo)
+                          </option>
+                        ))}
+                      {premiumSeats.map((p) => (
+                        <option key={`prem:${p.id}`} value={`prem:${p.id}`}>
+                          ⭐ {p.name} (₹{p.price}/mo)
                         </option>
                       ))}
                     </select>
@@ -1112,46 +1130,106 @@ export default function PublicLibrarySite({
                   </div>
                 </div>
 
-                <div className={`grid grid-cols-1 ${forceMobile ? "" : "sm:grid-cols-2 lg:grid-cols-4"} gap-4`}>
-                  {shifts.map((shift) => {
-                    const isPopular = shift.id === popularShiftId;
-                    return (
-                      <div
-                        key={shift.id}
-                        className={`rounded-[24px] border ${
-                          isPopular ? theme.popularRing : theme.border
-                        } ${theme.cardBg} p-5 flex flex-col justify-between gap-4 hover:shadow-lg transition relative`}
-                      >
-                        {isPopular && (
-                          <span className={`self-start px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${theme.badge}`}>
-                            Most Popular
-                          </span>
-                        )}
-                        <div>
-                          <div className={`font-extrabold text-base ${theme.heading}`}>{shift.name}</div>
-                          <div className={`text-xs mt-1 ${theme.muted}`}>
-                            {formatShiftTiming(shift)}
-                          </div>
-                        </div>
-                        <div className="space-y-3 pt-3 border-t border-black/5 dark:border-white/5">
-                          <div className="flex items-baseline justify-between">
-                            <span className={`text-3xl font-black tabular-nums ${theme.heading}`}>
-                              ₹{Number(shift.base_price || 0).toLocaleString("en-IN")}
+                {showPricing && shifts.length > 0 && (
+                  <div className={`grid grid-cols-1 ${forceMobile ? "" : "sm:grid-cols-2 lg:grid-cols-4"} gap-4`}>
+                    {shifts.map((shift) => {
+                      const isPopular = shift.id === popularShiftId;
+                      return (
+                        <div
+                          key={shift.id}
+                          className={`rounded-[24px] border ${
+                            isPopular ? theme.popularRing : theme.border
+                          } ${theme.cardBg} p-5 flex flex-col justify-between gap-4 hover:shadow-lg transition relative`}
+                        >
+                          {isPopular && (
+                            <span className={`self-start px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${theme.badge}`}>
+                              Most Popular
                             </span>
-                            <span className={`text-[11px] font-medium ${theme.muted}`}>/ month</span>
+                          )}
+                          <div>
+                            <div className={`font-extrabold text-base ${theme.heading}`}>{shift.name}</div>
+                            <div className={`text-xs mt-1 ${theme.muted}`}>
+                              {formatShiftTiming(shift)}
+                            </div>
                           </div>
-                          <Link
-                            href={joinHref}
-                            style={primaryBtnStyle}
-                            className={`w-full py-2.5 rounded-full text-xs font-bold text-center block transition ${theme.primaryBtn}`}
-                          >
-                            Book {shift.name} →
-                          </Link>
+                          <div className="space-y-3 pt-3 border-t border-black/5 dark:border-white/5">
+                            <div className="flex items-baseline justify-between">
+                              <span className={`text-3xl font-black tabular-nums ${theme.heading}`}>
+                                ₹{Number(shift.base_price || 0).toLocaleString("en-IN")}
+                              </span>
+                              <span className={`text-[11px] font-medium ${theme.muted}`}>/ month</span>
+                            </div>
+                            <Link
+                              href={joinHref}
+                              style={primaryBtnStyle}
+                              className={`w-full py-2.5 rounded-full text-xs font-bold text-center block transition ${theme.primaryBtn}`}
+                            >
+                              Book {shift.name} →
+                            </Link>
+                          </div>
                         </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {premiumSeats.length > 0 && (
+                  <div className="pt-4 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                          <span>⭐</span> {config.premium_seats_title?.trim() || "Premium & VIP Seating"}
+                        </span>
                       </div>
-                    );
-                  })}
-                </div>
+                      <span className={`text-xs font-medium ${theme.muted}`}>
+                        Upgraded comfort &amp; reserved priority desks
+                      </span>
+                    </div>
+
+                    <div className={`grid grid-cols-1 ${forceMobile ? "" : "sm:grid-cols-2 lg:grid-cols-3"} gap-4`}>
+                      {premiumSeats.map((tier) => (
+                        <div
+                          key={tier.id}
+                          className={`rounded-[24px] border-2 border-amber-500/35 ${theme.cardBg} p-5 flex flex-col justify-between gap-4 hover:shadow-lg transition relative`}
+                        >
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                                ⭐ {tier.badge?.trim() || "Premium Seat"}
+                              </span>
+                              {tier.seat_range?.trim() && (
+                                <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${theme.border} ${theme.muted}`}>
+                                  {tier.seat_range}
+                                </span>
+                              )}
+                            </div>
+                            <div className={`font-extrabold text-base ${theme.heading}`}>{tier.name}</div>
+                            {tier.description?.trim() && (
+                              <p className={`text-xs leading-relaxed ${theme.muted}`}>
+                                {tier.description}
+                              </p>
+                            )}
+                          </div>
+                          <div className="space-y-3 pt-3 border-t border-black/5 dark:border-white/5">
+                            <div className="flex items-baseline justify-between">
+                              <span className={`text-3xl font-black tabular-nums ${theme.heading}`}>
+                                ₹{Number(tier.price || 0).toLocaleString("en-IN")}
+                              </span>
+                              <span className={`text-[11px] font-medium ${theme.muted}`}>/ month</span>
+                            </div>
+                            <Link
+                              href={joinHref}
+                              style={primaryBtnStyle}
+                              className={`w-full py-2.5 rounded-full text-xs font-bold text-center block transition ${theme.primaryBtn}`}
+                            >
+                              Book {tier.name} →
+                            </Link>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             </section>
           )}

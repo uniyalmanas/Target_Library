@@ -128,6 +128,16 @@ BEGIN
         AND r.shift_type IS DISTINCT FROM 'floating'
         AND r.start_date <= p_end_date
         AND r.end_date >= p_start_date
+        AND NOT EXISTS (
+          SELECT 1
+          FROM public.receipts r_latest
+          WHERE r_latest.library_id = r.library_id
+            AND r_latest.seat_id = r.seat_id
+            AND r_latest.student_id = r.student_id
+            AND r_latest.shift_type IS DISTINCT FROM 'floating'
+            AND r_latest.receipt_no > r.receipt_no
+            AND (r_latest.is_vacated IS TRUE OR COALESCE(r_latest.is_cancelled, FALSE) IS TRUE)
+        )
     LOOP
       IF v_conflict.subscription_type = 'full_day'
          OR p_subscription_type = 'full_day'

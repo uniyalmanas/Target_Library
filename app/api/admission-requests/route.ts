@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { getLibraryBySlug, getLibrarySettings, resolveLibraryId, DEFAULT_LIBRARY_ID, DEFAULT_SHIFTS, isDemoSlug } from "@/lib/tenant";
 import { getDemoAdmissionRequests } from "@/lib/demoData";
-import { doShiftsClash, getShiftDisplayLabel } from "@/lib/shifts";
+import { findSeatConflictReceipt, getShiftDisplayLabel } from "@/lib/shifts";
 import { requireStaff } from "@/lib/serverAuth";
 import { insertWithSequenceRecovery } from "@/lib/supabaseSequence";
 import { normalizePhone10, findMemberByPhone, namesMatch } from "@/lib/phone";
@@ -308,14 +308,14 @@ export async function PUT(req: Request) {
 
       const { data: activeOnSeat } = await supabase
         .from("receipts")
-        .select("receipt_no, subscription_type, shift_type, start_date, end_date, is_vacated, members(name)")
+        .select("receipt_no, student_id, subscription_type, shift_type, start_date, end_date, is_vacated, is_cancelled, members(name)")
         .eq("seat_id", Number(seat_id))
         .eq("library_id", request.library_id)
-        .neq("is_vacated", true)
-        .gte("end_date", todayStr);
+        .gte("end_date", sDate);
 
       interface ActiveSeatReceipt {
         receipt_no: number;
+        student_id?: number | string | null;
         subscription_type: string;
         shift_type: string | null;
         start_date: string;
@@ -326,16 +326,14 @@ export async function PUT(req: Request) {
       }
 
       const activeReceipts = (activeOnSeat ?? []) as ActiveSeatReceipt[];
-      const conflictingReceipt = activeReceipts
-        .filter((r) => !r.is_vacated && !r.is_cancelled)
-        .find((r) => {
-          const isDateOverlap = r.start_date <= eDate && r.end_date >= sDate;
-          if (!isDateOverlap) return false;
-          if (r.subscription_type === "full_day" || request.subscription_type === "full_day") {
-            return true;
-          }
-          return doShiftsClash(r.shift_type, request.shift_type, shiftsConfig);
-        });
+      const conflictingReceipt = findSeatConflictReceipt(
+        activeReceipts,
+        sDate,
+        eDate,
+        request.subscription_type,
+        request.shift_type,
+        shiftsConfig
+      );
 
       if (conflictingReceipt) {
         const conflictShiftName = getShiftDisplayLabel(

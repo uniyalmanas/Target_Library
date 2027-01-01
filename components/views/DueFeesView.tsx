@@ -306,7 +306,7 @@ export function DueFeesContent({ tenantSlug }: { tenantSlug?: string }) {
   };
 
   return (
-    <div className="w-full max-w-[96vw] 2xl:max-w-[1750px] mx-auto px-4 md:px-8 pb-20 pt-4 space-y-6">
+    <div className="w-full min-w-0 sm:max-w-[96vw] 2xl:max-w-[1750px] mx-auto px-3 sm:px-6 md:px-8 pb-20 pt-4 space-y-6">
       {/* Top Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-panel-border pb-6">
         <div>

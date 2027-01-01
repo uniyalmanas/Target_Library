@@ -365,7 +365,7 @@ export function MembersContent({ tenantSlug }: { tenantSlug?: string }) {
   };
 
   return (
-    <div className="w-full max-w-[96vw] 2xl:max-w-[1750px] mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <div className="w-full min-w-0 sm:max-w-[96vw] 2xl:max-w-[1750px] mx-auto px-3 sm:px-6 py-6 space-y-6">
       {/* Top Header Card */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-panel-bg border border-panel-border rounded-2xl p-6 backdrop-blur-md">
         <div>

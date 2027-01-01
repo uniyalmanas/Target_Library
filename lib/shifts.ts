@@ -370,3 +370,83 @@ export function getShiftDisplayLabel(
 
   return shiftId;
 }
+
+export interface ConflictCandidateReceipt {
+  receipt_no?: number;
+  student_id?: number | string | null;
+  seat_id?: number | null;
+  start_date: string;
+  end_date: string;
+  subscription_type?: string | null;
+  shift_type?: string | null;
+  is_vacated?: boolean | null;
+  is_cancelled?: boolean | null;
+  members?: { name?: string | null } | Array<{ name?: string | null }> | null;
+}
+
+/**
+ * Finds an active conflicting receipt on a seat, matching GET /api/seats semantics:
+ * sorts by receipt_no desc so if a student's latest receipt on this seat is vacated
+ * or cancelled, older unvacated receipts for that student on the same seat never
+ * falsely block a new booking.
+ */
+export function findSeatConflictReceipt<T extends ConflictCandidateReceipt>(
+  receipts: T[],
+  targetStartDate: string,
+  targetEndDate: string,
+  targetSubType: string | null | undefined,
+  targetShiftType: string | null | undefined,
+  shiftsConfig: ShiftConfig[] = DEFAULT_SHIFTS,
+  excludeReceiptNo?: number
+): T | null {
+  const sorted = [...receipts].sort((a, b) => {
+    const recCmp = (Number(b.receipt_no) || 0) - (Number(a.receipt_no) || 0);
+    if (recCmp !== 0) return recCmp;
+    return (b.end_date || "").localeCompare(a.end_date || "");
+  });
+
+  // Pass 1: Identify students whose latest receipt on this seat was vacated/cancelled
+  const seenStudents = new Set<string>();
+  const vacatedStudents = new Set<string>();
+
+  for (const r of sorted) {
+    if (r.shift_type === "floating") continue;
+    if (excludeReceiptNo !== undefined && Number(r.receipt_no) === excludeReceiptNo) continue;
+    if (r.student_id == null) continue;
+    const key = String(r.student_id);
+    if (!seenStudents.has(key)) {
+      seenStudents.add(key);
+      if (r.is_vacated === true || r.is_cancelled === true) {
+        vacatedStudents.add(key);
+      }
+    }
+  }
+
+  // Pass 2: Check date & shift overlap only for non-vacated, non-superseded receipts
+  const seenStudentShift = new Set<string>();
+  for (const r of sorted) {
+    if (r.shift_type === "floating") continue;
+    if (excludeReceiptNo !== undefined && Number(r.receipt_no) === excludeReceiptNo) continue;
+    if (r.is_vacated === true || r.is_cancelled === true) continue;
+    if (r.student_id != null && vacatedStudents.has(String(r.student_id))) continue;
+
+    if (r.student_id != null) {
+      const shiftKey = `${r.student_id}-${r.shift_type || "default"}`;
+      if (seenStudentShift.has(shiftKey)) continue;
+      seenStudentShift.add(shiftKey);
+    }
+
+    const isDateOverlap = r.start_date <= targetEndDate && r.end_date >= targetStartDate;
+    if (!isDateOverlap) continue;
+
+    if (r.subscription_type === "full_day" || targetSubType === "full_day") {
+      return r;
+    }
+
+    if (doShiftsClash(r.shift_type, targetShiftType, shiftsConfig)) {
+      return r;
+    }
+  }
+
+  return null;
+}

@@ -390,6 +390,7 @@ export default function LibraryOwnerSettingsPage({
                 localStorage.setItem(`libraryos_cached_info_${slug}`, JSON.stringify(parsed));
               }
             }
+            localStorage.setItem(`libraryos_settings_updated_at_${slug}`, String(Date.now()));
             window.dispatchEvent(new Event("library-settings-updated"));
           } catch {}
         }
@@ -568,6 +569,9 @@ export default function LibraryOwnerSettingsPage({
               settings: data.settings || settings,
             })
           );
+        } catch {}
+        try {
+          localStorage.setItem(`libraryos_settings_updated_at_${slug}`, String(new Date().getTime()));
         } catch {}
         window.dispatchEvent(new Event("library-settings-updated"));
       }
@@ -872,6 +876,7 @@ export default function LibraryOwnerSettingsPage({
           );
           // Invalidate cached seats so new total_seats capacity is fetched immediately
           localStorage.removeItem(`libraryos_cached_seats_${slug}`);
+          localStorage.setItem(`libraryos_settings_updated_at_${slug}`, String(Date.now()));
         } catch {}
         window.dispatchEvent(new Event("library-settings-updated"));
       }
@@ -1165,7 +1170,7 @@ export default function LibraryOwnerSettingsPage({
   return (
     <div className="min-h-screen bg-background text-text-main pb-24 print:bg-white print:text-black print:p-0">
       {/* Settings Top Action Bar */}
-      <div className="w-full max-w-[96vw] 2xl:max-w-[1750px] mx-auto px-4 md:px-8 pt-4 pb-2 print:hidden">
+      <div className="w-full min-w-0 sm:max-w-[96vw] 2xl:max-w-[1750px] mx-auto px-3 sm:px-6 md:px-8 pt-4 pb-2 print:hidden">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-panel-border">
           <div>
             <div className="flex items-center gap-2">
@@ -1208,7 +1213,7 @@ export default function LibraryOwnerSettingsPage({
       </div>
 
       {/* Main Container */}
-      <div className="w-full max-w-[96vw] 2xl:max-w-[1750px] mx-auto px-4 md:px-8 pt-4 print:p-0 print:max-w-none">
+      <div className="w-full min-w-0 sm:max-w-[96vw] 2xl:max-w-[1750px] mx-auto px-3 sm:px-6 md:px-8 pt-4 print:p-0 print:max-w-none">
         {/* Feedback Notifications */}
         {saveSuccess && (
           <div className="mb-5 p-3.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center gap-2 animate-in fade-in duration-200 print:hidden">
