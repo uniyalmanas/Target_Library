@@ -198,7 +198,9 @@ export async function GET(req: Request) {
     const isNumeric = /^\d+$/.test(q);
     let query = supabase
       .from("members")
-      .select("*, receipts(receipt_no, start_date, end_date, is_vacated, shift_type, subscription_type, seats(seat_number))")
+      .select(
+        "student_id, name, phone, aadhar_no, date_of_joining, created_at, receipts(receipt_no, start_date, end_date, is_vacated, shift_type, subscription_type, seats(seat_number))"
+      )
       .eq("library_id", libraryId)
       .order("student_id", { ascending: false });
 

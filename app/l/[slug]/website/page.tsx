@@ -158,7 +158,7 @@ export default function LibraryWebsiteBuilderPage({
   const [premiumSeats, setPremiumSeats] = useState<PremiumSeatTier[]>([]);
 
   useEffect(() => {
-    fetch(`/api/libraries/${encodeURIComponent(slug)}/settings`, { credentials: "same-origin" })
+    fetch(`/api/libraries/${encodeURIComponent(slug)}/settings?full=1`, { credentials: "same-origin" })
       .then((r) => r.json())
       .then((data) => {
         if (data?.library) {

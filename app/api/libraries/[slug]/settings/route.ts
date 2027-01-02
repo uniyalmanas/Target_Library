@@ -14,10 +14,18 @@ export async function GET(
 ) {
   try {
     const { slug } = await params;
+    const { searchParams } = new URL(req.url);
+    const includeFullSiteMedia = searchParams.get("full") === "1";
     const library = await getLibraryBySlug(slug);
     const settings = await getLibrarySettings(library.id);
     if (settings?.shifts_config) {
       settings.shifts_config = sortShiftsChronologically(settings.shifts_config);
+    }
+    if (!includeFullSiteMedia && settings?.website_config && typeof settings.website_config === "object") {
+      const { photos: _photos, hero_image: _heroImage, ...liteWebsiteConfig } = settings.website_config;
+      void _photos;
+      void _heroImage;
+      settings.website_config = liteWebsiteConfig;
     }
     const access = getLibraryAccessStatus(library);
     const staffAuth = requireStaff(req, slug);
@@ -49,7 +57,7 @@ export async function GET(
       },
       {
         headers: {
-          "Cache-Control": "private, max-age=10, stale-while-revalidate=30",
+          "Cache-Control": "private, max-age=60, stale-while-revalidate=300",
         },
       }
     );

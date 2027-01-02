@@ -39,7 +39,9 @@ export async function GET(req: Request) {
 
     const { data, error } = await supabase
       .from("admission_requests")
-      .select("*")
+      .select(
+        "id, library_id, student_name, student_phone, aadhar_no, subscription_type, shift_type, has_sheet, amount_paid, payment_mode, utr_number, assigned_seat_id, status, created_at"
+      )
       .eq("library_id", libraryId)
       .eq("status", status)
       .order("created_at", { ascending: false });
