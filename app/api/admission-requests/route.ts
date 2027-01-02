@@ -308,7 +308,7 @@ export async function PUT(req: Request) {
 
       const { data: activeOnSeat } = await supabase
         .from("receipts")
-        .select("receipt_no, student_id, subscription_type, shift_type, start_date, end_date, is_vacated, is_cancelled, members(name)")
+        .select("receipt_no, student_id, subscription_type, shift_type, start_date, end_date, is_vacated, members(name)")
         .eq("seat_id", Number(seat_id))
         .eq("library_id", request.library_id)
         .gte("end_date", sDate);

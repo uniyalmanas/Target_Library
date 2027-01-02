@@ -236,12 +236,23 @@ export async function POST(req: Request) {
   // findSeatConflictReceipt can match GET /api/seats and ignore historical unvacated receipts
   // when a student's latest receipt on this seat was already vacated.
   const today = getTodayIST();
-  const { data: activeOnSeat, error: activeError } = await supabase
+  let { data: activeOnSeat, error: activeError } = await supabase
     .from("receipts")
-    .select("receipt_no, student_id, subscription_type, shift_type, start_date, end_date, is_vacated, is_cancelled, members(name)")
+    .select("receipt_no, student_id, subscription_type, shift_type, start_date, end_date, is_vacated, members(name)")
     .eq("seat_id", resolvedSeatId)
     .eq("library_id", libraryId)
     .gte("end_date", start_date);
+
+  if (activeError && (activeError.code === "42703" || activeError.message?.includes("is_vacated"))) {
+    const fallback = await supabase
+      .from("receipts")
+      .select("receipt_no, student_id, subscription_type, shift_type, start_date, end_date, members(name)")
+      .eq("seat_id", resolvedSeatId)
+      .eq("library_id", libraryId)
+      .gte("end_date", start_date);
+    activeOnSeat = fallback.data as typeof activeOnSeat;
+    activeError = fallback.error;
+  }
 
   if (activeError) {
     console.error('POST /api/receipts activeError:', activeError);
@@ -946,7 +957,7 @@ export async function PUT(req: Request) {
     const today = getTodayIST();
     let conflictQuery = supabase
       .from("receipts")
-      .select("receipt_no, student_id, subscription_type, shift_type, start_date, end_date, is_vacated, is_cancelled, members(name)")
+      .select("receipt_no, student_id, subscription_type, shift_type, start_date, end_date, is_vacated, members(name)")
       .eq("seat_id", targetSeatId)
       .gte("end_date", targetStartDate)
       .neq("receipt_no", receipt_no);
@@ -955,7 +966,22 @@ export async function PUT(req: Request) {
       conflictQuery = conflictQuery.eq("library_id", receiptLibId);
     }
 
-    const { data: activeOnSeat, error: activeError } = await conflictQuery;
+    let { data: activeOnSeat, error: activeError } = await conflictQuery;
+
+    if (activeError && (activeError.code === "42703" || activeError.message?.includes("is_vacated"))) {
+      let fallbackQuery = supabase
+        .from("receipts")
+        .select("receipt_no, student_id, subscription_type, shift_type, start_date, end_date, members(name)")
+        .eq("seat_id", targetSeatId)
+        .gte("end_date", targetStartDate)
+        .neq("receipt_no", receipt_no);
+      if (receiptLibId) {
+        fallbackQuery = fallbackQuery.eq("library_id", receiptLibId);
+      }
+      const fallback = await fallbackQuery;
+      activeOnSeat = fallback.data as typeof activeOnSeat;
+      activeError = fallback.error;
+    }
 
     if (activeError) {
       console.error('POST /api/receipts activeError:', activeError);
