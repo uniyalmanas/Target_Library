@@ -145,18 +145,18 @@ export default function SaaSMarketingLandingPage() {
       <header
         ref={headerRef}
         data-menu-open={mobileMenuOpen ? "true" : "false"}
-        className="smart-header sticky top-0 z-50 bg-background/85 backdrop-blur-xl border-b border-panel-border/80 px-4 md:px-8"
+        className="smart-header sticky top-0 z-50 bg-background/85 backdrop-blur-xl border-b border-panel-border/80 px-3 sm:px-4 md:px-8"
       >
-        <div className="max-w-7xl mx-auto h-16 flex items-center justify-between gap-4">
-          <Link href="/" className="flex items-center gap-2.5 group shrink-0">
+        <div className="max-w-7xl mx-auto h-16 flex items-center justify-between gap-2 sm:gap-4 min-w-0">
+          <Link href="/" className="flex items-center gap-2 sm:gap-2.5 group min-w-0 shrink">
             <img
               src="/libraryos-logo.png"
               alt="KaroPadhai"
               width={36}
               height={36}
-              className="w-9 h-9 rounded-xl object-contain bg-white p-0.5 border border-panel-border shadow-xs group-hover:scale-105 transition-transform"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl object-contain bg-white p-0.5 border border-panel-border shadow-xs group-hover:scale-105 transition-transform shrink-0"
             />
-            <span className="font-black text-sm tracking-[0.12em] text-foreground">
+            <span className="font-black text-xs sm:text-sm tracking-[0.08em] sm:tracking-[0.12em] text-foreground truncate">
               KARO<span className="text-rose-600 dark:text-rose-400">PADHAI</span>
             </span>
           </Link>
@@ -173,13 +173,13 @@ export default function SaaSMarketingLandingPage() {
           </nav>
 
           {/* Clean Action Cluster */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={triggerPWAInstall}
               title="Download / Install KaroPadhai App"
               aria-label="Download KaroPadhai App"
-              className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-full border border-rose-500/30 bg-rose-500/8 hover:bg-rose-500/16 text-rose-600 dark:text-rose-400 text-xs font-bold transition active:scale-95 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-full border border-rose-500/30 bg-rose-500/8 hover:bg-rose-500/16 text-rose-600 dark:text-rose-400 text-xs font-bold transition active:scale-95 cursor-pointer whitespace-nowrap"
             >
               <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M12 3v12" />
@@ -197,7 +197,7 @@ export default function SaaSMarketingLandingPage() {
             </Link>
             <Link
               href="/signup"
-              className="px-4 sm:px-5 py-2.5 rounded-full bg-foreground text-background hover:opacity-90 text-xs sm:text-[13px] font-bold shadow-xs transition active:scale-95 whitespace-nowrap"
+              className="px-2.5 sm:px-5 py-1.5 sm:py-2.5 rounded-full bg-foreground text-background hover:opacity-90 text-[11px] sm:text-[13px] font-bold shadow-xs transition active:scale-95 whitespace-nowrap"
             >
               <span className="sm:hidden">Start Free</span>
               <span className="hidden sm:inline">Start Free Trial</span>
@@ -208,7 +208,7 @@ export default function SaaSMarketingLandingPage() {
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav-menu"
               aria-label="Toggle navigation menu"
-              className="lg:hidden w-9 h-9 rounded-full border border-panel-border bg-card-bg flex items-center justify-center text-foreground cursor-pointer"
+              className="lg:hidden w-8 h-8 sm:w-9 sm:h-9 rounded-full border border-panel-border bg-card-bg flex items-center justify-center text-foreground cursor-pointer shrink-0"
             >
               {mobileMenuOpen ? (
                 <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
