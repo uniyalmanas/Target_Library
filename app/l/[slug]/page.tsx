@@ -1167,7 +1167,7 @@ export default function TenantDeskPage({
                   </div>
 
                   {/* Seat Allocation & Action Buttons */}
-                  <div className="flex items-center gap-2 pt-1">
+                  <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 pt-1">
                     <select
                       value={selectedSeatForApproval[req.id] || ""}
                       onChange={(e) =>
@@ -1176,7 +1176,7 @@ export default function TenantDeskPage({
                           [req.id]: Number(e.target.value),
                         })
                       }
-                      className="flex-1 bg-card-bg border border-panel-border text-xs rounded-xl px-2.5 py-2 font-semibold text-text-main focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                      className="min-w-0 flex-1 bg-card-bg border border-panel-border text-xs rounded-xl px-2.5 py-2 font-semibold text-text-main focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
                     >
                       <option value="">-- Assign Free Seat --</option>
                       {freeSeats.map((fs) => {

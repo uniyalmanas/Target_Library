@@ -274,9 +274,9 @@ function HeaderNavbarContent() {
     <header className="sticky top-0 z-40 bg-background/90 backdrop-blur-md border-b border-panel-border px-3 sm:px-6 py-2 md:py-2.5 transition-colors print:hidden">
       <div className="w-full sm:max-w-[96vw] 2xl:max-w-[1750px] mx-auto flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-3">
         {/* Row 1: Brand on Left, Quick Mobile Controls on Right */}
-        <div className="flex items-center justify-between gap-2 w-full md:w-auto">
+        <div className="flex items-center justify-between gap-1.5 sm:gap-2 w-full min-w-0 md:w-auto">
           {/* Brand Info */}
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 md:flex-initial">
             <LibraryLogo
               slug={activeSlug}
               logoUrl={libInfo.logoUrl}
@@ -309,14 +309,14 @@ function HeaderNavbarContent() {
           </div>
 
           {/* Mobile-Only Action Utilities */}
-          <div className="flex md:hidden items-center gap-1.5 shrink-0">
+          <div className="flex md:hidden items-center gap-1 shrink-0">
             {isOwner && branches.length > 1 && (
               <select
                 aria-label="Switch branch"
                 value={activeSlug}
                 disabled={switchingBranch}
                 onChange={(e) => handleSwitchBranch(e.target.value)}
-                className="max-w-[160px] bg-card-bg border border-sky-500/40 text-sky-700 dark:text-sky-300 text-xs font-extrabold rounded-xl px-2.5 py-1.5 cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-500 disabled:opacity-60"
+                className="max-w-[96px] bg-card-bg border border-sky-500/40 text-sky-700 dark:text-sky-300 text-[11px] font-extrabold rounded-xl px-1.5 py-1.5 cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-500 disabled:opacity-60 truncate"
                 title="Switch between your library branches"
               >
                 {branches.map((b) => (
@@ -329,7 +329,7 @@ function HeaderNavbarContent() {
 
             <Link
               href={`/l/${activeSlug}/new-receipt`}
-              className={`px-2.5 py-1.5 rounded-xl text-xs font-extrabold shadow-sm transition active:scale-95 whitespace-nowrap ${
+              className={`px-2 py-1.5 rounded-xl text-[11px] font-extrabold shadow-sm transition active:scale-95 whitespace-nowrap ${
                 isNewReceiptActive
                   ? "bg-rose-700 text-white"
                   : "bg-rose-600 hover:bg-rose-500 text-white"
@@ -351,8 +351,8 @@ function HeaderNavbarContent() {
 
         {/* Row 2 on mobile, Right column on desktop: Navigation Pill & Desktop Utilities */}
         <div className="flex items-center justify-between md:justify-end gap-2 w-full md:w-auto min-w-0 flex-1">
-          {/* Main Navigation Pill - Smooth touch horizontal swipe on mobile */}
-          <nav className="flex items-center bg-card-bg border border-panel-border rounded-xl p-0.5 sm:p-1 gap-0.5 sm:gap-1 shadow-xs overflow-x-auto min-w-0 max-w-full scrollbar-none [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+          {/* Main Navigation Pill - Wraps cleanly on mobile so all buttons remain visible */}
+          <nav className="flex flex-wrap md:flex-nowrap items-center bg-card-bg border border-panel-border rounded-xl p-1 gap-1 shadow-xs md:overflow-x-auto min-w-0 w-full md:w-auto max-w-full scrollbar-none [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
             <Link
               href={`/l/${activeSlug}`}
               className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 whitespace-nowrap shrink-0 ${
