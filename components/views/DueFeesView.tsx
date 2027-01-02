@@ -1,6 +1,6 @@
 "use client";
 
-import { getTodayIST } from "@/lib/dates";
+import { getTodayIST, computeEndDate } from "@/lib/dates";
 
 import { Suspense, useCallback, useEffect, useState, useMemo } from "react";
 import useSWR from "swr";
@@ -186,6 +186,8 @@ export function DueFeesContent({ tenantSlug }: { tenantSlug?: string }) {
 
   const getRenewUrl = (c: DueCandidate) => {
     const today = getTodayIST();
+    const nextStart =
+      c.end_date && c.end_date >= today ? computeEndDate(c.end_date, 1) : today;
     const params = new URLSearchParams({
       student_id: c.student_id.toString(),
       seat_number: c.seat_number.toString(),
@@ -193,7 +195,7 @@ export function DueFeesContent({ tenantSlug }: { tenantSlug?: string }) {
       shift_type: c.shift_type || "",
       has_sheet: c.has_sheet.toString(),
       amount: c.amount_paid.toString(),
-      start_date: today,
+      start_date: nextStart,
       slug: slug,
     });
     return `/l/${encodeURIComponent(slug)}/new-receipt?${params.toString()}`;

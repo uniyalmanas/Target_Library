@@ -1,5 +1,5 @@
 "use client";
-import { getTodayIST } from "@/lib/dates";
+import { getTodayIST, computeEndDate } from "@/lib/dates";
 
 import { useEffect, useState, use, useRef, useCallback } from "react";
 import Link from "next/link";
@@ -902,6 +902,8 @@ export default function TenantDeskPage({
 
   const getRenewUrl = (r: ReceiptData) => {
     const today = getTodayIST();
+    const nextStart =
+      r.end_date && r.end_date >= today ? computeEndDate(r.end_date, 1) : today;
     const params = new URLSearchParams({
       student_id: r.student_id.toString(),
       seat_number: selected?.seat_number.toString() || "",
@@ -909,7 +911,7 @@ export default function TenantDeskPage({
       shift_type: r.shift_type || "",
       has_sheet: r.has_sheet ? "true" : "false",
       amount: r.amount_paid.toString(),
-      start_date: today,
+      start_date: nextStart,
       slug: slug,
     });
     return `/l/${slug}/new-receipt?${params.toString()}`;
